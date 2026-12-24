@@ -181,6 +181,20 @@ RAY TRACING IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/ray-tr
   the build before, side by side.
 - Next, on the branch, not built yet: the presets after a second round of judging, softer sun shadows under a closed cloudy sky, docs/MODDING.md.
 
+REPLAY EDITOR: REWINDING NO LONGER STACKS THE TRICK NAME (2026-12-24, branch `claude/cool-babbage-39c7cc` from main 4ff49a74, worktree
+  cool-babbage-39c7cc, side session; seen in Quick Export test runs as "Kickflip" three times). research/DEMO_FILES.md "The HUD a demo keeps".
+- Cause: scrubbing reset the port's trick-name state but not the trick display movie, which keeps its own list of the line's names, so
+  every scrubbed frame added the same name again. Rewinding between two trick notes also let the movie age forward (names faded early).
+- Fix: a jump or any step back restarts the movie (`TrickDisplayScreen::reset`) and feeds the sequence on screen again with its clock
+  (`demo_hud.hpp` `TrickPlayer::jump`, `apply`; main.cpp, also the TAS viewed tick). Leaving the editor resets the display too.
+- Checked: Release build of all targets; ctest 276/276 (without world_query_candidate) with new `demo_hud_tests`; hidden University runs:
+  before "Kickflip" x3, after one; play and rewind in one run within 1-2 movie frames at the same tick; a rewind frame's restart costs
+  4 ms mean, 6 ms worst (134 frames). Screenshots: build/hud-shots/ in this worktree (not tracked).
+- NOT checked: what the retail console does (the HUD row is our addition; the reference is the editor's own playback), a real pad,
+  the TAS viewed tick in game (unit test only), leaving the editor in game, Skate 1 / Skate 2 HUD styles. Fast forward still fades
+  later in ticks than playback (the movie runs on real time). Seen, not changed: the editor's "LS Hide" prompt sits on the score.
+- Put on main 33f8ca94 on 2026-12-30 (user: "push everything u havnt already"): Skate 1's movie keeps its own way to jump (7b7b6d36), the others start over.
+
 CLOTHES ARE DRAWN FROM BOTH SIDES (2026-12-29, branches `clothes-both-sides` ("it looks good merge it") and `clothes-own-inside` (the linings
   below; "Merge it"), both merged into CE main, worktree `.CLAUDE WORKSPACES\skate3-ce-clothes`, session "performance bugs"; user: "make clothing not do backface culling ples")
 - What a skater wears (tops, trousers, shoes, socks, hats, belts, wrist items, props, rings) shows its inside at a neck hole, a sleeve end, a hem or a skirt
