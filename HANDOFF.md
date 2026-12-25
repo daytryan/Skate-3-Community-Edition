@@ -30,6 +30,23 @@ THE RENDER SCREEN LISTS ITS STEPS (2026-12-25, branch `render-log` from CE main 
 - The time left counts from the first frame, not from the start of the load.
 - How: research/DEMO_FILES.md "The steps on the render screen". The steps come from lines the hidden copy prints anyway.
 - State: NOT merged, not pushed; for the update after playtest 451645.
+PLAYTEST 463451 (2026-12-25, CE main ad7926b3; user: "add a weather mode thats like light snow where theres a snow effect but none on the
+  ground"). Replaces 912252 (entry below).
+- Light Snow (`render::weather_kind_light_snow` 7, saved as `light_snow`): Snow's fall and sky at half the intensity, nothing lying on the ground;
+  between Thunderstorm and Snow in the Weather row, 5 % of Random Weather. An older build reads it as Clear. research/modding/WEATHER.md.
+- build-dist\playtest refreshed in place, signed (build-dist\sce-release-463451.sig). Notes since V.0.5.2: build-dist\discord-463451.md. Not
+  zipped, nothing pushed.
+- Checked: ctest weather_system and mods_builtin (the menu row, saving, Random Weather), launcher tests 319 of 319, the .sig against both exes, no build warnings.
+- NOT checked: Light Snow by eye in a running game; the full ctest with it (waits for the user to close the game).
+PLAYTEST 912252 (2026-12-25, CE main 21332aeb; user: "can you add a loading bar in the launcher for the big files like the hd texture pack
+  ... add that too the playtest"). Replaces 451645 (entry below); the game's code is the same, only the launcher changed.
+- Launcher: importing a mod that takes longer than half a second shows a window with what it is doing, MB done and a bar (`MainWindow.install_bar`;
+  `ModManager.install(progress=)`). A package is read twice (check, unpack), not three times: `safe_extract` no longer inspects it again.
+- build-dist\playtest refreshed in place, signed (build-dist\sce-release-912252.sig). Notes since V.0.5.2: build-dist\discord-912252.md. Not
+  zipped, nothing pushed.
+- Checked: launcher tests 319 of 319, the .sig against both exes, the bar and its style in the packed launcher.exe. No game code changed since 080ff7aa (ctest 283 of 283 there).
+- NOT checked: the bar with the real 7 GB HD Textures.sce (seen at 41% with a stand-in). A drive that cannot hard-link (exFAT) copies the pack
+  again at the first Play, behind "Verifying and launching..." with no bar.
 PLAYTEST 451645 (2026-12-25, CE main 080ff7aa; user: "make sure all finished shi is in main, all upstream shi is in then make playtest").
   Replaces 931377, which is on GitHub as V.0.5.2 (2026-12-24).
 - In since 931377: every entry below down to PLAYTEST 931377. Drifty's f00507de joined last (7eadebe0): both sides had added Edit Skater rows
