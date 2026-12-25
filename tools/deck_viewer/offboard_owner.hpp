@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <vector>
 
@@ -303,6 +304,12 @@ inline CollisionPolicy driven_policy(std::uint32_t mode) {
         return out;
     default: throw std::logic_error("Off-board skeleton request selected a mode outside the driven selector (no viewer owner)");
     }
+}
+// The parts that touch nothing while he moves an object, for 5 ticks anew every tick (82D44A10): chest and arms (82D44B14 -> 82D91298), lower legs
+// and feet (82D44B20..44BEC). `legs` false: a demo recorded before 2026-12-25, which left the legs on.
+inline std::span<const std::size_t> untouched_while_pushing(bool legs) {
+    static constexpr std::array<std::size_t, 11> parts{7, 3, 8, 4, 1, 19, 15, 20, 16, 17, 21};
+    return std::span(parts).first(legs ? parts.size() : 5);
 }
 inline void select_driven(research::SkaterAssembly& a, std::uint32_t mode, bool& partial_ragdoll) {
     const CollisionPolicy p = driven_policy(mode);
