@@ -209,8 +209,8 @@ frames a second still makes a 2160x1440 video at 240: it just takes longer than 
 frames as they are drawn and its title the progress; a box says when the video is written.
 
 The video has the game's sound, in step with the picture however slowly the frames are drawn: the sound is mixed by
-the video's clock, not the real one, and nothing plays through the speakers while it renders. It is the sound as your
-own sound settings have it (music and effects volumes).
+the video's clock, not the real one, and nothing plays through the speakers while it renders. It is always at
+full volume: the louder of your music and effects volumes counts as 100%, and the other keeps its place next to it.
 
 | Option | Meaning | Default |
 | --- | --- | --- |

@@ -17822,18 +17822,23 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         bool render_paced=false;std::uint64_t render_sound_owed=0;std::vector<std::int16_t> render_pcm;
         std::optional<viewer::audio::ReplaySoundTrack> render_sound_track; // ==== replay sound ==== --render-sound
         if(demo_render&&g_render_sound)render_sound_track.emplace(static_cast<std::size_t>((render_expected/std::max(render_fps,1u)+10)*replay::video::sound_rate));
+        float render_loudest=0.f; // the louder slider of what is heard counts as 100 % in the video, so effects and music keep their balance; it only grows (no jump as a song ends)
+        const auto render_sound_write=[&]{ // the mixed samples into the file (--render-sound's track keeps them as the slider had them)
+            if(render_pcm.empty())return;
+            if(render_sound_track)render_sound_track->append(render_pcm.data(),render_pcm.size()/2);
+            if(menu){const auto& gs=menu->game_settings();render_loudest=std::max({render_loudest,gs.sfx_volume,music_system&&music_system->heard()?gs.music_volume:0.f});
+                viewer::audio::full_volume(render_pcm,render_loudest);}
+            render_video->sound(render_pcm.data(),render_pcm.size()/2);};
         const auto render_sound_take=[&]{
             if(!render_paced||!render_sound_owed||!render_video||render_failed)return;
             try{render_pcm.clear();viewer::audio::AudioOut::get().advance(static_cast<std::size_t>(std::exchange(render_sound_owed,0)),render_pcm);
-                if(!render_pcm.empty())render_video->sound(render_pcm.data(),render_pcm.size()/2);
-                if(render_sound_track)render_sound_track->append(render_pcm.data(),render_pcm.size()/2);}
+                render_sound_write();}
             catch(const std::exception& e){render_failed=true;render_problem=e.what();}};
         const auto render_sound_end=[&](bool keep){ // ==== demo render ==== the sound's tail (the producers' queues, the game held) into the file, or dropped
             if(keep)render_sound_take();
             if(!std::exchange(render_paced,false))return;
             render_pcm.clear();viewer::audio::AudioOut::get().end_paced(keep?&render_pcm:nullptr);
-            if(keep&&render_video&&!render_pcm.empty())render_video->sound(render_pcm.data(),render_pcm.size()/2);
-            if(keep&&render_sound_track)render_sound_track->append(render_pcm.data(),render_pcm.size()/2);};
+            if(keep&&render_video)render_sound_write();};
         // test aid: SKATE3_CAPTURE_VIDEO=<file.mp4> puts what this run draws into a video (the demo render's offline mode and writer:
         // a fixed 1/30 s a frame, so the video plays at game speed however slowly a hidden run draws; no sound). A later scene of the
         // same process (a map travel) writes <file>-2.mp4, -3 ...
@@ -18194,7 +18199,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 g_demo_load_request=file;demo_load_requested=true; // the frame loop ends here; the main loop plays it (the game loads again)
                 std::cout<<"DEMO load asked in the editor (re-run): "<<file.string()<<std::endl;return {};};
             menu->replay_editor().export_sound=[&](double from,double to,std::int16_t* lr,std::size_t frames){ // ==== replay sound ==== Quick Export
-                return viewer::audio::ReplaySound::get().between(from,to,std::clamp(menu->game_settings().sfx_volume,0.f,1.f),lr,frames);};
+                return viewer::audio::ReplaySound::get().between(from,to,menu->game_settings().sfx_volume>0.f?1.f:0.f,lr,frames);}; // (full volume, as render_sound_write)
             menu->replay_editor().sound_pending=[&]{return replay_sound_wanted;}; // ==== quick export ==== (the regular editor's)
             // the ride as a demo clip in `file`: the demo the editor shows, else this run's history over the recording's ticks (with the
             // recorded frames as its track, so the clip opens in an editor at once)
