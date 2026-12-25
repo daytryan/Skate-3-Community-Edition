@@ -490,7 +490,7 @@ Labels: R recovered from the game's data (tests: cas_dlc_tests), V seen in the g
   the necklaces: colour slots 18 / 19). `CasLiveSkater` keeps a part's geometry per model and slot name (its material is named after the
   slot). Online looks take the lines as they are (names allow `_`). `corrected_record` drops the extras of a slot Correct emptied (a top with
   IsNecklaceRemoved takes every necklace off). `CasSession::built` wears a previewed ring / necklace with the others.
-- H (UI): the Rings and Necklaces lists keep their order and the list stays open: A turns the highlighted item on (check mark) or off, the
+- H (UI): the Rings and Necklaces lists stay open and in order ("What is on comes first" below): A turns the highlighted item on (check mark) or off, the
   Remove Item entry takes off every one, the skater previews a highlighted item that is not worn (not the one just turned off), X opens
   Edit Clothing (the colour rows of the slot) and A there returns to the list with its camera / body; the button strip shows
   X Colour / A Toggle / B Back (`update_logo_footer`, as Custom Logos' X / Y).
@@ -1629,3 +1629,17 @@ nothing waits for it any more. The swap itself
   35.6 -> 16.4 ms, one without 15.4; the painting itself about 0.6 ms (7 ms for the first step and for the sharp map after it).
 - Limits: it lies on the UV map, so a seam cuts it and it goes on wherever the map goes on; one leg / one shoe gets it,
   both where they share the map.
+
+## What is on comes first (HOST, 2026-12-25; user: "make it so the edit skater selection thats picked always shows first if its multiselection like props show em all that are selected at the top")
+
+- R: SetScreenState 0x82600AF8 moves the worn part to the front of its grid, then puts the remove entry before it, but only where the grid
+  lists that very part. A grid lists one entry per wear-style group (PruneWearStyles), so a hat or top worn in another style stays where it
+  is (skate 3 cpp keeps this). The host's multi-select grids (props, rings, necklaces, wrist items, piercings) and the grids of tattoos,
+  graphics, Custom Logos and characters kept their order.
+- H: `picked_first` in `set_screen_state`: what is on when a grid is opened leads it, after its remove entry, in the grid's own order; what is on
+  is what its tick says (`same_item`), a tattoo at the place picked (`tattoo_worn`), the graphic on the item the grid was opened for.
+  `FeState::Menu::first` holds them while the grid is open, so A on an entry does not move it from under the highlight; `push`, the Y filter
+  and a change to the player's pictures sort the grid anew. What the Y filter or a search hides stays hidden.
+- H: the tops and pants grids open on the item worn also when it is worn in another style (they opened on Remove, whose preview took it off).
+- Checked: ctest `picked_first` (tests/rendering/picked_first_tests.cpp): props, rings, a top and a hat in another style, a brand graphic, a
+  custom logo and a tattoo, pressed through on the real movie.

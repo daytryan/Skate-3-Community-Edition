@@ -3175,7 +3175,9 @@ void CreateSkaterScreen::update_logo_footer() {
 void CreateSkaterScreen::push(int menu) {
     if (menu == s_.fe.search_menu) end_search(); // ==== menu search ==== a list entered again starts unfiltered
     stack_.push_back(menu);
-    menus_[static_cast<std::size_t>(menu)].current = menus_[static_cast<std::size_t>(menu)].window = 0;
+    auto& opened = menus_[static_cast<std::size_t>(menu)];
+    opened.current = opened.window = 0;
+    opened.first.reset(); // ==== picked first ====
     set_screen_state(menu);
 }
 void CreateSkaterScreen::pop_to(int menu) {
@@ -3722,6 +3724,33 @@ void CreateSkaterScreen::set_screen_state(int menu) { // SetScreenState 0x82600A
     const int old_banner = banner_;
     auto& options = menus_[static_cast<std::size_t>(menu)].options;
     const auto installed = [&](int slot) { return s_.record.installed[static_cast<std::size_t>(slot)]; };
+    // ==== picked first ==== (HOST, user 2026-12-25: "make it so the edit skater selection thats picked always shows first if its multiselection
+    // like props show em all that are selected at the top") a grid opens with what is on before the rest, after its remove entry. While it is
+    // open the order stays: an entry A turns on or off does not leave the highlight
+    const auto picked_first = [&](std::vector<int>& list, const auto& picked) {
+        auto& first = menus_[static_cast<std::size_t>(menu)].first;
+        if (!first) std::copy_if(list.begin(), list.end(), std::back_inserter(first.emplace()), picked);
+        std::stable_partition(list.begin(), list.end(), [&](int i) { return i == kRemove || std::find(first->begin(), first->end(), i) != first->end(); });
+    };
+    const auto graphic = [&]() -> std::string { // on what the graphic grids were opened for: its MaterialVariantName (a grip's: its material) or picture
+        if (for_item_texture()) {
+            auto list = parse_item_textures(s_.record.colours[item_texture_slot]);
+            const auto on = item_texture(db, list, current_part_);
+            return on == list.end() ? std::string() : on->picture;
+        }
+        if (for_griptape()) {
+            const auto on = parse_grip_graphic(s_.record.colours[grip_graphic_slot]);
+            return !on ? std::string() : on->local_png.empty() ? hex16(on->material) : on->local_png;
+        }
+        const auto* on = current_part_ >= 0 ? s_.record.stamp(stamp_key_of_slot(db.parts[static_cast<std::size_t>(current_part_)].slot)) : nullptr;
+        return on ? on->path : std::string();
+    };
+    const auto graphic_first = [&] {
+        picked_first(stamps_, [&, on = graphic()](int i) {
+            const auto& p = db.parts[static_cast<std::size_t>(i)];
+            return !on.empty() && (on == db.text(p, material_variant_name) || on == p.material);
+        });
+    };
     switch (menu) {
     case m_body_mods:
         banner_ = 1;
@@ -3779,25 +3808,17 @@ void CreateSkaterScreen::set_screen_state(int menu) { // SetScreenState 0x82600A
         update_parts_list(true);
         int slot = -1;
         for (int sl = 0; sl < slot_count; ++sl) if (filter_slot(part_filter_, sl)) slot = sl;
-        if (slot >= 0 && picking_undershirt()) {
-            // ==== undershirt ==== (HOST) the T-shirt the worn undershirt shows first (its wear-style group's entry), and the retail white
-            // undershirt as the first entry (the list's remove entry: nothing to take off here, it puts the plain one back)
-            const int tee = worn_undershirt_tee();
-            const auto at = tee < 0 ? parts_.end() : std::find_if(parts_.begin(), parts_.end(), [&](int i) {
-                const auto group = wear_alternates(i);
-                return std::find(group.begin(), group.end(), tee) != group.end();
-            });
-            if (at != parts_.end()) { const int worn = *at; parts_.erase(at); parts_.insert(parts_.begin(), worn); }
-            parts_.insert(parts_.begin(), kRemove);
-        } else if (slot >= 0) {
-            const int worn = installed(slot);
-            const auto at = std::find(parts_.begin(), parts_.end(), worn);
+        if (slot >= 0) {
+            // the worn part first (retail), also as the entry of its wear-style group, and every one of a multi-select list. ==== undershirt ====
+            // (HOST) there the T-shirt the worn undershirt shows, and the remove entry is the retail white undershirt (nothing to take off
+            // here, it puts the plain one back)
+            const auto worn = picking_undershirt() ? std::vector<int>{worn_undershirt_tee()} : s_.record.worn(slot);
+            picked_first(parts_, [&](int i) { return std::any_of(worn.begin(), worn.end(), [&](int w) { return same_item(db, w, i); }); });
             // ==== take a top off ==== (HOST, user 2026-11-29: "we are still missing the buttons on normal shirts n shi to take them off so
             // if you have a shirt on you just cant take it off") the top lists get the remove entry too: it gives the bare torso
             // (remove(outer_torso): isTopless), as the tattoo flow's shirt toggle does
             const bool nullable = slot == hat || slot == glasses || slot == wrist_item || slot == accessory || slot == jewellery || slot == piercings ||
                                   slot == sock || slot == belt || slot == outer_torso || slot == pants; // CASAssembler::IsNullablePartSlot 0x82541008 (I until the spec)
-            if (at != parts_.end() && !multi_slot(slot)) { parts_.erase(at); parts_.insert(parts_.begin(), worn); } // the worn part first (multi-select lists keep their order)
             if (nullable) parts_.insert(parts_.begin(), kRemove);
         }
         apply_search(menu, parts_); // ==== menu search ====
@@ -3841,6 +3862,7 @@ void CreateSkaterScreen::set_screen_state(int menu) { // SetScreenState 0x82600A
             s_.fe.local_graphics = local_cas_graphics();
             stamps_ = {kRemove};
             for (std::size_t k = 0; k < s_.fe.local_graphics.size(); ++k) stamps_.push_back(kLocalTattoo - static_cast<int>(k));
+            picked_first(stamps_, [&](int i) { return tattoo_worn(i); });
             apply_search(menu, stamps_);
             list_camera();
             break;
@@ -3854,6 +3876,7 @@ void CreateSkaterScreen::set_screen_state(int menu) { // SetScreenState 0x82600A
         }
         stamps_ = stamp_parts(false, false, true, category);
         stamps_.insert(stamps_.begin(), kRemove);
+        picked_first(stamps_, [&](int i) { return tattoo_worn(i); });
         apply_search(menu, stamps_); // ==== menu search ====
         list_camera();
         break;
@@ -3873,11 +3896,13 @@ void CreateSkaterScreen::set_screen_state(int menu) { // SetScreenState 0x82600A
         std::sort(stamps_.begin(), stamps_.end(), [&](int a, int b) {
             return db.text(db.parts[static_cast<std::size_t>(a)], material_variant_name) < db.text(db.parts[static_cast<std::size_t>(b)], material_variant_name);
         });
+        graphic_first();
         apply_search(menu, stamps_); // ==== menu search ====
         break;
     }
     case m_team_graphics:
         stamps_ = stamp_parts(false, true, false, nullptr);
+        graphic_first();
         apply_search(menu, stamps_); // ==== menu search ====
         break;
     case m_graphic_categories: // ==== griptape ==== (HOST) asked each time: Custom Logos turned on while Edit Skater is open is listed too
@@ -3887,17 +3912,19 @@ void CreateSkaterScreen::set_screen_state(int menu) { // SetScreenState 0x82600A
     case m_characters: { // ==== full characters ==== (HOST) None, then every pack's characters (the grid opens on the one worn: select)
         auto& list = s_.fe.characters;
         list.assign(1, 0);
-        for (const auto& c : full_characters()) list.push_back(c.id);
         const auto worn = parse_full_character(s_.record.character);
-        if (worn && std::find(list.begin(), list.end(), *worn) == list.end()) list.push_back(*worn); // (its pack gone: still listed)
+        if (worn) list.push_back(*worn); // ==== picked first ==== (its pack gone: still listed)
+        for (const auto& c : full_characters()) if (c.id != worn) list.push_back(c.id);
         auto& row = menus_[m_characters];
         row.current = std::clamp(row.current, 0, static_cast<int>(list.size()) - 1);
         row.window = std::clamp(row.window, 0, row.current);
         break;
     }
     case m_custom_logos: {
-        s_.fe.local_graphics = local_cas_graphics();
+        auto& files = s_.fe.local_graphics = local_cas_graphics();
         auto& row = menus_[m_custom_logos];
+        if (!row.first) { row.first.emplace(); s_.fe.first_graphic = graphic(); } // ==== picked first ====
+        std::stable_partition(files.begin(), files.end(), [&](const std::string& f) { return f == s_.fe.first_graphic; });
         row.current = std::clamp(row.current, 0, std::max(0, static_cast<int>(s_.fe.local_graphics.size()) - 1));
         row.window = std::clamp(row.window, 0, row.current);
         break;
@@ -5015,7 +5042,8 @@ void CreateSkaterScreen::select(int index) { // OnMenuSelect 0x825FE3C0
         // preview would take it off at once)
         if (kOptions[o].sub == m_part_thumbs && parts_.size() > 1 && parts_[0] == kRemove)
             for (const int worn_slot : {static_cast<int>(outer_torso), static_cast<int>(pants)})
-                if (filter_slot(part_filter_, worn_slot) && parts_[1] == s_.record.installed[static_cast<std::size_t>(worn_slot)]) menus_[m_part_thumbs].current = 1;
+                if (filter_slot(part_filter_, worn_slot) && same_item(s_.parts, s_.record.installed[static_cast<std::size_t>(worn_slot)], parts_[1]))
+                    menus_[m_part_thumbs].current = 1;
         return;
     }
     // A on a value / morph menu accepts it (the end of OnMenuSelect): back to the menu above
@@ -5730,6 +5758,7 @@ void CreateSkaterScreen::update(double seconds) {
         if (is_open() && top() == m_part_thumbs) {
             auto& list = menus_[m_part_thumbs];
             list.current = list.window = 0;
+            list.first.reset(); // ==== picked first ====
             set_screen_state(m_part_thumbs);
             flush_states();
             events.push_back("cas filter: " + s_.shown.text() + (s_.fe.both_genders ? ", both genders" : ""));
@@ -5765,6 +5794,7 @@ void CreateSkaterScreen::update(double seconds) {
     }
     if (refresh_local_graphics_ && !popup && !s_.swapping()) {
         refresh_local_graphics_ = false;
+        menus_[static_cast<std::size_t>(top())].first.reset(); // ==== picked first ==== (the Custom Tattoos entries are the pictures' numbers)
         if (top() == m_custom_logos || top() == m_wear_styles || top() == m_hair) { set_screen_state(top()); flush_states(); }
         else if ((top() == m_tattoo_categories || top() == m_tattoo_thumbs) && !imported_tattoo_.empty()) {
             // ==== tattoos ==== (HOST) the picture dropped: the Custom Tattoos list, on it (A puts it on)

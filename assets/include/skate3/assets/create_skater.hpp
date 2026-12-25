@@ -425,7 +425,8 @@ struct CasSession {
     static const std::array<Gesture, 37>& gestures(); // FrontEndState_CaC+6192 (ctor 0x825F4B98)
     // FrontEndState_CaC's own fields, kept here so a reload of the set (a rebuilt skater) resumes the screen where it was.
     struct FeState {
-        struct Menu { int current = 0, window = 0; std::vector<int> options; };
+        // `first`: ==== picked first ==== (HOST) a grid's entries that were on when it was opened, which lead it until it is opened again
+        struct Menu { int current = 0, window = 0; std::vector<int> options; std::optional<std::vector<int>> first; };
         std::vector<int> stack;                  // +5840 the menu stack
         static constexpr std::size_t menu_count = 45;
         std::array<Menu, menu_count> menus{};    // gCACMenu records plus the host's Custom Logos menu (and the host's others after it)
@@ -437,6 +438,7 @@ struct CasSession {
         std::vector<int> parts;                  // +6040 (-2 = the remove entry, +6788)
         std::vector<int> stamps;                 // +6112 the stamp list (Misc parts; -2 = the remove entry +6792)
         std::vector<std::string> local_graphics;  // the Custom Logos list's local PNG references
+        std::string first_graphic;               // ==== picked first ==== (HOST) the one on the item when Custom Logos was opened
         std::vector<std::uint64_t> characters;   // ==== full characters ==== (HOST) Body Mods > Characters: 0 (None) then each character
         bool unlimited_logo_scaling = false;
         // ==== moving grip ==== (HOST, user 2026-12-12: "moving a gif drops fps significatly ... freeze it for a set amount of time like a
