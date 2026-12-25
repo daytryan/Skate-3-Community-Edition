@@ -29,7 +29,11 @@ THE RENDER SCREEN LISTS ITS STEPS (2026-12-25, branch `render-log` from CE main 
   "0 %, about 0 s left". Export to Blender and Validate wait on the same screen and have the list too. The game's log has the steps as well ("DEMO step").
 - The time left counts from the first frame, not from the start of the load.
 - How: research/DEMO_FILES.md "The steps on the render screen". The steps come from lines the hidden copy prints anyway.
-- State: NOT merged, not pushed; for the update after playtest 451645.
+- Checked (3af5990e, CE main 1e5504c5 merged in): Release build of all targets, ctest 283 of 283 (-E world_query_candidate), hidden renders from the
+  editor: a short start (the clip of a 5 min run drawn by 14 s), a run-up from the map load, a start over, a cancel (no file kept) and a Validate, each listing its steps in order.
+  The screen itself was drawn to pictures by its own paint code (1920x1080, 1280x720).
+- NOT checked: the real window on screen (hidden runs do not open it), Export to Blender.
+- State: NOT merged, not pushed; for the update after playtest 463451.
 PLAYTEST 463451 (2026-12-25, CE main ad7926b3; user: "add a weather mode thats like light snow where theres a snow effect but none on the
   ground"). Replaces 912252 (entry below).
 - Light Snow (`render::weather_kind_light_snow` 7, saved as `light_snow`): Snow's fall and sky at half the intensity, nothing lying on the ground;
