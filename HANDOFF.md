@@ -22,6 +22,21 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+LEADERBOARDS SHOW SKATE.RECORDS, JOIN BY CODE ROW, BLACK BOX 1-UP ONLINE (2026-12-26, branch `online-records` on CE main f97dc0a2, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "repuropose online team join by code / leaderboards load the records website internally
+  ask the comp website for the api endpoints, design it so it follows skate 3s things ples", "also blackbox 1up is just not showing up online")
+- Leaderboards (Multiplayer): SKATE.RECORDS' boards in the look of the game's own leaderboard web page (its style sheet's numbers and pictures, read from
+  the disc). Tabs per game, left / right the kind of spot, A a spot's board, the player's own row by the online name, X the physics where a game has more
+  than one, mouse too. One request a game (54 KB), only while the page is up. docs/rendering/PAUSE_MENU.md "Leaderboards"; `viewer/examples/records_page.hpp`.
+  The site's session (comp website) knows the game uses `/api/game?id=`: tell it before that changes.
+- Join By Code: the dead Online Team row. Signs in first when it has to, then asks for the six digits over the pause menu.
+- Black Box: its 1-Up (1up_bbpk_01) is in db.big, not in its pack, so the online list left it out. research/ONLINE.md, the DLC section.
+- Checked: build without warnings, ctest 287 passed, 0 failed, 2 skipped (collar_fit, waist_fit); new test `records_page_units`. The real pause menu walked by
+  buttons and mouse and drawn on the processor (the user was playing): every page with the live site's data, 16:9 and 4:3, and the code entry up to the
+  join request.
+- NOT checked yet: a run of the game itself: joining a lobby through the new row on a local server, the Black Box 1-Up in the list and its travel, the page
+  on a real graphics card.
+- State: committed, not merged, not pushed. CE only (skate 3 cpp has no online or webkit page).
 PARKED CARS: THE EVENING SKY SHOWED THROUGH THEIR WHEELS (2026-12-26, branch `wheel-depth` on CE main bf852b36, worktree
   `.CLAUDE WORKSPACES\skate3-ce-shader-census`, session "performance bugs"; user, with a picture of the SUV on University's hilltop: "ayo mf you
   still didnt fix the render bug clanker")
