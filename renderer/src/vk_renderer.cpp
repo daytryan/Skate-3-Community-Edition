@@ -5631,13 +5631,14 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     void build_ocean_field(const VisualMapData& data) {
         ocean_has_field = false;
         ocean_lift = 0.f;
-        std::unordered_map<int, std::size_t> heights;
-        for (const auto& vertex : data.vertices) {
-            if (vertex.material >= data.materials.size()) continue;
+        const auto of_sea = [&](const assets::SkateVertex& vertex) {
+            if (vertex.material >= data.materials.size()) return false;
             const auto flags = data.materials[vertex.material].flags;
-            if (!(flags & visual_material_flags::water_surface) || !(flags & visual_material_flags::water_ocean) || (flags & visual_material_flags::water_horizon)) continue;
-            ++heights[static_cast<int>(std::lround(vertex.position[1] * 100.f))];
-        }
+            return (flags & visual_material_flags::water_surface) && (flags & visual_material_flags::water_ocean) && !(flags & visual_material_flags::water_horizon);
+        };
+        std::unordered_map<int, std::size_t> heights;
+        for (const auto& vertex : data.vertices)
+            if (of_sea(vertex)) ++heights[static_cast<int>(std::lround(vertex.position[1] * 100.f))];
         if (heights.empty()) return;
         const auto most = std::max_element(heights.begin(), heights.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
         ocean_level = static_cast<float>(most->first) / 100.f;
@@ -5662,9 +5663,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         // 2 km from a city whose streets cross the same height, and every wall there was taken for shore.
         float sea_x0 = 1e30f, sea_z0 = 1e30f, sea_x1 = -1e30f, sea_z1 = -1e30f;
         for (const auto& vertex : data.vertices) {
-            if (vertex.material >= data.materials.size() || std::abs(vertex.position[1] - ocean_level) >= 1.5f) continue;
-            const auto flags = data.materials[vertex.material].flags;
-            if (!(flags & visual_material_flags::water_surface) || !(flags & visual_material_flags::water_ocean) || (flags & visual_material_flags::water_horizon)) continue;
+            if (!of_sea(vertex) || std::abs(vertex.position[1] - ocean_level) >= 1.5f) continue;
             sea_x0 = std::min(sea_x0, vertex.position[0]); sea_x1 = std::max(sea_x1, vertex.position[0]);
             sea_z0 = std::min(sea_z0, vertex.position[2]); sea_z1 = std::max(sea_z1, vertex.position[2]);
         }
