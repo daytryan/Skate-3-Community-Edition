@@ -40,7 +40,7 @@ VALIDATE CHECKS THE RUN, NOT THE WHOLE DEMO + 1-UP ROLLAWAY (2026-12-26, branch 
   1-Up recordings verify from their mark and from the load; the 1-Up PB demos are the run + 120 ticks. 13 older demos (builds before V.0.5.0 and Dec 20 ones) are not
   verified, with the same first differing tick and checksum on the released build 463451.
 - NOT checked: an online 1-Up's tail, by hand with a pad.
-- NOT merged, not pushed.
+- State: merged into CE main bb18a72c (2026-12-26, user: "Merge it"), NOT pushed. The joined code is being built and tested by the demo session.
 MOUSE HIDDEN WHILE YOU SKATE, CAUSTICS ONLY AT THEIR OWN SEA (2026-12-26, branch `mouse-and-caustics` on CE main bb11d90b, joined with bf852b36,
   worktree `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, bug shi session; user, with a picture of a dry wall full of caustics: "so alot of the time
   when going in and out of the pause menu the mouse doesnt get hidden", "also at urban curves still has the caustics showing still")
