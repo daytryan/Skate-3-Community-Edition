@@ -22,6 +22,16 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+THE CITY CAN CURL UP OVER THE SKATER WHILE PLAYING (2026-12-26, branch `claude/replay-bend-the-map-eb9e8d`, side session; user: "just merge the code
+  that it needs into main"). research/MAP_BEND.md.
+- The picture alone bends (map.vert, renderer/src/map_bend.cpp): skating, collision, recordings and online play never see it. Off unless the switch
+  `bend-map` is on (tools/deck_viewer/map_bend_play.hpp); nothing is made and nothing drawn differently then.
+- The map is split in the background (BendJob in vk_renderer.cpp), then the city curls up; again every 250 m.
+- Checked: the same code on an older main, hidden runs on DownTown and University with a scripted ride: the city curls up 0.7 s after the map loads, no step over
+  8 ms on the drawing thread, no validation messages. This merge was pushed on the user's word ("just push it") before its own build and tests were done.
+- NOT checked: a real controller, HDR, 21:9, small graphics cards (the split holds the map's vertices twice for a moment).
+- Known: Skate 2's Waterfront shows pale sheets (what lies under its sea) when the sea side curls up; hillsides spike too; the far city is dark at night.
+
 SKATE 1'S LIT SIGNS KEEP THEIR LIGHT AT NIGHT WITH THE GRAPHICS OVERHAUL (2026-12-25, branch `claude/loving-archimedes-6fed91` from main
   955397ef, worktree loving-archimedes-6fed91, side session; found while the X Games screens were made live: the EXPN board was dull grey at
   night). research/SKATE1_WORLD.md 8 "Lit signs at night", research/modding/NEON_SIGNS.md.

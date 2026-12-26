@@ -127,6 +127,7 @@ namespace party_ghost = skate3::viewer::party_ghost;
 #include "trick_pack.hpp" // ==== trick packs ==== tricks from a tricks .sce (docs/MODDING.md "Trick packs")
 #include "skate3/assets/hd_textures.hpp" // ==== HD textures ====
 #include "christmas_pack.hpp" // ==== christmas ==== the Christmas pack (.sce mod): the trees' and bulbs' models, where they stand
+#include "map_bend_play.hpp" // ==== map bend ==== the city curled round the skater while playing
 #include "mirror_world.hpp" // ==== mirrored world ==== every map as its mirror image, the player as ever (plugins/mirrored-world)
 #include "plugin_host.hpp" // ==== plugins ==== plugin mods: code from a .sce (First Person Bhop), docs/MODDING.md "Plugin mods"
 #include "skate3/modding/mod_manager.hpp"   // HOST: the Community Edition mods (docs/MODDING.md)
@@ -6917,6 +6918,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         viewer::weather_sound::Player weather_sound(!menu_options.mute_audio,weather_pack?weather_pack->sounds:std::filesystem::path());
         // ==== plugins ==== plugin mods (code from their .sce: plugin_host.hpp), found once a process: each one is a mod on Game Settings > Mods
         // only while its pack is installed, its rows handed to its code
+        static viewer::map_bend_play::State map_bend_play; // ==== map bend ==== (kept over map loads)
         const auto& plugin_mods=viewer::plugins::load(viewer::plugins::roots(plugin_dirs,playtest_layout::executable_path().parent_path()),"local");
         for(const auto& p:plugin_mods){
             skate3::modding::PackMod pack;
@@ -6925,7 +6927,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             if(std::error_code thumb_error;skate3::io::is_regular_file(p->folder/"thumb.png",thumb_error)) // ==== mods list ==== its card's picture
                 pack.info.icon_file=reinterpret_cast<const char*>((p->folder/"thumb.png").u8string().c_str());
             for(const auto& s:p->settings)pack.settings.push_back({s.key,s.title,s.values,s.default_index});
-            pack.changed=[plugin=p.get()](const std::string& key,int index){plugin->set_setting(key,index);};
+            pack.changed=[plugin=p.get()](const std::string& key,int index){plugin->set_setting(key,index);
+                if(plugin->id==viewer::map_bend_play::switch_id)map_bend_play.pick(key,index);}; // ==== map bend ====
             mod_manager.add_pack_mod(std::move(pack));
         }
         for(const auto& [id,on]:mod_launcher)mod_manager.set_launcher_choice(id,on);   // config.ini [mods] / --mod
@@ -23183,6 +23186,11 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     std::cout<<"PLUGIN the player is "<<(possess?"the plugin's (skater held and hidden)":"back with his skater")<<'\n';
                 }
                 plugin_possess=possess;
+                if(!(menu&&(menu->replay_active()||menu->cas_open()))&&!demo_render&&!scene_picker){ // ==== map bend ====
+                    const auto here=plugin_focus.value_or(at);
+                    const auto bend=map_bend_play.frame(mod_manager.is_running(viewer::map_bend_play::switch_id),viewer.map_bend_ready(),{here[0],here[1],here[2]},static_cast<float>(frame_seconds));
+                    if(bend.on())viewer.set_map_bend(bend);
+                }
             }
             if(menu)menu->set_plugin_overlay(plugin_view&&!held?plugin_hud:std::string(),plugin_view&&!held&&plugin_crosshair);
             // ==== pause ==== the world sounds go quiet while the game is held (the MixMap Pause object's gate, AudioEngine::set_world_open);
