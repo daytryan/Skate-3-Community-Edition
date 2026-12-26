@@ -22,6 +22,20 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+CUSTOM MAPS TAB IN THE LAUNCHER (2026-12-26, branch `launcher-custom-maps` on CE main 4b5328f3, joined with 60b3cc9f, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, bug shi session; user: "pull the new launcher code into here and add a tab thats custom maps, that
+  can install s3maps")
+- New side bar tab under Mods (gui/custom_maps_page.py, backend/custom_maps.py): lists the maps in the game's gamedata\maps, installs map packs
+  (Install Map..., or .s3map files dropped anywhere on the window), asks before it replaces one, moves a pack to the Recycle Bin. A .blend is
+  listed, never removed: it can be the only copy.
+- A pack's file name is the map's name online, and Discord, GitHub and browsers change it ("Zen_Plaza", "Zen.Plaza", "Zen Plaza (1)"): the launcher
+  reads the name in the pack's open header and puts that right. A pack renamed by hand keeps its new name.
+- The side bar's logo takes the height the tabs leave (_fit_logo held a number for ten tabs; with eleven it ran into the words at 960 x 620).
+- Checked: launcher tests 342 passed, 0 failed (14 new). Both real packs (Grind, Zen Plaza) installed into a made-up game folder, byte for byte;
+  pictures of the tab at 1200 x 750 and 960 x 620.
+- NOT checked: the packaged launcher.exe; a freshly installed map picked in the running game (it is the same file in the same folder as a copy by hand).
+- Left out: pictures of the maps in the list (sealed in the pack, only the game has the key), installing a .blend, a map inside a .zip.
+- State: NOT merged, NOT pushed. CE only (skate 3 cpp has no launcher).
 SEVERAL GRAPHICS ON EVERYTHING (2026-12-26, branch `multi-logos` on CE main bb11d90b, worktree `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session
   "CE New Mods"; user: "make it so you can put multi logo on everything like you can with tatoos").
 - Customizable tops, hats and decks, the griptape, and the player's own pictures on any item now take several graphics (16 at most), with the
