@@ -155,6 +155,69 @@ int main() try {
         r.set_stamp(0, "local-png:b.png", "01678c4862139059");
         graphics(logos);
         check(menu() == logo_grid && fe.local_graphics == std::vector<std::string>{"local-png:b.png", "local-png:a.png"}, "Custom Logos: the picture on the hat first");
+
+        // ---- several graphics on it (user 2026-12-26: "put multi logo on everything like you can with tatoos"): A on / off, X Adjust
+        constexpr int hat_adjust = 36, texture_adjust = 41, custom_texture = 133, custom_textures = 135, remove_textures = 134;
+        const auto others = [&] { return std::count_if(r.tattoos.begin(), r.tattoos.end(), [](const auto& t) { return t.zone == 4; }); };
+        const auto shown = r.placements[4];
+        tile(1);
+        press(FeInput::select);
+        check(menu() == hat_adjust && r.stamp(0)->path == "local-png:a.png" && others() == 1 && r.tattoos.back().path == "local-png:b.png" && r.tattoos.back().placement == shown,
+              "A on another: it goes on beside the first, which stays where it was");
+        host->cas_analog(0, 0, 0, 0, 0, 1.f, 0, 0);
+        const auto second = r.placements[4];
+        press(FeInput::select);
+        check(menu() == logo_grid && current() == 1, "A keeps it: the list again");
+        tile(0);
+        press(FeInput::option);
+        check(menu() == hat_adjust && r.stamp(0)->path == "local-png:b.png" && r.placements[4] == shown && others() == 1 && r.tattoos.back().placement == second, "X on one that is on: that one is adjusted");
+        press(FeInput::select);
+        press(FeInput::select);
+        check(menu() == logo_grid && r.stamp(0)->path == "local-png:a.png" && r.placements[4] == second && others() == 0, "A on one that is on: off, the other stays");
+        press(FeInput::option);
+        check(host->create_skater()->popup.has_value(), "X on one that is off: Delete asks");
+        press(FeInput::down); // No (the game's popups have no B)
+        press(FeInput::select);
+        check(!host->create_skater()->popup.has_value() && menu() == logo_grid && fe.local_graphics.size() == 2, "No: both pictures stay");
+
+        // ---- and the player's pictures on an item, whatever it is
+        const auto pictures = [&] {
+            std::string out;
+            for (const auto& t : assets::parse_item_textures(r.colours[item_texture_slot])) out += t.picture.substr(10, 1);
+            return out;
+        };
+        const auto row = [&](int option) {
+            const auto& list = fe.menus[static_cast<std::size_t>(menu())].options;
+            check(std::find(list.begin(), list.end(), option) != list.end(), "row " + std::to_string(option));
+            on(static_cast<int>(std::find(list.begin(), list.end(), option) - list.begin()), FeInput::up, FeInput::down);
+            press(FeInput::select);
+        };
+        open({merchandise, hats});
+        tile(1);
+        press(FeInput::select);
+        row(custom_texture);
+        check(menu() == logo_grid && fe.local_graphics.size() == 2, "Custom Texture: the pictures");
+        const auto first = fe.local_graphics[0].substr(10, 1), next = fe.local_graphics[1].substr(10, 1);
+        press(FeInput::select);
+        check(menu() == texture_adjust && pictures() == first, "one goes on");
+        press(FeInput::select);
+        tile(1);
+        press(FeInput::select);
+        check(menu() == texture_adjust && pictures() == first + next, "a second one over it");
+        press(FeInput::back);
+        check(menu() == logo_grid, "B: the list again");
+        tile(0);
+        press(FeInput::option);
+        check(menu() == texture_adjust && pictures() == next + first, "X on the first: it is adjusted, on top");
+        press(FeInput::select);
+        press(FeInput::select);
+        check(menu() == logo_grid && pictures() == next, "A on it: off, the other stays");
+        press(FeInput::back);
+        row(custom_textures);
+        check(menu() == logo_grid && fe.local_graphics[0].substr(10, 1) == next, "Custom Textures: the one on it first");
+        press(FeInput::back);
+        row(remove_textures);
+        check(pictures().empty(), "Remove Custom Textures: the item as it was");
     }
     { // ---- a tattoo
         open({body_mods, upper_tattoo, left_arm});
