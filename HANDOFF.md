@@ -22,6 +22,22 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+LAUNCHER: NEW LOOK (2026-12-26, branch `launcher-redesign` on CE main 5d52581e, worktree `.CLAUDE WORKSPACES\skate3-ce-launcher`; the user went
+  through daytryan's pull request 7 and picked: "sidebar change is good", "change button to just be play with the arrow", "all of his setting page",
+  "all of his controller page maybe darker cards on each section and remove battery led", "nothing from cosmetic builder keep ours", "saved skater
+  is better", "reel keep ours but add some padding to the left ... a grid view and a way to only show pbs, add a search", "use all of his stuff for
+  the setup"; own idea: "the launcher photo on the home screen has a little pen in the top left when you hover over it").
+- daytryan's commit 313ca739 is merged in (438bd892, so he is credited), then what was not picked was taken out again.
+- His: the side bar (icons with names, a box only on the open page), the colours (no outlines), Settings, Controllers (darker cards, no Battery and
+  LED box: the values stay in the file), Saved Skaters, Profiles, the first setup, sharp and whole at 125 / 150 % Windows scaling.
+- Ours in the new colours: Home, Mods, Cosmetic Builder, Export Assets, CFSS Importer, the update window. Left out: his skater on Home, mod icons.
+- New: Home's photo can be your own (`data\home_photo.png`), and the Reel's grid, All / PBs, search, map filter and (PBs) challenge filter.
+- Fixed with it: Controllers was cut off at the side in a window 1060 to 1150 wide.
+- How: launcher/README.md. Colours in `assets/styles/main.qss`, one file per page in `assets/styles/pages`.
+- Checked: launcher tests 328 of 328 (new: the photo, Delete profile, the Reel's filters); pictures of every page at 960x620, 1280x800, 1920x1050 and
+  at 125 / 150 % scaling; Controllers at 23 widths, nothing cut off; the pen with a mouse moved over it by a script.
+- NOT checked: a packed launcher.exe, the launcher by hand on a real screen, a controller by hand on the new Controllers page.
+- State: committed on the branch, not merged, not pushed: waits for the user's "Merge it".
 EDIT SKATER: WHAT IS ON COMES FIRST (2026-12-25, branch `picked-first` on CE main 8be08494, side session "bug shi"; user: "make it so the
   edit skater selection thats picked always shows first if its multiselection like props show em all that are selected at the top").
 - A grid opens with everything that is on before the rest, after its Remove entry: props, rings, necklaces, wrist items, piercings and tattoos (all
