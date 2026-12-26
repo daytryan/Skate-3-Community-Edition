@@ -22,6 +22,14 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+VALIDATE CHECKS THE SCORE TOO (2026-12-26, branch `validate-score` on CE main f97dc0a2, worktree `.CLAUDE WORKSPACES\skate3-ce-demo-teleport`,
+  session "rework demos"; user, to "Should Validate check the score too?": "Add it")
+- The checksums hold the skater, not the score: an unsealed 1-Up demo with 505 changed to 905 still said Verified. Now the trick scores the re-run makes have
+  to be the recorded ones, and every step up of the score bar has to be a combo landed just before it (`tools/deck_viewer/demo_score.hpp`, test
+  `demo_score_units`; research/DEMO_FILES.md "Validate checks the score"; docs/DEMOS.md). The verdict names the score.
+- Checked: small test, build 0 warnings, 289 tests 0 failed (b4d9374e, with pb-names; the last commit after it changed demo_score.hpp only, small test
+  run). Hidden checks on real demos: foot, party2 (629), party2-load (710), oneup1 (61) verified; fakes 505 -> 905 and a changed combo refused.
+- Not checked: the leaderboard's rows and centre messages, Hall of Meat, S.K.A.T.E.; points on the bar before the clip (the verdict says so).
 PARKED CARS: THE EVENING SKY SHOWED THROUGH THEIR WHEELS (2026-12-26, branch `wheel-depth` on CE main bf852b36, worktree
   `.CLAUDE WORKSPACES\skate3-ce-shader-census`, session "performance bugs"; user, with a picture of the SUV on University's hilltop: "ayo mf you
   still didnt fix the render bug clanker")

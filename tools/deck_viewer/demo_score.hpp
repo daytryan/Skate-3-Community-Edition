@@ -26,19 +26,22 @@ class ScoreCheck {
 public:
     // Tick `tick` has run again and the scoring says `now`. `counts`: a tick of the run, not of what came before it.
     void tick(std::span<const Note> notes, std::uint64_t tick, bool counts, const online_hud::Record& now) {
-        for (const auto& s : trick_.seek(1, notes, tick).steps) {
+        const auto feed = trick_.seek(1, notes, tick);
+        for (const auto& s : feed.steps) {
             recorded_ = s.record;
-            if (s.events[online_hud::sequence_completed]) landed_.push_back({tick, s.record.finished_score});
+            if (!feed.reset && s.events[online_hud::sequence_completed]) landed_.push_back({tick, s.record.finished_score});
         }
         if (counts && recorded_ && problem_.empty()) {
             const auto differs = [&](const char* what, long long demo, long long run) {
                 if (problem_.empty() && demo != run) fail(tick, std::string("the demo has ") + text(demo) + " " + what + ", this run makes " + text(run));
             };
             differs("on the combo", recorded_->hud_score, now.hud_score);
-            differs("for the finished combo", recorded_->finished_score, now.finished_score);
+            if (!landed_.empty()) { // (from a teleport the re-run does not know the one from before it)
+                differs("for the finished combo", recorded_->finished_score, now.finished_score);
+                differs("tricks in the finished combo", recorded_->finished_tricks, now.finished_tricks);
+            }
             differs("on the line", recorded_->line_score, now.line_score);
             differs("line points", recorded_->line_points, now.line_points);
-            differs("tricks in the finished combo", recorded_->finished_tricks, now.finished_tricks);
             checked_ = true;
         }
         for (; next_ < notes.size() && notes[next_].tick <= tick; ++next_) {
