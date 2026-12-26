@@ -33,7 +33,12 @@ enum class WireMode : std::uint32_t { off, overlay, only };
 enum class FilterKind : std::uint32_t { none, surface, group, mesh };
 // Visual map debug views. `lit` is a BASIC approximation (albedo x lightmap x exposure).
 // distance (==== baked reflections ====, the bake's own view): knee / (knee + metres from the camera), the sky 0.
-enum class MapView : std::uint32_t { lit, albedo, lightmap, material, decal, distance };
+// black, white (==== render layers ====): one flat colour with the surface's own cut-out and alpha.
+enum class MapView : std::uint32_t { lit, albedo, lightmap, material, decal, distance, black, white };
+// ==== render layers ==== what of the picture a draw keeps. world: all but the player and his board, whose shadow stays on the ground.
+// skater: the player and his board as in the full picture, everything else black (it still stands in front of him, other people too).
+// skater_mask: the same, the player white, no post effects. hud: `ui` alone over the clear colour.
+enum class Layer : std::uint8_t { all, hud, skater, world, skater_mask };
 inline constexpr std::uint32_t no_pick = 0xffffffffu;
 inline constexpr std::size_t max_actor_looks = 128; // FrameParams::actor_looks (map.frag ShadowFrame actor_look)
 
@@ -145,6 +150,10 @@ struct BoneVertex { float position[3], normal[3], uv[2], colour[3]; };
 struct FrameParams {
     Mat4 view_projection{};
     Vec3 camera_position{};
+    Layer layer = Layer::all; // ==== render layers ====
+    // ==== render layers ==== one more draw of a frame already presented, for its capture alone: nothing is presented, and what the next
+    // frame reads of this one (the wet ground's reflections, the cube's faces, the blur's camera) stays as that frame left it.
+    bool capture_only = false;
     ColourMode colour = ColourMode::shaded;
     WireMode wire = WireMode::off;
     std::uint32_t picked_triangle = no_pick;

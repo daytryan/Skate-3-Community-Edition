@@ -443,7 +443,7 @@ Whichever way a clip is verified, everything a tick reads that is not recorded m
   NOT checked by ear: the test runs never play sound, so the wrapped device path in a real game is for the user to hear.
 - The export settings: a "Render Video" screen on the game's own Game Settings movie (`replay/demo` `render_settings.hpp`:
   Resolution 1280x720 / 1920x1080 / 2560x1440 / 3840x2160, Frame Rate 30 / 60 / 120 / 144 / 240, Quality slider 10..100,
-  HUD, Sound, File Name, a label saying where videos go, Render). Two new kinds of settings row (`HostSettingRow`):
+  Show (until 2026-12-26 HUD On / Off), Sound, File Name, a label saying where videos go, Render). Two new kinds of settings row (`HostSettingRow`):
   `activate` (an `option` that acts on A) and `typed` (a `selector` whose A opens the text entry popup over the list, the
   one text-entry framework; `OptionsScreen::text_popup`, `PauseMenuHost::settings_entry_`). A typed name keeps letters,
   digits, space and - _ . ( ) [ ], loses a ".mp4"; `video_path` never overwrites (" (2)"). ctest
@@ -864,6 +864,42 @@ a run cost ten minutes of simulation before its first frame.
   something always moves. Validate and Export to Blender wait on the same screen and have the list too.
 - The copy's output is unbuffered (`std::unitbuf`): its load lines used to arrive in lumps of a few KB.
 - The time left counts from the first frame. It used to count the load as well (far too long at first).
+
+## One layer and its masks (2026-12-26, branch render-layers; user: "render only like the hud or the character or the world ... a black and white mask for the skater and the ui")
+
+Show on the Render Video screen, `--render-layer world|skater|hud` on the command line. One run writes the layer's video and the two masks.
+
+- Each video frame is drawn as always first (weather, exposure, streaming and history go on as in a plain render), then again for what is
+  asked: `DebugViewer` `draw_layers`, `FrameParams::capture_only`. A `capture_only` draw presents nothing, keeps the frame slot (the wet
+  ground's reflections read the other one), the shader set, the live cube, the blur's camera and the exposure meter as the real frame left them.
+  World alone needs no such draw for its picture: the frame itself is drawn without the skater.
+- Skater mask: the scene in flat colours (`MapView::black` / `white`, the last lines of map.frag), the world and everyone else black, then
+  the player and his board white. The surfaces keep their own alpha test, blending and MSAA, so hair, fences, glass and edges come out as the
+  right greys, and what stands in front of him cuts him. It has the lens, the fisheye and the mirror of the picture; no post effect.
+  Snow keeps cutting the feet (weather stays on in that draw).
+- HUD mask: `ui` alone on black and on white; what of the white does not show through is its coverage (as the skater photo's cut-out).
+- The skater's own picture is that same black world with him lit. So: world x (1 - skater mask) + skater, then x (1 - HUD mask) + HUD.
+- Belongs to the world: other skaters, pedestrians, online players, trails, markers, particles, the skater's shadow, rain and snow in the air.
+- Names: `render_settings.hpp` `video_path` / `mask_path`; a name is taken when any of the three files is there. ctest `demo_render_settings_tests`.
+- Masks are written at quality 100 without sound. Cancelled or failed: all three files go.
+
+Checked 2026-12-26 (1280x720 at 30, H.264; every pixel of every frame, world x (1 - mask) + layer against the plain video):
+
+| clip | frames, size, rate, start | mean difference (of 255) | pixels off by more than 24, worst frame | masks of two runs |
+| --- | --- | --- | --- | --- |
+| Industrial (Skate 3), 10 s, Party Play HUD | equal, 301 | 1.9 | 0.14 % | the same |
+| San Vanelona (Skate 2), 10 s, Party Play HUD | equal, 300 | 4.0 | 0.13 % | the same |
+| San Vanelona (Skate 1, X Games), 8 s | equal, 251 | 4.5 | 0.50 % | the same |
+
+- Two plain renders of the same clip already differ by 0.8 to 1.3 inside and outside the skater (the encoder).
+- World alone is up to 3 levels darker than the plain video where the skater was large and dark: the exposure meter does not see him.
+- The world's glow (bloom) over the skater is in neither layer: on the X Games' bright floor his legs are up to 36 levels less red than in the
+  plain video. With `--no-bloom` on both the skater is the same (30.7 against 30.8 on average).
+- Fixed cameras behind a building, posts, steps and a bush: the mask loses exactly what they cover, leaf by leaf.
+- To repeat: `retail MAP.skate --physical-skater --hidden --mute-audio --demo-play F --render 1280x720 --render-layer world --output V`. Without
+  a map name there the launch writes the demo's map over the next argument (`--physical-skater`: a board without a skater). The first
+  run of a new exe draws with stand-in shaders while the real ones compile: compare from the second run on.
+- `SKATE3_TEST_DEMO_RENDER_SHOW=2|3|4` with `SKATE3_TEST_DEMO_RENDER`: the in-editor render of one layer.
 
 ## To repeat
 
