@@ -38,7 +38,7 @@ LAUNCHER: NEW LOOK (2026-12-26, branch `launcher-redesign` on CE main 5d52581e, 
   at 125 / 150 % scaling; Controllers at 23 widths, nothing cut off; the pen with a mouse moved over it by a script.
 - Checked too: a trial pack (launcher_onefile.spec) holds the new styles and icons and starts without an error, with no screen.
 - NOT checked: the launcher by hand on a real screen, a controller by hand on the new Controllers page.
-- State: committed on the branch, not merged, not pushed: waits for the user's "Merge it".
+- State: merged into CE main 2026-12-26 (user: "Merge it"), not pushed, in no playtest yet.
 EDIT SKATER: WHAT IS ON COMES FIRST (2026-12-25, branch `picked-first` on CE main 8be08494, side session "bug shi"; user: "make it so the
   edit skater selection thats picked always shows first if its multiselection like props show em all that are selected at the top").
 - A grid opens with everything that is on before the rest, after its Remove entry: props, rings, necklaces, wrist items, piercings and tattoos (all
