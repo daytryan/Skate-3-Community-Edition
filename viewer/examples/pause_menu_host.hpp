@@ -2744,6 +2744,7 @@ public:
         return it!=all.end()&&it->second.size()>2&&it->second[0]=='n'?std::atoi(it->second.c_str()+2):fallback;}
     // The mod page's Cutscenes switch (its "b:0|1" value; an older "n:" one counts too). On unless switched off.
     static bool party_cutscenes_on(){
+        if(const auto o=party_flag_overrides().find("cutscenes");o!=party_flag_overrides().end())return o->second; // a played demo's (--party-flag)
         const auto all=read_party_storage();const auto it=all.find("cutscenes");
         if(it==all.end()||it->second.size()<3)return true;
         return it->second[2]!='0';}

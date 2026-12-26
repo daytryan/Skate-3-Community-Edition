@@ -106,9 +106,12 @@ file that only an official build can make or check. A demo edited after it was s
 export or a scripted run, so treat one as suspicious. A build made without the release key cannot check seals at all and
 gives the same warning.
 
-Checking re-runs the clip's whole map run from its load, about 7 to 8 times faster than real time on the PC it was measured
-on: a clip saved an hour into a session takes about 8 minutes to check. Playing a clip runs the part before it the same
-way, unseen, before the clip shows.
+Checking looks at the clip only: every tick of it has to come out exactly as recorded. It starts at the last teleport at least
+5 seconds before the clip (your session marker, a Party Play retry), so a clip an hour into a session is checked in seconds.
+When that does not match, or the demo was saved before teleports were marked (December 2026; Party Play a little later), it plays
+the whole map run up to the clip first, about 7 to 8 times faster than real time: about 8 minutes for a clip an hour into a
+session. Something that differs before the clip does not fail it. A file without a clip is checked as a whole. Playing a clip runs
+the part before it the same way, unseen, before the clip shows.
 
 ## The Replay Editor: load, trim and render a demo
 
@@ -124,7 +127,8 @@ skater (someone else's) shows his recorded moves on your skater (the joints matc
 
 In a demo's editor the menu also has **Check Demo...** (B in any of the menu's short lists goes back to the menu):
 - **Validate**: the game re-runs the demo out of sight, with the same black screen, bar and list of steps as Render (Esc, or B / Back,
-  cancels), then the editor says what it found ("Verified ...", "Not verified ...", "Not verifiable ...").
+  cancels), then the editor says what it found ("Verified ...", "Not verified ...", "Not verifiable ..."). It checks the clip,
+  not what came before it.
 - **View Inputs**: the demo's inputs as a text file, opened in your text editor (Notepad by default): one line per tick where
   a button or trigger changed, with its time from the map's load, what is held and where the sticks are, the clip's start
   and end marked, and a summary per button (presses, the shortest hold, the shortest gap between two presses), for
@@ -261,8 +265,8 @@ whatever container the file's name ends in; with neither Windows encoder able to
 **The run before the clip.** The game skates the whole run up to the clip before the first frame, out of sight. When you went to
 your session marker (or another teleport) at least 5 seconds before the clip, the video starts from there instead, so a clip
 ten minutes into a session no longer waits for those ten minutes. The game compares every moment of the clip with the recording
-and goes back to the whole run by itself if anything is different. Validate always checks the whole run. It works for demos
-recorded since this was added, not in Party Play and not with pedestrians or traffic on.
+and goes back to the whole run by itself if anything is different. It works for demos recorded since this was added, not in
+Party Play and not with pedestrians or traffic on. Validate does the same, Party Play too.
 
 The colours are BT.709, limited range, tagged in the file. The sound is AAC, 48 kHz stereo, 192 kbit/s (with
 `--encoder ffmpeg`, ffmpeg's AAC is added when the picture is finished).
