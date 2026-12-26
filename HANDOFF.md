@@ -28,7 +28,14 @@ SEVERAL GRAPHICS ON EVERYTHING (2026-12-26, branch `multi-logos` on CE main bb11
   tattoo lists' keys: A on / off, X Adjust. The save holds the last one per zone, the readable record and the online text hold all.
 - How, formats and limits: research/CREATE_A_SKATER.md "Several graphics on everything". Player text: docs/MODDING.md "A picture on one item".
 - An older build online shows one graphic per item (the last one).
-@CHECKED@
+- Joined with CE main 4b5328f3 (verify-run-only, render layers, mouse and caustics): only this file and docs/MODDING.md clashed.
+- Checked: full build 0 warnings, ctest 288 / 288 (collar_fit and waist_fit run by hand with SKATE1_DATA / SKATE2_DATA). The menus are pressed
+  through in `picked_first` (hat graphics, two pictures on an item), the charts and the online text in `item_texture_skater`, `griptape`, `online_net`.
+- Pictures (hidden Edit Skater, a record written with the logos): tee front, back and both sleeves, hat, deck, griptape and a pair of pants with
+  several each, the game's logos and own pictures mixed; the same skater without any is plain. On a fresh build wait for the shaders first: the
+  stand-in programs draw no graphic at all, not even one.
+- NOT checked: by hand with a pad, online with a second player, the back of a woman's top, two moving pictures on one item.
+- State: committed on `multi-logos`, NOT merged, NOT pushed (the user has not said so).
 VALIDATE CHECKS THE RUN, NOT THE WHOLE DEMO + 1-UP ROLLAWAY (2026-12-26, branch `verify-run-only` on CE main bb11d90b, worktree `.CLAUDE WORKSPACES\skate3-ce-demo-teleport`;
   user: "i know this isnt cheated, but it fails to verify on tick 179?", "make verify verify the section that is the run instead of the whole demo",
   "the rollaway shi we did for demos on the skate 2 ... do the same for 1up")
