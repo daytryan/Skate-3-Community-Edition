@@ -22,6 +22,25 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+VALIDATE CHECKS THE RUN, NOT THE WHOLE DEMO + 1-UP ROLLAWAY (2026-12-26, branch `verify-run-only` on CE main bb11d90b, worktree `.CLAUDE WORKSPACES\skate3-ce-demo-teleport`;
+  user: "i know this isnt cheated, but it fails to verify on tick 179?", "make verify verify the section that is the run instead of the whole demo",
+  "the rollaway shi we did for demos on the skate 2 ... do the same for 1up")
+- Fixed: a Party Play demo recorded with cutscenes on failed on a PC with Better Party Play's Cutscenes off (your switch won over the file's). The file's
+  counts now, and its Barrier Break too (new header line). "Vari - Kube Bowl" is a real run: all 276,822 ticks as recorded, official seal.
+- Validate and `-demo-verify` judge the clip's ticks only. They start at the last marked teleport 5 s or more before it, with the whole run as the way back.
+  Validate lists its steps as the render does.
+- Party Play teleports (turns, LB + Up) are marked now, so new Party Play demos check in seconds. Demos from before this still play their whole run first
+  (Vari's: about 8 minutes).
+- The mark is `start 2`: that teleport clears more of the earlier skating than 1 did (list and method: research/DEMO_FILES.md). Players can notice one thing:
+  a bail that cannot be put back where it happened returns to the marker, never to a spot from before the teleport. Once released, the next leftover needs number 3.
+- Auto Save PB Demos: a 1-Up's PB demo (Party Play and online) goes on 2 s past the run, or to where the game moves the skater. PB_LEADERBOARD.md "Rollaway tail".
+- How and why: research/DEMO_FILES.md "Validate checks the clip". Player text: docs/DEMOS.md.
+- Fixed too: B / Back on the pad cancelled a render or Validate while another game was in front (the screen read the pad whatever window had the focus).
+- Checked: full build 0 warnings, ctest 287 / 287 (collar_fit and waist_fit skipped). Vari's run VERIFIED with Cutscenes off (536 s); new Party Play, walking and solo
+  1-Up recordings verify from their mark and from the load; the 1-Up PB demos are the run + 120 ticks. 13 older demos (builds before V.0.5.0 and Dec 20 ones) are not
+  verified, with the same first differing tick and checksum on the released build 463451.
+- NOT checked: an online 1-Up's tail, by hand with a pad.
+- State: merged into CE main bb18a72c (2026-12-26, user: "Merge it"), NOT pushed. The joined code is being built and tested by the demo session.
 MOUSE HIDDEN WHILE YOU SKATE, CAUSTICS ONLY AT THEIR OWN SEA (2026-12-26, branch `mouse-and-caustics` on CE main bb11d90b, joined with bf852b36,
   worktree `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, bug shi session; user, with a picture of a dry wall full of caustics: "so alot of the time
   when going in and out of the pause menu the mouse doesnt get hidden", "also at urban curves still has the caustics showing still")
