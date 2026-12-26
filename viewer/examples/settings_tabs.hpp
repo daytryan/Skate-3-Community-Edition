@@ -13,6 +13,7 @@
 #include "skate3/assets/crossbar_menu.hpp"
 #include "skate3/assets/settings_grid.hpp"
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <memory>
@@ -44,9 +45,10 @@ public:
     }
     bool visible() const { return screen_ && screen_->is_open(); }
 
-    // `note`: the mouse's boxes (unset: something is over the menu).
-    void render(CeListKit& kit, const std::function<void(assets::AptDrawn)>& note) {
+    // `note`: the mouse's boxes (unset: something is over the menu). `clear`: no pause blur behind this page (HDR), so its words get a dark panel.
+    void render(CeListKit& kit, const std::function<void(assets::AptDrawn)>& note, bool clear) {
         if (!visible()) return;
+        const auto movie = static_cast<std::ptrdiff_t>(kit.b.size());
         const std::size_t boxes = assets::apt_drawn().size();
         screen_->render(kit.v, kit.b);
         const auto drawn = assets::apt_take_drawn(boxes);
@@ -63,6 +65,11 @@ public:
             if (note) note({"host", "settings." + std::move(path), frame, {2.f * b[0] / kit.width - 1.f, b[1] / 360.f - 1.f, 2.f * b[2] / kit.width - 1.f, b[3] / 360.f - 1.f}, texture});
         };
 
+        std::array<float, 4> all{kit.width, 720.f, 0.f, 0.f}; // the title, the tabs and the rows
+        const auto cover = [&all](const std::array<float, 4>& b, float above = 0.f) {
+            all = {std::min(all[0], b[0]), std::min(all[1], b[1] - above), std::max(all[2], b[2]), std::max(all[3], b[3])};
+        };
+
         // ---- the tabs' boxes under the names of a tab row (the pause menu's own step with left / right)
         const int tabs = static_cast<int>(menu_.tabs.size());
         for (int i = 0; i < tabs; ++i) {
@@ -73,6 +80,7 @@ public:
             const float cx = .5f * ((*box)[0] + (*box)[2]);
             const std::array<float, 4> hit{cx - 23.f, (*box)[1] - 4.f, cx + 23.f, (*box)[3] + 4.f};
             put("tab" + std::to_string(i), 0, hit);
+            cover(hit, 34.f); // (the title over them)
             if (on) put("tab" + std::to_string(i) + ".mSelected", 0, hit);
         }
 
@@ -84,11 +92,17 @@ public:
             if (!name) continue;
             std::array<float, 4> box = *name;
             for (const auto& other : {shown, icon}) if (other) box = {std::min(box[0], (*other)[0]), std::min(box[1], (*other)[1]), std::max(box[2], (*other)[2]), std::max(box[3], (*other)[3])};
+            cover(box);
             if (!page.rows[static_cast<std::size_t>(i)].disabled) { // (the cursor passes a greyed one, so the mouse does not count it either)
                 put("Item" + index, 0, box);
                 put("Item" + index + ".mText", i == page.cursor ? 9 : 19, box);
             }
             if (i == page.cursor && shown) arrows(kit, "Item" + index, *shown, put);
+        }
+        if (clear) { // drawn under the movie
+            constexpr float pad = 20.f;
+            kit.quad(all[0] - pad, all[1], all[2] + pad, all[3] + pad, {0.f, 0.f, 0.f, .8f});
+            std::rotate(kit.b.begin() + movie, kit.b.end() - 1, kit.b.end());
         }
     }
 

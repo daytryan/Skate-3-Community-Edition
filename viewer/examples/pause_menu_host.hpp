@@ -5727,7 +5727,8 @@ private:
         CeListKit kit(pause_vertices, pause_batches, *font, ui_width());
         const bool current = shown && pause_fe->current_screen() == options_;
         settings_tabs_.render(kit,
-                              current ? std::function<void(assets::AptDrawn)>([this](assets::AptDrawn d) { host_drawn_.push_back(std::move(d)); }) : nullptr);
+                              current ? std::function<void(assets::AptDrawn)>([this](assets::AptDrawn d) { host_drawn_.push_back(std::move(d)); }) : nullptr,
+                              shown && options_->side_bar_open());
     }
     void render_pb_overlay() {
         if (!pb_.is_open()) return;

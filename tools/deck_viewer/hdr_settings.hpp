@@ -40,7 +40,7 @@ inline skate3::assets::HostSettingsScreen screen(const Host& h) {
     s.listed = false;
     s.tabs = "Video"; // ==== settings tabs ==== the last tab of the picture's menu (video_settings.hpp, whose first page is the entry)
     s.icon = "hdr";
-    s.side_bar = true; // (on a tab: only no pause blur, so the picture being set shows in clear)
+    s.side_bar = true; // (on a tab: no pause blur, so the picture being set shows in clear, and a dark panel under the rows)
     s.rows.push_back(os::choice_row("HDR", [h] {
             const HdrState now = h.state();
             const std::string on = now.on ? "Auto (On)" : now.screen.enabled ? "Auto (Off)" : "Auto (Windows HDR is Off)";
