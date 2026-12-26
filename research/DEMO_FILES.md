@@ -835,7 +835,7 @@ a run cost ten minutes of simulation before its first frame.
   build with 2 is out, the next leftover found needs number 3, never a longer list for 2.
 - **How 2 was found**: old demos of real sessions with every teleport treated as a mark, run from the load and from one early teleport, compared tick by tick
   (every body part of skater and board). Scripted recordings had missed all of it. The off-board camera has to be the same in both runs: an old file has it only for
-  the ticks that read it then.
+  the ticks that read it then. A Party Play demo cannot be compared this way: the run from the load replays the party, which moves the skater itself.
 - **The respawn spots** are the one part a player can notice: TU3 keeps the 32 spots of before a marker return, so a bail that cannot be put back where it
   happened (off the map, in water) could put him where he skated before the teleport. Now the marker is the oldest spot he can come back at.
 - **The moved props**: before the mark, `e <tick> start_prop <locator id> <12 float words>` for every street object that is not where
@@ -878,6 +878,10 @@ a run cost ten minutes of simulation before its first frame.
   140 ticks early and the next checksum was tick 179. `party_cutscenes` is pinned now like the other switches (`demo_party_flags`), and so is Barrier Break
   (new line `party_barrier_break`; a file without it uses the player's own). Same wrong checksum in the user's log and in a hidden run with that switch.
 - The step list reads: ..., "Starting from the last teleport before the run", "Playing up to the clip", "Checking the run".
+- **Checked on the final build** (hidden, the user's options with Cutscenes off): Vari's run VERIFIED from the load in 536 s (1,622 ticks, official seal). New recordings
+  verify from the mark and from the load alike: Party Play with four LB + Up retries (16 s / 24 s), walking with the board between marker returns, a solo 1-Up.
+  Mark 1 files: t7-marker, t7-long and t8-online from their mark, ewtstest from the load after its mark missed (58 s). With every teleport taken as a mark 2, six
+  sessions (1,250 to 62,800 ticks after it) were the same on every tick. A spoiled file (t7-online) is still refused.
 
 ## The steps on the render screen (2026-12-25, branch render-log; user: "rendering has like a log it shows so like opening demo pre render")
 - The first 10 to 15 s of a render are the hidden copy's own load. The screen knew only the frame count, so it said "0 %, about 0 s left".

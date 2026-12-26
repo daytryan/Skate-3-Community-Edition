@@ -18436,8 +18436,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             for(;;){
                 read();
                 if(WaitForSingleObject(copy.process,0)!=WAIT_TIMEOUT)break;
-                XINPUT_STATE cancel_pad{};
-                const bool pad_cancel=XInputGetState(0,&cancel_pad)==ERROR_SUCCESS&&(cancel_pad.Gamepad.wButtons&(XINPUT_GAMEPAD_B|XINPUT_GAMEPAD_BACK))!=0;
+                XINPUT_STATE cancel_pad{};DWORD front=0;GetWindowThreadProcessId(GetForegroundWindow(),&front); // (B in another game cancels nothing here)
+                const bool pad_cancel=front==GetCurrentProcessId()&&XInputGetState(0,&cancel_pad)==ERROR_SUCCESS&&(cancel_pad.Gamepad.wButtons&(XINPUT_GAMEPAD_B|XINPUT_GAMEPAD_BACK))!=0;
                 if(!cancel_sent&&(pad_cancel||(cover&&cover->cancelled())||(test_cancel&&test_cancel()))){
                     cancel_sent=true;cancel_at=std::chrono::steady_clock::now();std::cout<<"DEMO headless copy: cancel asked\n";
                     if(kill)TerminateProcess(copy.process,1);

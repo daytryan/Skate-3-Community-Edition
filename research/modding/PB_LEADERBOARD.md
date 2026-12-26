@@ -185,4 +185,5 @@ User: "make skate 2/ smokey demos extend demo into the 2s so you can see the rol
   skater and takes the score as `end_run` starts, then waits 3 s before `setup_run` moves him (headless lab, 1up_univ_01: end_run 1555, setup_run 1736),
   so nothing done in the tail counts and he is seen braking to a stop, as in the game. A failed online run waits 1 s and moves him 38 ticks later:
   `History::until_teleport` ends every tail where the skater is moved. The run's own range in the book, and so the ghost, is unchanged. F10's
-  last run still ends with the run.
+  last run still ends with the run. RUN (hidden, solo, 1up_univ_01 with Better Party Play): two PBs, runs 243 to 1133 (a bail ended it) and 1668 to 2871, demos to
+  1253 and 2991, both verified. Not run: an online 1-Up.
