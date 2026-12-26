@@ -4314,7 +4314,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // change. Then the drops' block for this frame slot.
     void fit_weather_frame(const FrameParams& p, bool offscreen) {
         weather_occl_draw = false;
-        weather_now = offscreen || !map_set || !p.show_map || p.map_view != MapView::lit || !weather_ubo_mapped || (weather_ab && ab_off) ? HostWeatherFrame{} : host_weather();
+        weather_now = offscreen || !map_set || !p.show_map || (p.map_view != MapView::lit && p.layer != Layer::skater_mask) || !weather_ubo_mapped || (weather_ab && ab_off) ? HostWeatherFrame{} : host_weather();
         const bool ground = weather_now.amount > 0.f || weather_now.snow > 0.f || weather_now.watery();
         if (!(ground || weather_now.overcast > 0.f || weather_now.sunshine > 0.f)) weather_now = {};
         if (weather_now.snow <= 0.f && weather_tracks.placed()) { // melted: its tracks and prints with it
@@ -5631,13 +5631,14 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     void build_ocean_field(const VisualMapData& data) {
         ocean_has_field = false;
         ocean_lift = 0.f;
-        std::unordered_map<int, std::size_t> heights;
-        for (const auto& vertex : data.vertices) {
-            if (vertex.material >= data.materials.size()) continue;
+        const auto of_sea = [&](const assets::SkateVertex& vertex) {
+            if (vertex.material >= data.materials.size()) return false;
             const auto flags = data.materials[vertex.material].flags;
-            if (!(flags & visual_material_flags::water_surface) || !(flags & visual_material_flags::water_ocean) || (flags & visual_material_flags::water_horizon)) continue;
-            ++heights[static_cast<int>(std::lround(vertex.position[1] * 100.f))];
-        }
+            return (flags & visual_material_flags::water_surface) && (flags & visual_material_flags::water_ocean) && !(flags & visual_material_flags::water_horizon);
+        };
+        std::unordered_map<int, std::size_t> heights;
+        for (const auto& vertex : data.vertices)
+            if (of_sea(vertex)) ++heights[static_cast<int>(std::lround(vertex.position[1] * 100.f))];
         if (heights.empty()) return;
         const auto most = std::max_element(heights.begin(), heights.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
         ocean_level = static_cast<float>(most->first) / 100.f;
@@ -5658,6 +5659,15 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             }
         }
         const float cut = ocean_level + ocean_lift + 0.15f;
+        // The ground the sea itself covers (user 2026-12-26: caustics at Urban Curves): in Skate 2's world this sea is the title screen's,
+        // 2 km from a city whose streets cross the same height, and every wall there was taken for shore.
+        float sea_x0 = 1e30f, sea_z0 = 1e30f, sea_x1 = -1e30f, sea_z1 = -1e30f;
+        for (const auto& vertex : data.vertices) {
+            if (!of_sea(vertex) || std::abs(vertex.position[1] - ocean_level) >= 1.5f) continue;
+            sea_x0 = std::min(sea_x0, vertex.position[0]); sea_x1 = std::max(sea_x1, vertex.position[0]);
+            sea_z0 = std::min(sea_z0, vertex.position[2]); sea_z1 = std::max(sea_z1, vertex.position[2]);
+        }
+        constexpr float pad = 12.f;
         struct Segment { float x0, z0, x1, z1; };
         std::vector<Segment> segments;
         float low_x = 1e30f, low_z = 1e30f, high_x = -1e30f, high_z = -1e30f;
@@ -5683,12 +5693,13 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 ++hits;
             }
             if (hits < 2) continue;
+            if (std::max(hit[0][0], hit[1][0]) < sea_x0 - pad || std::min(hit[0][0], hit[1][0]) > sea_x1 + pad ||
+                std::max(hit[0][1], hit[1][1]) < sea_z0 - pad || std::min(hit[0][1], hit[1][1]) > sea_z1 + pad) continue;
             segments.push_back({hit[0][0], hit[0][1], hit[1][0], hit[1][1]});
             low_x = std::min({low_x, hit[0][0], hit[1][0]}); high_x = std::max({high_x, hit[0][0], hit[1][0]});
             low_z = std::min({low_z, hit[0][1], hit[1][1]}); high_z = std::max({high_z, hit[0][1], hit[1][1]});
         }
         if (segments.empty()) return;
-        constexpr float pad = 12.f;
         low_x -= pad; low_z -= pad; high_x += pad; high_z += pad;
         { // at most 1280 m round the middle of the shore (the median crossing): far cliffs would only coarsen the cells
             std::vector<float> xs, zs;
@@ -5795,10 +5806,10 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 }
         };
         spread(dist);
-        if (open_cells) { // behind the water's edge the shore is soon far: 1 m in as it was, no caustics (7 m) from 2.75 m in
-            spread(inland);
-            for (std::size_t i = 0; i < dist.size(); ++i) dist[i] = std::max(dist[i], (inland[i] * cell - 1.f) * 4.f / cell);
-        }
+        // behind the water's edge the shore is soon far: 1 m in as it was, no caustics (7 m) from 2.75 m in; no open sea at all, none
+        // anywhere (Skate 2's Parkade: the city's sea plane lies under its floor)
+        spread(inland);
+        for (std::size_t i = 0; i < dist.size(); ++i) dist[i] = std::max(dist[i], (inland[i] * cell - 1.f) * 4.f / cell);
         assets::SkateTexture field;
         field.name = "ocean shore field";
         field.width = w;
@@ -7883,7 +7894,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         god_rays_now = lamp_rays_now = false;
         god_ray_map.redraw = lamp_ray_map.redraw = false;
         const HostLighting l = host_lighting();
-        if (!(l.god_rays > 0.f) || offscreen || !p.show_map || p.map_view != MapView::lit || !map_set || host_performance_mode() ||
+        if (!(l.god_rays > 0.f) || offscreen || p.capture_only || !p.show_map || p.map_view != MapView::lit || !map_set || host_performance_mode() ||
             !god_ray_pipeline || !god_ray_composite_pipeline || !dof_images[0] || !dof_images[1] || (samples != VK_SAMPLE_COUNT_1_BIT && !park_depth_image)) return;
         // at night (a dark custom sky, the street lamps lit) the shafts come from the lamps instead
         if (l.street_lamps != 0 && l.sky && host_lamp_dusk(l) > 0.5f) return fit_lamp_rays(p, l);
@@ -8142,7 +8153,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // the custom sky shows it (none in a night sky), else the world's own.
     bool sun_rays_for(const FrameParams& p, VkExtent2D internal, HalfPostPush& push) const {
         const HostLighting l = host_lighting();
-        if (!(l.sun_rays > 0.f) || offscreen_swapped || !p.show_map || p.map_view != MapView::lit || host_performance_mode() || !rays_pipeline ||
+        if (!(l.sun_rays > 0.f) || offscreen_swapped || p.capture_only || !p.show_map || p.map_view != MapView::lit || host_performance_mode() || !rays_pipeline ||
             !rays_composite_pipeline || !dof_images[0] || !dof_images[1] || (samples != VK_SAMPLE_COUNT_1_BIT && !park_depth_image)) return false;
         Vec3 s = p.world_shadow.sun;
         float level = 1.f; // the sky's light level, as map.frag host_sky_level
@@ -12576,8 +12587,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     bool draw_scene(const FrameParams& p, Capture* capture, const Extent* offscreen = nullptr) {
         note_board_changes(p); // first: the host counts these changes as taken by this call, whatever happens below
         ensure_water_reflection_extent(); // ==== the ocean ==== before anything this frame records
-        if (offscreen) {
-            if (!capture || !offscreen->width || !offscreen->height) return false;
+        const bool unseen = offscreen || p.capture_only; // no swapchain image is acquired, written or presented
+        if (unseen) {
+            if (!capture || (offscreen && (!offscreen->width || !offscreen->height))) return false;
         } else {
             if (hdr_possible() || hdr_on || hdr_ask) watch_hdr_screen(); // ==== hdr ====
             if (swapchain_dirty && !recreate_swapchain()) return false;
@@ -12614,8 +12626,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         stream_frame_begin();
         const auto stream_complete = timing_now();
         std::uint32_t index = 0;
-        const VkResult acquired = offscreen ? VK_SUCCESS
-                                            : vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, image_available[frame], VK_NULL_HANDLE, &index);
+        const VkResult acquired = unseen ? VK_SUCCESS
+                                         : vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, image_available[frame], VK_NULL_HANDLE, &index);
         const auto acquired_at = timing_now();
         const double fence_ms = timing_ms(draw_began, fence_complete);
         const double acquire_ms = timing_ms(stream_complete, acquired_at);
@@ -12638,9 +12650,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             ensure_offscreen_targets(*offscreen);
             swap_offscreen_targets();
             swap_back.r = this;
-        } else ensure_render_targets(p.replay_fx.enabled ? p.replay_fx.supersample : 1.f);
+        } else if (!p.capture_only) ensure_render_targets(p.replay_fx.enabled ? p.replay_fx.supersample : 1.f); // (one more draw of the frame: its targets)
         const std::uint64_t sweep_tag_now = sweep_begin(interval_ms); // ==== squeeze ==== `perf`: this frame's speed-ups
-        read_scene_meter(); // ==== skate 2 exposure ====
+        if (!p.capture_only) read_scene_meter(); // ==== skate 2 exposure ====
         const bool dynamic_board = p.show_board && !p.board_vertices.empty();
         const std::int32_t board_base = dynamic_board ? -static_cast<std::int32_t>(model_vertex_first) : 0;
         if (dynamic_board) upload_board_vertices(p);
@@ -12650,7 +12662,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         // The exposure's meter reads many frames in play, so it takes the HDR picture cut off at white instead.
         hdr_now = hdr_on && !offscreen && (!capture || capture->metering || hdr_dump_asked());
         struct HdrBack { Impl* r; ~HdrBack() { if (r->hdr_swapped) r->swap_hdr(); } } hdr_back{this};
-        const bool capture_window = capture && capture->window && swapchain_readable && !offscreen && !hdr_on; // (an HDR10 image is no picture file's)
+        const bool capture_window = capture && capture->window && swapchain_readable && !unseen && !hdr_on; // (an HDR10 image is no picture file's)
         const VkExtent2D captured = capture_window ? extent : internal;
         const VkDeviceSize capture_bytes = VkDeviceSize{captured.width} * captured.height * 4;
         if (capture && readback.size != capture_bytes) {
@@ -12793,6 +12805,12 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 for (auto& t : actor_excluded_tile) std::sort(t.begin(), t.end(), by_first);
             }
         }
+        if (p.layer != Layer::all) { // ==== render layers ==== the player leaves the scene pass (the skater layers draw him on his own below)
+            const auto by_first = [](const IndexRun& x, const IndexRun& y) { return x.first < y.first; };
+            actor_excluded_scene.insert(actor_excluded_scene.end(), player_shadow_runs.begin(), player_shadow_runs.end());
+            std::sort(actor_excluded_scene.begin(), actor_excluded_scene.end(), by_first);
+        }
+        const bool skater_layer = p.layer == Layer::skater || p.layer == Layer::skater_mask;
         { // ==== christmas ==== each decoration (a tree, a wire with its bulbs) outside the scene frustum (HOST 0.5 m guard) leaves the
           // scene pass, and a tree outside a near tile's x / y planes leaves that tile, as the living-world instances above
             const auto add_range = [](DecorRuns& to, std::uint32_t first, std::uint32_t count) {
@@ -12875,13 +12893,14 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             const bool live = live_reflections && p.show_map && map_opaque_indices && reflect_pipeline && reflect_image &&
                               reflect_indirect_mapped[frame] && map_set;
             reflect_live = live;
+            const bool new_faces = live && !p.capture_only; // (one more draw of the frame reads the cube as it is)
             // ==== squeeze ==== the finished cube's next face 1 / 150 s after the last at the earliest (at 360 fps the whole cube was drawn 60
             // times a second); a captured frame always draws its own (offline renders)
             const auto face_now = std::chrono::steady_clock::now();
-            reflect_capture = live && (!(perf & perf_paced) || capture || reflect_bake || reflect_faces_done < 6 || face_now - reflect_face_drawn >= std::chrono::microseconds(6666));
+            reflect_capture = new_faces && (!(perf & perf_paced) || capture || reflect_bake || reflect_faces_done < 6 || face_now - reflect_face_drawn >= std::chrono::microseconds(6666));
             water_reflection_count = 0;
-            if (!live) reflect_faces_done = 0;
-            else {
+            if (!live) reflect_faces_done = p.capture_only ? reflect_faces_done : 0;
+            else if (new_faces) {
                 ClusterCullOptions face_options = cull_options;
                 face_options.frustum = true;
                 face_options.anti_frustums = {};
@@ -12972,10 +12991,10 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         const bool casters = p.shadows.enabled && dynamic_board && map_set;
         const bool lamp_casters = casters && p.host_skater_bounds[3] > 0.f && !player_shadow_runs.empty();
         fit_weather_frame(p, offscreen != nullptr); // ==== weather ====
-        if (!offscreen) update_probes(p.camera_position); // ==== baked reflections ==== (a picture's own camera moves no probes)
+        if (!unseen) update_probes(p.camera_position); // ==== baked reflections ==== (a picture's own camera moves no probes)
         const auto lamp_shadows = write_shadow_uniform(p, lamp_casters);
         fit_god_ray_frame(p, offscreen != nullptr || offscreen_swapped); // ==== god rays ==== (after the frame's lamps are picked)
-        select_map_variant(); // ==== frame feature variants ==== this frame's map pipelines
+        if (!p.capture_only) select_map_variant(); // ==== frame feature variants ==== this frame's map pipelines (==== render layers ==== the presented frame's)
         // The world's depth pre-pass (map_depth.frag, below). alpha_equal: ==== performance ==== (research/PERFORMANCE.md section 17) it writes
         // the alpha pre-pass's clusters' depth too, so the world pass draws their ranges (Range::alpha) with depth EQUAL, no depth write and
         // map.frag's alpha test off (push mode.y bit 31): only the fragments the pre-pass kept, the front one of each pixel, are shaded.
@@ -13016,7 +13035,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         for (auto& runs : paint_emission_drawn) runs.clear();
         paint_box = {0.f, 0.f, 1.f, 1.f};
         std::array<float, 4> seen{1.f, 1.f, 0.f, 0.f};
-        if (!offscreen && p.show_map && p.map_view == MapView::lit)
+        if (!unseen && p.show_map && p.map_view == MapView::lit)
             for (const auto entry : paint_emission_slots[frame]) {
                 if ((entry >> 31) && painted_lamp_glow <= 0.f && (perf & perf_lamp_paint)) continue; // a lamp, and the lamps are off (paint_emission.frag)
                 for (std::size_t kind = 0; kind < 2; ++kind)
@@ -13436,10 +13455,10 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         // pass resolves its depth straight into the pair (no copy).
         const bool weather_sized = weather_prev_size.width == internal.width && weather_prev_size.height == internal.height;
         const bool weather_direct = msaa_image && !park_post && !ambient_occlusion && !depth_of_field && !sun_rays && !god_rays_now && weather_sized && weather_prev_depth[frame];
-        const bool weather_ssr = !offscreen && weather_now.watery() && weather_prev_colour[frame] && p.map_view == MapView::lit && !(weather_parts_off() & 8u) &&
+        const bool weather_ssr = !unseen && weather_now.watery() && weather_prev_colour[frame] && p.map_view == MapView::lit && !(weather_parts_off() & 8u) &&
                                  (!msaa_image || park_depth_image || weather_direct);
         weather_depth_direct = weather_ssr && weather_direct;
-        if (!park_post) park_prev_valid = false; // the blur matrices restart from a still camera when set 286 resumes
+        if (!park_post && !p.capture_only) park_prev_valid = false; // the blur matrices restart from a still camera when set 286 resumes
         if (park_post || ambient_occlusion || depth_of_field || sun_rays || god_rays_now || weather_ssr) {
             if (!msaa_image) depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
             else if (weather_depth_direct) {
@@ -13514,7 +13533,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         }
         if ((p.show_map || p.show_skater || p.show_board) && map_set && map_vertices.count) {
             PushConstants map_push = push;
-            map_push.mode[0] = static_cast<std::uint32_t>(p.map_view);
+            map_push.mode[0] = static_cast<std::uint32_t>(skater_layer ? MapView::black : p.map_view);
             // reference cube mip bias log2(width / 640), from the width of the 16:9 frame at this height (internal.width at 16:9)
             map_push.extra[0] = (internal.height * 16u + 4u) / 9u;
             map_push.extra[1] = std::bit_cast<std::uint32_t>(p.exposure);
@@ -13737,6 +13756,19 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             map_blend(0, blend.pulled, map_blend_pipeline); // Skate 1's decals first: pulled over anyone just in front of their wall otherwise
             checkpoint(10);
             characters(true);
+            // ==== render layers ==== the others and the world are drawn (black), the player over them in his own view: his light, or white
+            PushConstants player_push = map_push;
+            std::vector<IndexRun> without_player;
+            if (skater_layer) {
+                without_player = actor_excluded_scene;
+                player_push.mode[0] = static_cast<std::uint32_t>(p.layer == Layer::skater ? MapView::lit : MapView::white);
+                actor_excluded_scene.clear();
+                for (const auto& runs : actor_instance_runs) actor_excluded_scene.insert(actor_excluded_scene.end(), runs.begin(), runs.end());
+                std::sort(actor_excluded_scene.begin(), actor_excluded_scene.end(), [](const IndexRun& x, const IndexRun& y) { return x.first < y.first; });
+                std::swap(map_push, player_push);
+                characters(true);
+                std::swap(map_push, player_push);
+            }
             checkpoint(7);
             // ==== skate 2 programs ==== the blends that write depth with the set's SRC_ALPHA / INV_SRC_ALPHA pipeline that does (the DMO
             // ghosts' pass 1: depth test and write, RGB write, as those effects' COLORWRITE RGB); without one as the plain ones
@@ -13768,7 +13800,14 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 }
             }
             checkpoint(11);
+            if (skater_layer) { // (the others' hair and see-through parts first, black as well)
+                std::swap(actor_excluded_scene, without_player);
+                characters(false);
+                std::swap(actor_excluded_scene, without_player);
+                std::swap(map_push, player_push);
+            }
             characters(false);
+            if (skater_layer) std::swap(map_push, player_push);
             map_blend(blend.behind, blend.plain, map_blend_pipeline);
             // ==== glow cards ==== ONE / ONE, no depth write: the map pipeline set's (compile_map_pipelines), never compiled here, in a
             // frame. Without one the cards draw with the plain blend rather than not at all.
@@ -13796,7 +13835,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 }
             }
         }
-        record_weather_draws(cb); // ==== weather ==== the bolt and the falling rain / snow, over the world and the characters
+        if (!skater_layer) record_weather_draws(cb); // ==== weather ==== the bolt and the falling rain / snow, over the world and the characters
         checkpoint(12);
         if (p.show_collision && collision.count) {
             vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, collision_pipeline);
@@ -14033,7 +14072,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         }
         vkCmdEndRendering(cb); // scene (resolved into colour_image when multisampled)
         if (weather_ssr) record_weather_history(cb, internal, p); // ==== weather ====
-        else if (!offscreen) weather_history_valid[frame] = false; // (this slot's pair not written: the next frame reflects nothing)
+        else if (!unseen) weather_history_valid[frame] = false; // (this slot's pair not written: the next frame reflects nothing)
         if (paint_bloom) record_paint_emission(cb,p,internal);
         checkpoint(16);
         if (ambient_occlusion) record_ambient_occlusion(cb, p, internal);
@@ -14218,7 +14257,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         if (hdr_now && !hdr_swapped) promote_to_hdr(cb); // ==== hdr ==== no last colour step in this frame (a menu, a debug view)
         checkpoint(21); // (the post effects' own marks, numbered after 20: GPU_PASSES orders the marks by time)
         if (paint_bloom) record_paint_bloom(cb);
-        if (!offscreen) record_video_screen(cb); // ==== video screen ==== after the post effects, before the lens / replay looks and the UI
+        if (!unseen) record_video_screen(cb); // ==== video screen ==== after the post effects, before the lens / replay looks and the UI
         if (p.mirrored) record_flip(cb); // ==== mirrored world ==== all of the world and the skater; what follows is over the picture
         checkpoint(22);
         if (p.lens.enabled && fisheye_pipeline && fisheye_scene_written && !vignette_textures.empty()) {
@@ -14481,7 +14520,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         // true internal pixels), a linear blit, or the bicubic pass (present.frag).
         if (timing_pool) vkCmdWriteTimestamp2(cb, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, timing_pool, frame * 3 + 1);
         VkPipelineStageFlags2 swapchain_wait_stage = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT; // the submit's wait on image_available
-        if (!offscreen) { // ==== skater photo ==== an off-screen draw never touches the swapchain image
+        if (!unseen) { // ==== skater photo ==== an off-screen draw never touches the swapchain image
         // ==== TAS tools ==== (FrameParams::window, "Beside") the picture inside its part of the window, the rest cleared to the UI's
         // colour; the window's UI drawn over all of it below
         const bool window_on = p.window.on;
@@ -14607,11 +14646,11 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                           VK_PIPELINE_STAGE_2_NONE, 0, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
         }
         swapchain_wait_stage = hdr_on ? VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT : present_stage;
-        } // !offscreen
+        } // !unseen
         // ==== TAS tools ==== the second window (set_aux_window, "Pop out"): its UI over its colour, straight into its swapchain image.
         // Never waited for: no image free at once leaves it as it was this frame.
         std::optional<std::uint32_t> aux_index;
-        if (aux.surface && !offscreen) {
+        if (aux.surface && !unseen) {
             if (aux.dirty || !aux.swapchain) aux_recreate();
             else {
                 VkSurfaceCapabilitiesKHR caps{};
@@ -14645,7 +14684,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         waits[0].semaphore = image_available[frame];
         waits[0].stageMask = swapchain_wait_stage; // first swapchain access is the clear/blit or the upscale pass
         VkSemaphoreSubmitInfo signals[2]{{VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO}, {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO}};
-        signals[0].semaphore = offscreen ? VK_NULL_HANDLE : render_finished[index];
+        signals[0].semaphore = unseen ? VK_NULL_HANDLE : render_finished[index];
         signals[0].stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
         if (aux_index) { // ==== TAS tools ==== the second window's image too
             waits[1].semaphore = aux.available[frame];
@@ -14653,7 +14692,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             signals[1].semaphore = aux.finished[*aux_index];
             signals[1].stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
         }
-        const std::uint32_t semaphores = offscreen ? 0u : aux_index ? 2u : 1u; // off screen: no swapchain image was acquired, none is presented
+        const std::uint32_t semaphores = unseen ? 0u : aux_index ? 2u : 1u; // off screen: no swapchain image was acquired, none is presented
         VkCommandBufferSubmitInfo cmd{VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO};
         cmd.commandBuffer = cb;
         VkSubmitInfo2 submit{VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
@@ -14679,7 +14718,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         present.pSwapchains = &swapchain;
         present.pImageIndices = &index;
         const auto presenting = timing_now();
-        const VkResult presented = offscreen ? VK_SUCCESS : vkQueuePresentKHR(queue, &present);
+        const VkResult presented = unseen ? VK_SUCCESS : vkQueuePresentKHR(queue, &present);
         if (aux_index) { // ==== TAS tools ==== the second window
             VkPresentInfoKHR aux_present{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
             aux_present.waitSemaphoreCount = 1;
@@ -14721,7 +14760,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         }
         const std::uint32_t submitted_frame = frame;
         write_hdr_dump(submitted_frame);
-        frame = (frame + 1) % frames_in_flight;
+        if (!p.capture_only) frame = (frame + 1) % frames_in_flight; // (the same slot again: the other one holds the presented frame's history)
         if (presented == VK_ERROR_OUT_OF_DATE_KHR || presented == VK_SUBOPTIMAL_KHR) swapchain_dirty = true;
         else if (presented == VK_ERROR_SURFACE_LOST_KHR) surface_lost = swapchain_dirty = true; // ==== gpu compatibility ====
         else check_card(presented, "vkQueuePresentKHR");

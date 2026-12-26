@@ -241,7 +241,8 @@ layout(location = 0) out vec4 out_colour;
 
 #define s3_lit_view (s3_slim != 0u || pc.mode.x == VIEW_LIT)
 const uint VIEW_LIT = 0u, VIEW_ALBEDO = 1u, VIEW_LIGHTMAP = 2u, VIEW_MATERIAL = 3u, VIEW_DECAL = 4u,
-           VIEW_DISTANCE = 5u; // ==== baked reflections ==== the bake's own view (render/reflection_probes.hpp)
+           VIEW_DISTANCE = 5u, // ==== baked reflections ==== the bake's own view (render/reflection_probes.hpp)
+           VIEW_BLACK = 6u, VIEW_WHITE = 7u; // ==== render layers ==== one flat colour, the surface's own cut-out and alpha
 // ==== performance ==== (research/PERFORMANCE.md section 17) the alpha pre-pass decided this draw's coverage (vk_renderer.cpp
 // draw_world_opaque: depth EQUAL, push mode.y bit 31; the map shaders read nothing else of mode.y)
 #define s3_alpha_by_prepass ((pc.mode.y & 0x80000000u) != 0u)
@@ -3803,6 +3804,7 @@ void main() {
     // (Skate 1's and Skate 2's sky domes are marked FLAG_SKATE2_SKY, not Skate 3's sky bit)
     if (pc.mode.x == VIEW_DISTANCE)
         colour = vec3(sky_pixel || (m2.w & FLAG_SKATE2_SKY) != 0u ? 0.0 : 8.0 / (8.0 + length(world_position - pc.camera_position.xyz)));
+    if (pc.mode.x >= VIEW_BLACK) colour = vec3(pc.mode.x == VIEW_WHITE ? 1.0 : 0.0);
     // ==== hdr ==== an HDR screen shows the 8-bit scene's steps as bands: noise of one step hides them (z: 0 with HDR off)
     if (s3_frame.host_exposure.z != 0.0) colour += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) * s3_frame.host_exposure.z;
     out_colour = vec4(min(colour, vec3(1.0)), alpha);

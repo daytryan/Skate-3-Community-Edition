@@ -246,6 +246,11 @@ add_test(NAME trick_display_name COMMAND skate3_trick_display_name_tests)
 add_executable(skate3_console_filter_tests console_filter_tests.cpp)
 target_compile_definitions(skate3_console_filter_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_test(NAME console_filter COMMAND skate3_console_filter_tests)
+# The mouse in gameplay (mouse_lock.hpp): hidden without a click, shown in menus and behind another window.
+add_executable(skate3_mouse_lock_tests mouse_lock_tests.cpp)
+target_compile_definitions(skate3_mouse_lock_tests PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(skate3_mouse_lock_tests PRIVATE comctl32)
+add_test(NAME mouse_lock COMMAND skate3_mouse_lock_tests)
 # The online play-area boundary (online_boundary.hpp): the boundary file's points, inside / outside, the static's rise.
 add_executable(skate3_online_boundary_tests online_boundary_tests.cpp)
 target_compile_definitions(skate3_online_boundary_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
