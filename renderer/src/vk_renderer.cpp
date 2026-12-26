@@ -10227,7 +10227,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             map_curtains = data.curtains;
             actor_instance_runs = data.actor_instances;
             map_blend_drawn = data.map_blend_count;
-            map_blend_parts = {0, 0, map_blend_drawn, map_blend_drawn};
+            map_blend_parts = {0, 0, map_blend_drawn, map_blend_drawn, map_blend_drawn};
             water_indirect_stride = std::max<std::size_t>(map_opaque_clusters.size(), 1);
             const VkDeviceSize indirect_size = water_indirect_stride * sizeof(VkDrawIndexedIndirectCommand);
             const VkDeviceSize reflection_size = indirect_size * (water_patches.empty() ? 1 : 1 + max_water_reflections);
@@ -13738,9 +13738,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 if (p.board_stream_includes_actor && p.actor_ranges && !p.board_vertices.empty()) actor(stream);
             };
             // ==== blend after the skater ==== (user 2026-12-21: "car tires seem to skip depth checks like players board is behind the wheel
-            // and you can still see it") the map's blended triangles write no depth (a car's tyres with their alpha edge, glass, water), so
-            // they draw after what the characters write depth with and cover what is behind them. The characters' see-through parts write
-            // none either: they go between the blends behind the skater (hair edges in front of a shop window) and those in front.
+            // and you can still see it") the map's blended triangles (a car's tyres with their alpha edge, glass, water) draw after what the
+            // characters write depth with and cover what is behind them. The characters' see-through parts write no depth: they go between
+            // the blends behind the skater (hair edges in front of a shop window) and those in front.
             const BlendParts& blend = map_blend_parts;
             map_blend(0, blend.pulled, map_blend_pipeline); // Skate 1's decals first: pulled over anyone just in front of their wall otherwise
             checkpoint(10);
@@ -13761,7 +13761,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             checkpoint(7);
             // ==== skate 2 programs ==== the blends that write depth with the set's SRC_ALPHA / INV_SRC_ALPHA pipeline that does (the DMO
             // ghosts' pass 1: depth test and write, RGB write, as those effects' COLORWRITE RGB); without one as the plain ones
-            map_blend(blend.pulled, blend.writers, dmo_ghost_blend_pipeline ? dmo_ghost_blend_pipeline : map_blend_pipeline);
+            const VkPipeline blend_writer_pipeline = dmo_ghost_blend_pipeline ? dmo_ghost_blend_pipeline : map_blend_pipeline;
+            map_blend(blend.pulled, blend.writers, blend_writer_pipeline);
             map_blend(blend.writers, blend.behind, map_blend_pipeline);
             if (p.show_map) {
                 // ==== DMO ghost ==== open-world DMOs fading with distance (`ghost` 0xEFCD14BE, DynamicPropRanges [ghost_first,
@@ -13797,7 +13798,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             }
             characters(false);
             if (skater_layer) std::swap(map_push, player_push);
-            map_blend(blend.behind, blend.plain, map_blend_pipeline);
+            map_blend(blend.behind, blend.front_writers, blend_writer_pipeline);
+            map_blend(blend.front_writers, blend.plain, map_blend_pipeline);
             // ==== glow cards ==== ONE / ONE, no depth write: the map pipeline set's (compile_map_pipelines), never compiled here, in a
             // frame. Without one the cards draw with the plain blend rather than not at all.
             map_blend(blend.plain, map_blend_drawn, map_blend_add_pipeline ? map_blend_add_pipeline : map_blend_pipeline);

@@ -1003,8 +1003,36 @@ transparentdefaultenvironment 1) and ZWRITEENABLE true; only glare / godray writ
 
 With depth written the result no longer hangs on the order: the fence behind the mural fails the depth test
 whichever is drawn first, as in the game. HOST: the ONE / ONE effects that also write depth in Skate 2
-(transparentincandescent, zbiasincandescent) stay in the additive draw without it. Skate 1 and Skate 3 keep the old
-blend (their states are not read for this yet).
+(transparentincandescent, zbiasincandescent) stay in the additive draw without it. Skate 1 keeps the old blend (its
+states are not read for this yet); Skate 3 does the same as Skate 2 since 2026-12-26 (next).
+
+**The car's wheels** (Skate 3's see-through materials; user 2026-12-26, a parked SUV on University's hilltop: the trees
+and the evening sky behind it glowed orange through its wheel and wheel arch). The wheel and the dark panel in the arch
+are one `environment.transparent` material (`TRAFFIC_TIRE_Worlds`, alpha 255 all over the tyre): a solid picture, drawn
+with the blend and, until now, without depth. Every pass that reads the finished depth took the distance of what is
+BEHIND the car there. God Rays (`god_rays.frag`, and the lamps' `lamp_rays.frag`) add light by that distance: where the
+sky stood behind the wheel it got the sky's share of the evening light. RECOVERED (TU3's state factory 82CF5A10 and the
+technique table, `cull/techs.json` of research/CULLING.md):
+
+| effects | depth state | blend state |
+|---|---|---|
+| transparentenvironment, transparentenvironmentreflective, transparentbaseenvironmentreflective | 8307DDA8: LESSEQUAL, z write on | 8307DEEC: SRC_ALPHA / INV_SRC_ALPHA, alpha test >= 16 / 255 |
+| transparentdefaultenvironment, wateralpha, flowingwateralpha, environmentparkwateralpha, oceanreflection | 8307DDA8 | 8307DEB0: the same blend, alpha test >= 1 / 255 |
+| vehicle_glass (8307DDD8), glare, godray | no z write | |
+
+- viewer/src/retail_world.cpp gives every blended Skate 3 material `skate2_blend_depth` and that cutoff (glass 16, water
+  1). Water too: glass that writes depth is drawn before the plain blends, so water behind a pane would be lost; as
+  writers both stay in the one far-to-near order they had.
+- `BlendParts::front_writers`: the writers wholly nearer than the skater are drawn after the characters' see-through
+  parts, or the glass in front would cut the hair's soft edges off.
+- Proof, that SUV from the user's own spot (`--fixed-camera -514.445,222.968,-882.513 -515.540,223.506,-887.362`, the
+  Golden Hour preset): the old build shows the tree and the orange sky in the arch, the new one does not, nor does the old
+  one with God Rays off. Downtown at dusk a glass canopy stands out of the haze that was painted over it.
+- Only Skate 3's own maps had the hole. Skate 1's and Skate It's parked cars are solid or cut out (alpha test), Skate 2's
+  write depth since 2026-12-15.
+- How many: University 39 materials (triangle windows 24, tyres 7, lamp posts 6), DownTown 464 (balcony glass 113, water
+  35, bus stops 38, awnings 37, fences and fire escapes, bushes, planters, tyres 14), Industrial 90 (gates 67) and the 13
+  waterline bands of its harbour.
 
 **Card backs: not reproduced.** The cable rig under the bridge at 1584,112,-680 (`obj_rigging_projects_d`,
 environmentsimple.alphatest: single-sided cards, culled) looks the same on its own program and on the plain path
