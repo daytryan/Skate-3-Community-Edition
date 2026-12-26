@@ -113,7 +113,7 @@ public:
             row_ = wrapped(row_ + by, static_cast<int>(rows_.size()));
             category_ = 0; // the same board of the next spot when it has one
             const auto& boards = spot()->boards;
-            for (std::size_t i = 0; i < boards.size(); ++i) if (boards[i].category == category) category_ = static_cast<int>(i);
+            for (const int i : categories()) if (boards[static_cast<std::size_t>(i)].category == category) category_ = i;
             run_ = 0;
             return true;
         }
@@ -125,9 +125,10 @@ public:
     }
     bool step_tab(int by) { // LB / RB: the game in the list, the board's category on a board
         if (board_open_) {
-            const int n = static_cast<int>(spot()->boards.size());
-            if (n < 2) return false;
-            category_ = wrapped(category_ + by, n);
+            const auto shown = categories();
+            if (shown.size() < 2) return false;
+            const auto at = std::find(shown.begin(), shown.end(), category_) - shown.begin();
+            category_ = shown[static_cast<std::size_t>(wrapped(static_cast<int>(at) + by, static_cast<int>(shown.size())))];
             run_ = 0;
             return true;
         }
@@ -147,6 +148,7 @@ public:
     bool next_physics() {
         if (physics_list_.size() < 2) return false;
         physics_ = wrapped(physics_ + 1, static_cast<int>(physics_list_.size()));
+        if (const auto shown = categories(); !shown.empty() && std::find(shown.begin(), shown.end(), category_) == shown.end()) category_ = shown.front();
         run_ = 0;
         return true;
     }
@@ -196,8 +198,8 @@ public:
         constexpr float tabs_h = 32.f;
         const float ty = y0 + 44.f;
         std::vector<std::string> tabs;
-        const int lit_tab = board_open_ ? category_ : static_cast<int>(tab_);
-        if (board_open_) for (const auto& b : spot()->boards) tabs.push_back(b.category);
+        std::size_t lit_tab = tab_;
+        if (board_open_) for (const int c : categories()) { if (c == category_) lit_tab = tabs.size(); tabs.push_back(spot()->boards[static_cast<std::size_t>(c)].category); }
         else for (const auto& g : kGames) tabs.emplace_back(g.title);
         strip("Tabs/tab_spacer.png", x0, ty, x1, tabs_h, {0.f, 0.f, 0.f, 1.f});
         if (tabs.size() > 1) {
@@ -206,7 +208,7 @@ public:
         }
         const float tabs_x0 = x0 + 40.f, tab_w = (panel_w - 80.f - 8.f * static_cast<float>(tabs.size() - 1)) / static_cast<float>(tabs.size());
         for (std::size_t i = 0; i < tabs.size(); ++i) {
-            const bool lit = static_cast<int>(i) == lit_tab;
+            const bool lit = i == lit_tab;
             const float ax = tabs_x0 + static_cast<float>(i) * (tab_w + 8.f), bx = ax + tab_w;
             const std::string set = lit ? "Tabs/tab_selected_" : "Tabs/tab_unselected_";
             const Rgba flat = lit ? Rgba{.114f, .184f, .282f, 1.f} : Rgba{.07f, .11f, .16f, 1.f};
@@ -367,6 +369,13 @@ private:
     }
     const RecordSpot* spot() const { return list_ && static_cast<std::size_t>(row_) < rows_.size() ? &list_->spots[rows_[static_cast<std::size_t>(row_)]] : nullptr; }
     const RecordBoard* board() const { return spot() ? &spot()->boards[static_cast<std::size_t>(category_)] : nullptr; }
+    std::vector<int> categories() const { // the open spot's boards; the site has Classic only on Skate 3 physics
+        std::vector<int> out;
+        const bool classic = physics_list_.empty() || physics_list_[static_cast<std::size_t>(physics_)] == "skate-3";
+        if (spot()) for (std::size_t i = 0; i < spot()->boards.size(); ++i)
+            if (classic || !spot()->boards[i].category.starts_with("Classic")) out.push_back(static_cast<int>(i));
+        return out;
+    }
     const std::vector<RecordRun>* runs(const RecordSpot& s, int category) const {
         if (static_cast<std::size_t>(category) >= s.boards.size() || physics_list_.empty()) return nullptr;
         const auto& by = s.boards[static_cast<std::size_t>(category)].runs;

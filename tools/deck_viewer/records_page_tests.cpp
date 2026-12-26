@@ -25,6 +25,7 @@ int main() {
 
     // the site's shape (GET /api/game?id=skate-3): a spot's categories are maps of their own, its runs in no order
     std::string maps = R"J({"id":1,"category":"Overall","type":"Revert","name":"Clocktower"},{"id":2,"category":"Vert","type":"Revert","name":"Clocktower"},
+        {"id":4,"category":"Classic (3 tricking)","type":"Revert","name":"Clocktower"},
         {"id":3,"category":"Overall","type":"1-UP","name":"Aletown 1-Up (Round 1)"})J";
     for (int i = 0; i < 20; ++i) maps += ",{\"id\":" + std::to_string(100 + i) + ",\"category\":\"Overall\",\"type\":\"Revert\",\"name\":\"Spot " + std::to_string(i) + "\"}";
     const std::string text = "{\"game\":{\"id\":\"skate-3\"},\"maps\":[" + maps + R"(],"runs":[
@@ -35,7 +36,7 @@ int main() {
         {"id":5,"score":77,"rank":1,"physics":"skate-3","map_id":2,"player":"Mia","date":null},
         {"id":6,"score":5,"rank":1,"physics":"skate-3","map_id":999,"player":"Nobody","date":null}]})";
     const auto game = std::make_shared<const RecordGame>(parse_record_game(text));
-    check(game->spots.size() == 22 && game->spots[0].boards.size() == 2, "a spot's categories are its boards");
+    check(game->spots.size() == 22 && game->spots[0].boards.size() == 3, "a spot's categories are its boards");
     const auto& runs = game->spots[0].boards[0].runs.at("skate-3");
     check(runs.size() == 2 && runs[0].player == "Bob" && runs[0].score == 1234567 && runs[0].date == "28 Jan 2025" && runs[1].player == "Mia",
           "runs by rank; a player's older run and a run on no map left out");
@@ -86,6 +87,10 @@ int main() {
     check(page.describe() == "Skate 3 | Spot Battles | Skate 3 Physics | Clocktower 1/21 | Overall | 2 runs at 1 | #1 Bob 1,234,567", "the board: " + page.describe());
     check(rows() == 2 && page.move(1) && !page.move(1), "its rows");
     check(page.step_tab(1) && page.describe().find("Vert | 1 runs at 1") != std::string::npos, "the next category");
+    check(page.step_tab(1) && page.describe().find("| Classic (3 tricking) |") != std::string::npos && page.next_physics() &&
+              page.describe().find("Skate 2 Physics | Clocktower 1/21 | Overall |") != std::string::npos && page.step_tab(-1) && page.describe().find("| Vert |") != std::string::npos && page.next_physics(),
+          "the Classic board is only there on Skate 3 physics: " + page.describe());
+    draw("three tabs");
     check(page.turn(1) && page.describe().find("Spot 0 2/21 | Overall | 0 runs") != std::string::npos, "the next spot has no Vert board: its first: " + page.describe());
     draw("an empty board");
     check(!page.step_tab(1), "one category, no tabs");
