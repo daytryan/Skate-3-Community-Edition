@@ -1475,6 +1475,63 @@ struct DebugViewer::Impl {
     double offline_frame_seconds = 0.0;
     std::function<void(const Capture&)> frame_sink;
     bool sink_without_ui = false;
+    // ==== render layers ==== the part of the frame frame_sink gets, and where its masks go (set_offline_render)
+    render::Layer sink_layer = render::Layer::all;
+    std::function<void(const Capture&, const Capture&)> mask_sink;
+    Capture skater_mask, hud_mask, hud_on_white; // kept between frames, as offline_capture
+    // One more draw each, of the frame just presented (`shown`; world: `capture` holds it already): what lies over or beside the skater
+    // in the world (trails, markers, the look's overlay) belongs to the world, everything the renderer draws of him to the skater.
+    void draw_layers(const render::FrameParams& shown, Capture& capture) {
+        auto scene = shown;
+        scene.capture_only = true;
+        scene.inputs_taken = {};
+        scene.ui = {};
+        scene.screen_blur.enabled = false;
+        scene.scene_meter = false;
+        scene.clear_colour = {0.f, 0.f, 0.f};
+        scene.show_collision = scene.show_gizmos = false;
+        scene.debug_tested = scene.debug_on_top = {};
+        scene.ribbons = {}; scene.ribbon_batches = {}; scene.ribbon_splines = {}; scene.neon_paths = {};
+        scene.park_gizmo = {}; scene.park_labels = {}; scene.scene_overlay = {}; scene.backdrop = {};
+        scene.park_items.outline = false; scene.park_items.blur.enabled = false;
+        scene.bones = {}; scene.bone_indices = {};
+        scene.replay_fx.overlay_opacity = 0.f;
+        if (sink_layer == render::Layer::skater) {
+            auto q = scene;
+            q.layer = render::Layer::skater;
+            q.replay_fx.grain = 0.f; // (black stays black)
+            if (!renderer->draw_frame(q, &capture)) return;
+        }
+        auto mask = scene;
+        mask.layer = render::Layer::skater_mask;
+        mask.map_view = render::MapView::white; // no bloom, grade, depth of field, motion blur
+        mask.shadows.enabled = mask.deck_occlusion.enabled = false;
+        mask.world_shadow.pass = mask.world_shadow.draw = mask.park_shadow.draw = false;
+        mask.lens.tint[1] = 0.f; // the lens and the fisheye bend the mask as they bend the picture, without their vignettes
+        render::FrameParams::ReplayFx bend;
+        bend.enabled = shown.replay_fx.enabled;
+        bend.frame_aspect = shown.replay_fx.frame_aspect;
+        bend.fisheye = shown.replay_fx.fisheye;
+        bend.lens_tan = shown.replay_fx.lens_tan;
+        bend.lens_half = shown.replay_fx.lens_half;
+        bend.supersample = shown.replay_fx.supersample;
+        mask.replay_fx = bend;
+        auto hud = mask;
+        hud.layer = render::Layer::hud;
+        hud.show_map = hud.show_skater = hud.show_board = false;
+        hud.lens.enabled = hud.replay_fx.enabled = false;
+        hud.mirrored = false;
+        hud.ui = params.ui;
+        auto hud_white = hud;
+        hud_white.clear_colour = {1.f, 1.f, 1.f};
+        if (!renderer->draw_frame(mask, &skater_mask) || !renderer->draw_frame(hud, &hud_mask) || !renderer->draw_frame(hud_white, &hud_on_white)) return;
+        if (sink_layer == render::Layer::hud) capture = hud_mask;
+        for (std::size_t i = 0; i + 3 < hud_mask.rgba.size() && i + 3 < hud_on_white.rgba.size(); i += 4) { // coverage: what of the background does not show
+            int through = 0;
+            for (int c = 0; c < 3; ++c) through = std::max(through, int(hud_on_white.rgba[i + c]) - int(hud_mask.rgba[i + c]));
+            hud_mask.rgba[i] = hud_mask.rgba[i + 1] = hud_mask.rgba[i + 2] = static_cast<std::uint8_t>(std::clamp(255 - through, 0, 255));
+        }
+    }
     std::optional<std::string> offline_stream_gave_up;
     std::unique_ptr<blend_export::Recorder> blend_recorder; // ==== blend export ==== (options.blend_export) and the clip's drawn map triangles
     std::vector<std::uint8_t> blend_drawn_opaque, blend_drawn_blend;
@@ -5283,10 +5340,15 @@ struct DebugViewer::Impl {
             }
         }
         const bool dump_presented = !present_dump.folder.empty();
-        if (((pending_capture && capture_without_ui) || (frame_sink && sink_without_ui)) && !photo_frame && !presentation_held) { // the scene alone, this frame only
+        const bool world_only = frame_sink && sink_layer == render::Layer::world; // ==== render layers ====
+        if (((pending_capture && capture_without_ui) || (frame_sink && sink_without_ui) || world_only) && !photo_frame && !presentation_held) { // the scene alone, this frame only
             auto& q = photo_params ? *photo_params : photo_params.emplace(params); // a copy: `params` persists
             q.ui = {};
             q.screen_blur.enabled = false;
+            if (world_only) {
+                q.layer = render::Layer::world;
+                q.bones = {}; q.bone_indices = {};
+            }
         }
         // The renderer takes this frame's posed_board changes in every draw call below; a held presentation draws nothing and keeps them.
         const bool board_taken = (photo_frame && photo_params) || !presentation_held;
@@ -5349,9 +5411,15 @@ struct DebugViewer::Impl {
             }
             if (pending_capture) { capture_without_ui = false; capture_cube = false; std::exchange(pending_capture, {})(capture); }
             if (frame_sink) { // ==== demo render ==== this frame of the video (==== lens supersample ==== at its own size)
-                if (lens_video_size.width && capture.width == 2 * lens_video_size.width && capture.height == 2 * lens_video_size.height) halve_capture(capture);
+                if (sink_layer != render::Layer::all) draw_layers(photo_params ? *photo_params : params, capture); // ==== render layers ====
+                const auto own_size = [&](Capture& c) {
+                    if (lens_video_size.width && c.width == 2 * lens_video_size.width && c.height == 2 * lens_video_size.height) halve_capture(c);
+                };
+                own_size(capture);
+                if (sink_layer != render::Layer::all) own_size(skater_mask), own_size(hud_mask);
                 lens_video_size = {};
                 frame_sink(capture);
+                if (sink_layer != render::Layer::all && mask_sink) mask_sink(skater_mask, hud_mask);
             }
             if (last_frame) window->close();
         }
@@ -6104,10 +6172,13 @@ std::optional<render::GlowPaintHit> DebugViewer::pick_paint_texture(const render
     return impl_->glow_picker->pick(ray);
 }
 void DebugViewer::request_screenshot(std::filesystem::path p) { impl_->pending_screenshot = std::move(p); }
-void DebugViewer::set_offline_render(double frame_seconds, std::function<void(const render::Capture&)> sink, bool without_ui) {
+void DebugViewer::set_offline_render(double frame_seconds, std::function<void(const render::Capture&)> sink, bool without_ui, render::Layer layer,
+                                     std::function<void(const render::Capture&, const render::Capture&)> masks) {
     impl_->offline_frame_seconds = frame_seconds > 0.0 ? frame_seconds : 0.0;
     impl_->frame_sink = frame_seconds > 0.0 ? std::move(sink) : std::function<void(const render::Capture&)>{};
     impl_->sink_without_ui = without_ui;
+    impl_->sink_layer = impl_->frame_sink ? layer : render::Layer::all;
+    impl_->mask_sink = std::move(masks);
     impl_->offline_stream_gave_up.reset();
 }
 void DebugViewer::request_capture(std::function<void(const render::Capture&)> done, bool without_ui, bool reflect_cube) {
