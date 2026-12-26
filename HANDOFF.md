@@ -34,8 +34,9 @@ LEADERBOARDS SHOW SKATE.RECORDS, JOIN BY CODE ROW, BLACK BOX 1-UP ONLINE (2026-1
 - Checked: build without warnings, ctest 287 passed, 0 failed, 2 skipped (collar_fit, waist_fit); new test `records_page_units`. The real pause menu walked by
   buttons and mouse and drawn on the processor (the user was playing): every page with the live site's data, 16:9 and 4:3, and the code entry up to the
   join request.
-- NOT checked yet: a run of the game itself: joining a lobby through the new row on a local server, the Black Box 1-Up in the list and its travel, the page
-  on a real graphics card.
+- Checked in the game after the merge (hidden runs, a local server, two test players): the Leaderboards on the graphics card with the site's live data; signing in
+  and joining a friend's free skate through the Join By Code row; the Black Box 1-Up in the online list, its travel and its lobby in the park.
+- NOT checked: a whole round of the Black Box 1-Up with two players; the row with a real pad.
 - State: merged into CE main (2026-12-26, user: "Yes, merge it"), NOT pushed. CE only (skate 3 cpp has no online or webkit page).
 PARKED CARS: THE EVENING SKY SHOWED THROUGH THEIR WHEELS (2026-12-26, branch `wheel-depth` on CE main bf852b36, worktree
   `.CLAUDE WORKSPACES\skate3-ce-shader-census`, session "performance bugs"; user, with a picture of the SUV on University's hilltop: "ayo mf you
