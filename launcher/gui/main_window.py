@@ -21,6 +21,7 @@ from backend.tricks import TRICKS_TYPE
 from backend.plugins import PLUGIN_TYPE
 from backend.errors import ConfirmationRequired, LauncherError, ValidationError
 from backend.play_time import PlayTime, format_duration, format_last_played
+from backend.custom_maps import PACK as MAP_PACK
 from backend.services import Services
 from generated.mainui import Ui_MainWindowForm
 from . import ui_scale
@@ -30,6 +31,7 @@ from .export_assets_page import ExportAssetsPage
 from .cfss_importer_page import CfssImporterPage
 from .saved_skaters_page import SavedSkatersPage
 from .reel_page import ReelPage
+from .custom_maps_page import CustomMapsPage
 from .game_settings_panel import GameSettingsPanel
 from backend.game_settings import GameSettings, config_for, mod_flag, set_mod_flag
 from .icons import INK, icon
@@ -199,7 +201,8 @@ class MainWindow(QMainWindow):
 
     def _fit_logo(self) -> None:
         """The sidebar's logo gives way in a short window, so it never runs into the words under it; sharp at any Windows scaling."""
-        side, ratio = max(72, min(116, self.height() - 524)), self.devicePixelRatioF()
+        rest = self.ui.sideLayout.minimumSize().height() - self.ui.brandLabel.minimumHeight()
+        side, ratio = max(72, min(116, self.height() - rest)), self.devicePixelRatioF()
         if self.ui.brandLabel.property("drawn") == (side, ratio): return
         picture = self._logo.scaled(round(side * ratio), round(side * ratio), Qt.KeepAspectRatio, Qt.SmoothTransformation)
         picture.setDevicePixelRatio(ratio)
@@ -255,8 +258,8 @@ class MainWindow(QMainWindow):
         self.nav = [(self.ui.homeButton, 0), (self.ui.modsButton, 1), (self.ui.profilesButton, 2), (self.ui.settingsButton, self.SETTINGS_PAGE), (self.ui.controllersButton, self.CONTROLLERS_PAGE),
                     (self.cosmetic_builder_button, self.COSMETIC_BUILDER_PAGE), (self.export_assets_button, self.EXPORT_ASSETS_PAGE),
                     (self.cfss_importer_button, self.CFSS_IMPORTER_PAGE), (self.saved_skaters_button, self.SAVED_SKATERS_PAGE),
-                    (self.reel_button, self.REEL_PAGE)]
-        names = ("home", "mods", "profiles", "settings", "controllers", "builder", "export", "import", "skaters", "reel")
+                    (self.reel_button, self.REEL_PAGE), (self.custom_maps_button, self.CUSTOM_MAPS_PAGE)]
+        names = ("home", "mods", "profiles", "settings", "controllers", "builder", "export", "import", "skaters", "reel", "map")
         for (button, _), name in zip(self.nav, names): button.setIcon(icon(name, "#a6b0b6", on=INK)); button.setIconSize(QSize(18, 18))
         for button, page in self.nav:
             button.setCheckable(True); button.clicked.connect(lambda _=False, i=page: self.navigate(i)); button.setFocusPolicy(Qt.TabFocus)
@@ -513,6 +516,12 @@ class MainWindow(QMainWindow):
         self.REEL_PAGE = self.ui.pages.addWidget(self.reel)
         self.reel_button = QPushButton("Reel")
         self.ui.sideLayout.insertWidget(self.ui.sideLayout.indexOf(self.saved_skaters_button) + 1, self.reel_button)
+        # ==== Custom Maps ==== (every player) the game's maps folder: map packs installed, maps removed (gui/custom_maps_page.py)
+        self.custom_maps = CustomMapsPage(lambda: str(self.services.settings.get("game.executable") or ""), self._work)
+        self.CUSTOM_MAPS_PAGE = self.ui.pages.addWidget(self.custom_maps)
+        self.custom_maps_button = QPushButton("Custom Maps")
+        self.ui.sideLayout.insertWidget(self.ui.sideLayout.indexOf(self.ui.modsButton) + 1, self.custom_maps_button)
+        QWidget.setTabOrder(self.ui.modsButton, self.custom_maps_button)
         developer = QWidget(); layout = QVBoxLayout(developer); layout.setContentsMargins(0, 0, 0, 0); layout.setSpacing(8)
         self.testing_settings = GameSettingsPanel(developer=True)  # config.ini's [dev] keys
         layout.addWidget(self.testing_settings, 1)
@@ -1138,8 +1147,8 @@ class MainWindow(QMainWindow):
             if path: self.services.profiles.export_profile(pid, Path(path))
 
     @staticmethod
-    def _installable(local: str) -> bool:  # an .sce / .zip package, or a mod folder (info.json inside)
-        return bool(local) and (local.lower().endswith((".sce", ".zip")) or (Path(local).is_dir() and (Path(local) / "info.json").is_file()))
+    def _installable(local: str) -> bool:  # an .sce / .zip package, an .s3map map pack, or a mod folder (info.json inside)
+        return bool(local) and (local.lower().endswith((".sce", ".zip", MAP_PACK)) or (Path(local).is_dir() and (Path(local) / "info.json").is_file()))
 
     def dragEnterEvent(self, event: object) -> None:
         if any(self._installable(url.toLocalFile()) for url in event.mimeData().urls()):
@@ -1151,7 +1160,11 @@ class MainWindow(QMainWindow):
 
     def dropEvent(self, event: object) -> None:
         self.drop_overlay.hide()
-        self._install_mods([Path(url.toLocalFile()) for url in event.mimeData().urls() if self._installable(url.toLocalFile())])
+        files = [Path(url.toLocalFile()) for url in event.mimeData().urls() if self._installable(url.toLocalFile())]
+        maps = [f for f in files if f.suffix.lower() == MAP_PACK]
+        self._install_mods([f for f in files if f not in maps])
+        if maps:  # (after the drop: Explorer waits for it to return, and a map that is there already is asked about)
+            self.navigate(self.CUSTOM_MAPS_PAGE); QTimer.singleShot(0, lambda: self.custom_maps.install(maps))
 
     def _restore_geometry(self) -> None:
         settings = self.services.settings.load()["ui"]
