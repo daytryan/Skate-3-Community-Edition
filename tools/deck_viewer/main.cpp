@@ -135,6 +135,7 @@ namespace party_ghost = skate3::viewer::party_ghost;
 #include "skate3/modding/windows_media.hpp" // HOST: the Media Controls mod's connection to Windows' media session
 #include "skate3/modding/realistic_mod.hpp" // HOST: the Realistic Mod's request (Skater XL-style physics, docs/MODDING.md)
 #include "skate3/modding/pb_leaderboard.hpp" // ==== PB Leaderboard ==== the mod page's Open PB Leaderboard
+#include "record_demo.hpp" // ==== Leaderboards: demos ==== a run of SKATE.RECORDS as the PB list's rival
 #include "pb_ghost.hpp" // ==== PB Leaderboard ==== the PB ghost: the best run's demo skating beside the player's run
 #include "skate3/viewer/custom_map_world.hpp" // HOST: custom maps from .blend files (research/CUSTOM_MAPS.md)
 #include "trick_dump.hpp"                      // HOST: --dump-tricks, the Blender add-on's trick picker list
@@ -2117,6 +2118,16 @@ static void ask_for_updates(){
 }
 // ==== Leaderboards ==== (records_page.hpp) SKATE.RECORDS' list of a game, asked for when the page first shows that game and again when
 // it is shown with an older one than five minutes (static: they outlive the map's run)
+static std::string records_answer(const std::string& name,const std::string& path,std::size_t most=8u<<20){
+    // test aid (HOST): SKATE3_TEST_RECORDS=<folder> answers from its file `name` in the site's place (no file: no internet)
+    char* test=nullptr;std::size_t n=0;
+    if(_dupenv_s(&test,&n,"SKATE3_TEST_RECORDS")==0&&test){
+        const auto file=std::filesystem::path(test)/name;std::free(test);
+        skate3::io::ifstream in(file,std::ios::binary);
+        if(!in)throw std::runtime_error("no internet connection (test)");
+        return {std::istreambuf_iterator<char>(in),std::istreambuf_iterator<char>()};}
+    return update_check::https_get(L"easkaterecords.com",std::wstring(path.begin(),path.end()).c_str(),L"Accept: */*\r\n","SKATE.RECORDS",most);
+}
 struct RecordList{std::shared_ptr<const viewer::host::RecordGame> game;std::string error;std::future<viewer::host::RecordGame> job;std::chrono::steady_clock::time_point at{};};
 static std::map<std::string,RecordList> g_records;
 static void fill_records(viewer::host::RecordsPage& page){
@@ -2128,17 +2139,69 @@ static void fill_records(viewer::host::RecordsPage& page){
     if(!kept.job.valid()&&(kept.at==std::chrono::steady_clock::time_point{}||now-kept.at>(kept.error.empty()?std::chrono::seconds(300):std::chrono::seconds(20)))){
         std::promise<viewer::host::RecordGame> answer;kept.job=answer.get_future();
         std::thread([answer=std::move(answer),id=std::string(page.game())]()mutable{ // (a thread, as ask_for_updates)
-            try{
-                // test aid (HOST): SKATE3_TEST_RECORDS=<folder> answers from its <game>.json in the site's place (no file: no internet)
-                char* test=nullptr;std::size_t n=0;std::string text;
-                if(_dupenv_s(&test,&n,"SKATE3_TEST_RECORDS")==0&&test){
-                    const auto file=std::filesystem::path(test)/(id+".json");std::free(test);
-                    skate3::io::ifstream in(file,std::ios::binary);
-                    if(!in)throw std::runtime_error("no internet connection (test)");
-                    text.assign(std::istreambuf_iterator<char>(in),std::istreambuf_iterator<char>());
-                }else text=update_check::https_get(L"easkaterecords.com",(L"/api/game?id="+std::wstring(id.begin(),id.end())).c_str(),L"Accept: application/json\r\n","SKATE.RECORDS");
-                answer.set_value(viewer::host::parse_record_game(text));}catch(...){answer.set_exception(std::current_exception());}}).detach();}
+            try{answer.set_value(viewer::host::parse_record_game(records_answer(id+".json","/api/game?id="+id)));}catch(...){answer.set_exception(std::current_exception());}}).detach();}
     page.show(kept.game,kept.job.valid()||kept.error.empty()?"Loading ...":"SKATE.RECORDS cannot be reached. It needs an internet connection: trying again soon.");
+}
+// ==== Leaderboards: demos ==== (user, 2026-12-26: "allow a user to download a demo if it exists, and then if it does let the user also do
+// compare against") A on a run of a board: its demo into demos\SKATE.RECORDS (Load Demo's list has the folder), then the run as the PB
+// list's and the ghost's rival (record_demo.hpp), then off again. Every frame, so that what is under way ends with the page closed too.
+struct RecordDemos{
+    int downloading=0;std::future<void> download;std::future<record_demo::Rival> rival;
+    std::string note;std::chrono::steady_clock::time_point note_until{};
+};
+static RecordDemos g_record_demos;
+template<class F> static auto on_thread(F work){ // (a thread, as ask_for_updates: a std::async one holds the game's end up)
+    std::promise<decltype(work())> answer;auto result=answer.get_future();
+    std::thread([answer=std::move(answer),work=std::move(work)]()mutable{
+        try{if constexpr(std::is_void_v<decltype(work())>){work();answer.set_value();}else answer.set_value(work());}catch(...){answer.set_exception(std::current_exception());}}).detach();
+    return result;
+}
+static void fill_record_demos(viewer::host::RecordsPage* page,const std::filesystem::path& demos,bool pb_on){
+    using viewer::host::RecordRun;using viewer::host::RecordSpot;using Demo=viewer::host::RecordsPage::Demo;
+    auto& d=g_record_demos;const auto now=std::chrono::steady_clock::now();
+    const auto done=[](const auto& job){return job.valid()&&job.wait_for(std::chrono::seconds(0))==std::future_status::ready;};
+    const auto say=[](std::string text){auto& g=g_record_demos;std::cout<<"LEADERBOARDS "<<text<<'\n';g.note=std::move(text);g.note_until=std::chrono::steady_clock::now()+std::chrono::seconds(8);};
+    if(done(d.download)){d.downloading=0;try{d.download.get();say("Demo saved. It is in Load Demo too, under SKATE.RECORDS");}catch(const std::exception& e){say("Not downloaded: "+std::string(e.what()));}}
+    if(done(d.rival))try{const auto r=d.rival.get();auto& book=viewer::pb::book();book.set_rival(r.session,r.run);
+        say(!book.save()?"The PB file could not be written":"Comparing with "+r.run.player+(viewer::pb::setting("ghost",true)?": the ghost of "+r.session.title+" is theirs now":": see PBs (the PB Ghost is off in the mod's page)"));}
+        catch(const std::exception& e){say("Cannot compare: "+std::string(e.what()));}
+    if(!page)return;
+    page->note=now<d.note_until?d.note:std::string();
+    const auto file_of=[demos](const RecordSpot& spot,const RecordRun& run){return demos/"SKATE.RECORDS"/record_demo::file_name(spot.name,run.score,run.player,run.id);};
+    page->demo=[file_of](const RecordSpot& spot,const RecordRun& run)->Demo{
+        if(!run.demo)return {};
+        if(g_record_demos.downloading==run.id)return {"DEMO","Downloading ..."};
+        const auto file=file_of(spot,run);std::error_code ec;
+        if(!skate3::io::exists(file,ec))return {"DEMO","Download Demo"};
+        return viewer::pb::book().rival_with(viewer::pb::path_text(file))?Demo{"COMPARE","Stop Comparing"}:Demo{"DEMO","Compare Against"};};
+    page->pick_demo=[file_of,say,pb_on](const RecordSpot& spot,const RecordRun& run){
+        auto& d=g_record_demos;const auto file=file_of(spot,run);std::error_code ec;
+        if(!skate3::io::exists(file,ec)){
+            if(d.download.valid()){if(d.downloading!=run.id)say("Another demo is still downloading");return;}
+            d.downloading=run.id;
+            d.download=on_thread([file,id=std::to_string(run.id)]{
+                const auto bytes=records_answer(id+".s3demo","/demos/"+id+".s3demo",128u<<20);
+                skate3::io::create_directories(file.parent_path());
+                auto part=file;part+=".part";
+                {skate3::io::ofstream out(part,std::ios::binary|std::ios::trunc);out.write(bytes.data(),static_cast<std::streamsize>(bytes.size()));out.close();
+                 if(!out)throw std::runtime_error("the file could not be written");}
+                bool whole=false;try{whole=replay::demo::read(part).complete;}catch(const std::exception&){} // (a player's upload, or a download cut short)
+                if(!whole){std::error_code gone;skate3::io::remove(part,gone);throw std::runtime_error("the file is not a whole demo");}
+                skate3::io::rename(part,file);});
+            return;}
+        auto& book=viewer::pb::book();
+        if(const auto* r=book.rival_with(viewer::pb::path_text(file))){
+            const auto key="|"+r->key;const auto player=r->player;book.remove_rival(key);
+            say(book.save()?"No longer comparing with "+player:"The PB file could not be written");return;}
+        if(!pb_on){say("Turn on PB Leaderboard in Mods to compare with a run");return;}
+        if(!d.rival.valid())d.rival=on_thread([file,spot=spot.name,player=run.player,score=run.score]{
+            auto r=record_demo::rival(replay::demo::read(file),file,spot,player,score);
+            const auto track=pb_ghost::load(file,r.run.demo_from,r.run.demo_to);
+            if(!track.usable())throw std::runtime_error(track.error);
+            const auto first=std::lower_bound(track.frames.begin(),track.frames.end(),static_cast<std::uint64_t>(r.run.demo_from),[](const auto& f,std::uint64_t t){return f.tick<t;});
+            if(first!=track.frames.end()&&first->deck)r.run.start=first->deck_at;
+            r.run.when=static_cast<std::int64_t>(std::time(nullptr));
+            return r;});};
 }
 // ==== last position ==== (HOST; user 2026-12-03: "skating around the game doesn't save your position") Where the player last skated
 // in Port Carverton (University / Downtown / Industrial), kept beside the profile as last-position.txt: the map, and the newest respawn
@@ -17613,6 +17676,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             std::uint64_t checked_run=~std::uint64_t{0};const void* checked_track=nullptr;bool began_here=false; // the run (live_from) and track the start was measured for, whether they began together
             std::shared_ptr<const pb_ghost::Track> track;std::string track_key; // the track and the session it is of
             std::future<pb_ghost::Track> loading;std::string loading_key,loading_label;
+            bool rival=false,loading_rival=false; // ==== compare against ==== another player's run: its label is orange
             std::vector<int> map;bool board_read=false;board_wheel_spin::Rig wheel_rig;board_wheel_spin::State wheels;std::size_t board_slots=0;
             std::string label;bool on=true,drawn=false;std::chrono::steady_clock::time_point read_at{};
             std::future<online_looks::Built> look_building;std::string look_shown; // its own look: the demo's skater (the recipe the pair shows)
@@ -17668,14 +17732,14 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                              <<", layout "<<ctx.hud.leaderboard.menu_type<<"):"<<vars<<'\n';}
                 const bool running=state=="challenge_running"||state=="perform_run";
                 const bool ending=state=="end_turn"||state=="end_run";
-                if(running){
-                    if(pb_watch.player<0||pb_watch.player!=player){pb_watch.player=player;pb_watch.from=history.ticks();pb_watch.board_before=board(player);
-                        const auto& deck=lab.body();pb_watch.at=std::array<float,3>{f(deck[4]),f(deck[5]),f(deck[6])};
-                        // ==== PB Leaderboard ==== the PB ghost starts with a Party Play run, or an online turn of this game's player (from
-                        // this tick, the run's first; player -1: another online player's turn, no ghost)
-                        if(player>=0){pb_ghost_state.key=session;pb_ghost_state.live_from=pb_watch.from;pb_ghost_state.live_at=*pb_watch.at;
-                            pb_ghost_state.read_at={}; // (the ghost's run is picked again for where this run begins)
-                            std::cout<<"PB_GHOST run starts at tick "<<pb_watch.from<<" at "<<(*pb_watch.at)[0]<<','<<(*pb_watch.at)[1]<<','<<(*pb_watch.at)[2]<<" ("<<session<<")\n";}}
+                if(running){ // (entered again without an end: Restart Challenge, the run begins anew)
+                    pb_watch.player=player;pb_watch.from=history.ticks();pb_watch.board_before=board(player);
+                    const auto& deck=lab.body();pb_watch.at=std::array<float,3>{f(deck[4]),f(deck[5]),f(deck[6])};
+                    // ==== PB Leaderboard ==== the PB ghost starts with a Party Play run, or an online turn of this game's player (from
+                    // this tick, the run's first; player -1: another online player's turn, no ghost)
+                    if(player>=0){pb_ghost_state.key=session;pb_ghost_state.live_from=pb_watch.from;pb_ghost_state.live_at=*pb_watch.at;
+                        pb_ghost_state.read_at={}; // (the ghost's run is picked again for where this run begins)
+                        std::cout<<"PB_GHOST run starts at tick "<<pb_watch.from<<" at "<<(*pb_watch.at)[0]<<','<<(*pb_watch.at)[1]<<','<<(*pb_watch.at)[2]<<" ("<<session<<")\n";}
                     return;}
                 pb_ghost_state.key.clear(); // (the run is over: its end, or a restart)
                 if(!ending||pb_watch.player<0)return;
@@ -17834,7 +17898,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 if(!t->usable())std::cout<<"PB_GHOST "<<t->file.filename().string()<<" is not shown: "<<(t->error.empty()?"no frames":t->error)<<'\n';
                 else std::cout<<"PB_GHOST "<<t->file.filename().string()<<": "<<t->frames.size()<<" recorded frames (ticks "<<t->frames.front().tick<<" to "<<t->frames.back().tick
                               <<"), the run "<<t->from<<" to "<<t->to<<", "<<t->joints.size()<<" recorded joints\n";
-                g.track=std::move(t);g.track_key=g.loading_key;g.label=g.loading_label;g.map.clear();}
+                g.track=std::move(t);g.track_key=g.loading_key;g.label=g.loading_label;g.rival=g.loading_rival;g.map.clear();}
             // ==== PB Leaderboard ==== the ghost wears the skater its demo was recorded with (user, 2026-12-11: "the demos literally pack the
             // skater recipe in just use that"): the header's profile, built on a worker as online play builds another player's created
             // skater (Create-A-Skater parts, their own board), then swapped onto the ghost's pair in one rebuild (options.live_actor_looks
@@ -17884,17 +17948,21 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             auto& book=viewer::pb::book();
             // the best run with a demo; while a run goes, one that began where it began (before one: the PB's, read ahead)
             const bool live=!g.key.empty()&&g.key==pb_key_now;
-            const auto best=book.best_with_demo(pb_key_now,live?std::optional<std::array<float,3>>(g.live_at):std::nullopt);
-            if(!best)return;
-            const auto& r=book.run(*best);
+            // ==== compare against ==== another player's run picked on the Leaderboards comes before the player's own
+            std::error_code ec;const auto* rival=book.rival(pb_key_now);
+            if(rival&&((live&&rival->start&&viewer::pb::distance(*rival->start,g.live_at)>10.f)||!skate3::io::exists(viewer::pb::text_path(rival->demo),ec)))rival=nullptr;
+            const auto best=rival?std::nullopt:book.best_with_demo(pb_key_now,live?std::optional<std::array<float,3>>(g.live_at):std::nullopt);
+            if(!rival&&!best){if(g.track&&!book.demo_used(viewer::pb::path_text(g.track->file)))g.track.reset();return;} // (its rival let go)
+            const auto& r=rival?*rival:book.run(*best);
             const auto* s=book.session(pb_key_now);
             const auto file=viewer::pb::text_path(r.demo);
             if(g.track&&g.track_key==pb_key_now&&g.track->file==file&&(r.demo_from<0||g.track->from==r.demo_from))return; // on show (or refused: not read again)
             for(const auto& p:pending_saves)if(p.file==file)return; // still being written
-            std::error_code ec;if(!skate3::io::exists(file,ec))return;
-            g.loading_key=pb_key_now;g.loading_label=(book.place(*best)==1?"PB ":"Best here ")+viewer::pb::score_text(s?s->kind:viewer::pb::Kind::points,r); // (not the PB: the best run that began here)
+            if(!skate3::io::exists(file,ec))return;
+            g.loading_rival=rival!=nullptr;
+            g.loading_key=pb_key_now;g.loading_label=(rival?rival->player+" ":book.place(*best)==1?"PB ":"Best here ")+viewer::pb::score_text(s?s->kind:viewer::pb::Kind::points,r); // (not the PB: the best run that began here)
             g.loading=std::async(std::launch::async,[file,from=r.demo_from,to=r.demo_to]{return pb_ghost::load(file,from,to);});
-            std::cout<<"PB_GHOST reading "<<file.filename().string()<<" (run "<<*best<<", "<<g.loading_label<<")\n";};
+            std::cout<<"PB_GHOST reading "<<file.filename().string()<<" ("<<(rival?"compared against":"run "+std::to_string(*best))<<", "<<g.loading_label<<")\n";};
         // ==== demo render ==== each presented frame's image goes into the video while the demo's ticks run. The viewer draws a
         // frame at the top of the loop from what the pass before set up: render_take says whether that frame belongs to the demo.
         std::unique_ptr<replay::video::Writer> render_video;bool render_take=false,render_failed=false,render_finish=false;
@@ -24637,6 +24705,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         std::cout<<"SKATE_FEED "<<(g_feed?g_feed_fresh?"new":"kept":"nothing")<<" "<<(g_feed?g_feed->tag:std::string())<<'\n';
                     }
                     if(auto* const page=menu->records_page())fill_records(*page); // ==== Leaderboards ==== (asks only while the page is up)
+                    fill_record_demos(menu->records_page(),demos_folder(),mod_manager.is_running("pb-leaderboard"));
                     if(!(g_update_popup&&g_update_job.valid()))menu->set_version_text(update_check::version_text(update_build,g_update_tag));
                     if(g_update_popup&&!g_update_job.valid()&&(update_tested||(menu->in_crossbar()&&!menu->pause_frontend().crossbar_popup_open()))){
                         g_update_popup=false;
@@ -25026,7 +25095,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                                 try{park_editor::load_label_font(assets::load_attrib_database(*options.game_big_dir/"db.big"));}
                                 catch(const std::exception& e){std::cout<<"PB_GHOST label: no font scale ("<<e.what()<<")\n";}}
                             if(const auto* font=menu?menu->fe_font("Futura Std Medium"):nullptr;font&&park_editor::label_font_scale&&!(park_editor::hand&&park_editor::hand->active()))
-                                park_editor::append_overhead_label(shx_labels,*font,*park_editor::label_font_scale,{pose.hips[0],pose.hips[1]+1.3f,pose.hips[2]},g.label,30.f,{.55f,.85f,1.f,1.f},2.f);
+                                park_editor::append_overhead_label(shx_labels,*font,*park_editor::label_font_scale,{pose.hips[0],pose.hips[1]+1.3f,pose.hips[2]},g.label,30.f,g.rival?std::array<float,4>{1.f,.66f,.25f,1.f}:std::array<float,4>{.55f,.85f,1.f,1.f},2.f);
                             static const bool ghost_trace=[]{char* e=nullptr;std::size_t n=0;const bool on=_dupenv_s(&e,&n,"SKATE3_PB_TRACE")==0&&e&&*e=='1';std::free(e);return on;}();
                             if(ghost_trace&&viewer.presented_frames()%60==0&&!snapshot.bodies.empty())
                                 std::cout<<"PB_GHOST tick "<<tick<<" board "<<pose.board[12]<<' '<<pose.board[13]<<' '<<pose.board[14]<<" (the skater's "<<snapshot.bodies.back().position[0]
