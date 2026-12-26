@@ -22,13 +22,19 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+ALL FINISHED BRANCHES JOINED (2026-12-26, CE Main Session; user: "go go go, get all the shi in main, now")
+- In: `prs-2-6` (pull requests 2 to 6 by daytryan), `pb-names`, `validate-score`, `neon-signs`, `loud-exports`, `object-legs`, `challenge-photos`; those without an entry of their own:
+- `loud-exports`: a replay video has its sound at full volume whatever the volume sliders are; a slider at 0 stays silent (docs/DEMOS.md).
+- `object-legs`: off the board his legs no longer push the object he moves (research/OBJECT_DROPPER.md); demos carry `object_legs`, older ones play as before. No ride has shown it in the game yet.
+- Checked: the joined code built without warnings, 293 tests, 0 failed, none skipped; launcher 343 passed. 11 real demos still verify and three with changed scores are refused.
+- State: merged into CE main, NOT pushed. Left out, not finished: `skate1-2-physics` with its s12 branches, `linux-support`, `hd-textures-skate12`.
 PB NAMES AS THE GAME SHOWS THEM (2026-12-26, branch `pb-names` on CE main 60b3cc9f, worktree `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session
   "CE New Mods"; user: "fix pb names").
 - A Party Play or online run's PB (list and demo name) had its points rounded, the game cuts them: The Boss at 19,365.85 was "PB 19,366" with
   19,365 on screen. Cut now. PBs saved before keep their number.
 - Checked: built and tested together with validate-score (b4d9374e): 0 warnings, 289 tests, 0 failed (collar_fit, waist_fit skipped).
-- NOT checked: the name of a PB saved in a run.
-- State: committed on `pb-names`, NOT merged, NOT pushed.
+- Checked in a hidden 1-Up: 505.83 points is saved as PB 505 (it was PB 506). NOT checked: an online PB.
+- State: merged into CE main (2026-12-26, user: "get all the shi in main, now"), NOT pushed.
 LEADERBOARDS SHOW SKATE.RECORDS, JOIN BY CODE ROW, BLACK BOX 1-UP ONLINE (2026-12-26, branch `online-records` on CE main f97dc0a2, worktree
   `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "repuropose online team join by code / leaderboards load the records website internally
   ask the comp website for the api endpoints, design it so it follows skate 3s things ples", "also blackbox 1up is just not showing up online")
@@ -54,10 +60,10 @@ DOWNTOWN'S NEON SIGNS STOOD ON BLACK BOXES (2026-12-26, branch `neon-signs` on C
 - Checked: every material of Skate 1, San Vanelona and the three districts with and without the change (94,000): what the graphics card gets differs for those
   89 only, and every lit sign stays lit (Skate 1's 153 too). No sign disappears behind a window (63,000 views worked out). ctest: 0 failed of 288
   (collar_fit, waist_fit skipped), with main's skater graphics, Skate 1 screens and Custom Maps tab in.
-- NOT checked: the new look on screen (the pictures wait until the user's own game is closed), the DLC worlds, the frame rate, the game in motion.
+- Looked at 4 before / after pairs (3 in DownTown, 1 in Industrial): the black boxes are gone, only the signs differ. NOT checked: the DLC worlds, the frame rate, the game in motion.
 - Known: live reflections and the water mirror draw only the solid world, so these signs are no longer in them (as all glass). Wet ground still shows them.
 - skate 3 cpp has the same black boxes by its code (assets/src/world_district.cpp has the same rule, not pictured there): not changed, ask the user.
-- State: branch only, NOT merged: the user sees the pictures first. Rendering only: no online, demo or save change.
+- State: merged into CE main (2026-12-26, user: "get all the shi in main, now"), NOT pushed. Rendering only: no online, demo or save change.
 VALIDATE CHECKS THE SCORE TOO (2026-12-26, branch `validate-score` on CE main f97dc0a2, worktree `.CLAUDE WORKSPACES\skate3-ce-demo-teleport`,
   session "rework demos"; user, to "Should Validate check the score too?": "Add it")
 - The checksums hold the skater, not the score: an unsealed 1-Up demo with 505 changed to 905 still said Verified. Now the trick scores the re-run makes have
@@ -66,6 +72,7 @@ VALIDATE CHECKS THE SCORE TOO (2026-12-26, branch `validate-score` on CE main f9
 - Checked: small test, build 0 warnings, 289 tests 0 failed (b4d9374e, with pb-names; the last commit after it changed demo_score.hpp only, small test
   run). Hidden checks on real demos: foot, party2 (629), party2-load (710), oneup1 (61) verified; fakes 505 -> 905 and a changed combo refused.
 - Not checked: the leaderboard's rows and centre messages, Hall of Meat, S.K.A.T.E.; points on the bar before the clip (the verdict says so).
+- State: merged into CE main (2026-12-26, user: "get all the shi in main, now"), NOT pushed.
 PARKED CARS: THE EVENING SKY SHOWED THROUGH THEIR WHEELS (2026-12-26, branch `wheel-depth` on CE main bf852b36, worktree
   `.CLAUDE WORKSPACES\skate3-ce-shader-census`, session "performance bugs"; user, with a picture of the SUV on University's hilltop: "ayo mf you
   still didnt fix the render bug clanker")
@@ -171,7 +178,8 @@ PHOTO MODE FOR A LIST OF CHALLENGES (2026-12-26, branch `challenge-photos` from 
 - `SKATE3_LOCATION_PHOTOS_LIST=<list.tsv>`: the photo mode of 2026-12-16 over challenges, each at its first round's start, those with a PNG left
   out (research/CHALLENGE_MAP_PANEL.md section 6). Run by `.TESTING BUILDS\Challenge Photos\Challenge Photos.bat` (a copy of the dev exe).
 - Checked: hidden runs, all 333 of the site's list found, stills of 15 in 13 worlds, a photographed one left out. NOT checked: by hand with a
-  pad, the full test suite. A developer tool only: not merged, not pushed.
+  pad, the full test suite. A developer tool only.
+- State: merged into CE main (2026-12-26, user: "get all the shi in main, now"), NOT pushed.
 
 LAUNCHER: NEW LOOK (2026-12-26, branch `launcher-redesign` on CE main 5d52581e, worktree `.CLAUDE WORKSPACES\skate3-ce-launcher`; the user went
   through daytryan's pull request 7 and picked: "sidebar change is good", "change button to just be play with the arrow", "all of his setting page",
