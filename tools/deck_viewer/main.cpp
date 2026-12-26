@@ -9600,7 +9600,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         bool wipeout_reset_armed_604=false;              // PhysOut Skeleton+604: the Wipeout300 Fill's copy of the armed auto reset (82D3EFBC)
         wpo::Teleport teleport_702;                      // Teleporting 702 (wipeout recovery only)
         bool teleport_reply_pending=false;               // HOST checkpoint reply -> next input's Processed2468 bit 1
-        bool teleport_clean=false; // ==== demo start ==== the teleport on its way starts the run afresh (its "start" event: a render can begin there)
+        int teleport_clean=0; // ==== demo start ==== the teleport on its way starts the run afresh (its "start" event's number: 2 = the hands' and plants' state too, 1 = a demo from before 2026-12-26)
         bool teleport_output_ready=false;                // 702 published its next state: the next input resets
         bool respawn_pose_reset_pending=false;           // ==== respawn ==== ResetSkeleton on the next graph pose (the paused return at startup; teleports reset in their own tick)
         std::uint32_t wipeout_teleports=0;
@@ -11503,11 +11503,17 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     teleport_player_state();lab.restore_linear_drag();
                     if(respawn_deck)drop_at(*respawn_deck);else drop();
                     graph->reset_host_trackers();camera_force_reset=true;
-                    if(std::exchange(teleport_clean,false)){ // ==== demo start ==== nothing of the run before it is left
-                        graph->start_clean();if(grind)grind->start_clean();camera_start_clean=true;
+                    if(const int clean=std::exchange(teleport_clean,0)){ // ==== demo start ==== nothing of the run before it is left
+                        graph->start_clean(clean>1);if(grind)grind->start_clean();camera_start_clean=true;
                         prepared_jump={};deck_wobble={};deck_wobble_sample={};ground_history={};time_without_wheels_7692=0.f;time_since_input_1348=0.f;speed_state={};
                         live_up_544={0.f,1.f,0.f};wheel_line_up=processed_up_544={0.f,1.f,0.f,0.f}; // (this tick's end hands them to the next: the old spot's slope)
                         slide_state={};revert_state={};known_air={};grind_air={};landing_adjust={};physics_air={};ground_state={};ground_state.human_player_2724=true;manual_state={};
+                        if(clean>1){ // (how far he was turning, his last jump, walk, bail and plants, the spots a bail puts him back at)
+                            const_cast<gs::TickOutput&>(out).truck_targets={};truck_targets_applied={};
+                            post.jump_reference_1264={};post.jump_fix_frames_1308=1000;post.latch_frames_1320=0;ground_animation_jump.reset();
+                            if(offboard)offboard->start_clean();if(wipeout)wipeout->start_clean();
+                            if(respawn){respawn->history=rsp::History(rsp::Candidate{respawn->target,graph->checkpoint_stance(),respawn->byte_1600==0u,0.f});respawn->history.current_orientation=respawn->target;}
+                            if(plants){plants->boneless={};plants->footplant=pl::Footplant(plants->footplant.settings);plants->handplant=pl::Handplant(plants->handplant.settings);plants->footplant_out={};}}
                     }
                     if(respawn_deck){
                         // ==== teleport-respawn ==== TeleportPlayerNow 82DB8998 after Skateboard::TeleportReset placed the board and
@@ -16168,9 +16174,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             history.note(e);
             // ==== demo start ==== a render can begin here (demo_recorded_tick notes it, and where the street objects he knocked about are). Not
             // with pedestrians or traffic about, with a prop on the move or in his hands, or once a placed prop or a park piece moved.
-            teleport_clean=!history.header().living_world&&!history.tainted()&&!dropper_live::moved_since_load&&!dropper_live::dragging
+            const bool clean=!history.header().living_world&&!history.tainted()&&!dropper_live::moved_since_load&&!dropper_live::dragging
                 &&std::all_of(dmo_physics::bodies.begin(),dmo_physics::bodies.end(),[](const auto& b){return dmo_physics::frozen(b);});
-            demo_start_unnoted=teleport_clean;
+            teleport_clean=clean?2:0;demo_start_unnoted=clean;
         };
         // ==== session marker ==== HOST (user 2026-12-02: "the set marker when spawn in online is great but it sets it at the start of
         // every challenge too, remove it setting anndd disable both set and teleport buttons when in a challenge and clear the marker if
@@ -17164,7 +17170,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     for(std::size_t line=0;line<4;++line)for(std::size_t k=0;k<3;++k)off=std::max(off,std::fabs(rows[line][k]-noted[line][k]));
                     if(off<1e-4f)continue; // (0.1 mm: a street object's rows change in the last bits as it comes and goes)
                     noted=rows;history.note(replay::demo::Note{demo_tick,"start_prop",demo_prop_place(id,rows,' ')});}
-                history.note(replay::demo::Note{demo_tick,"start","1"});}
+                history.note(replay::demo::Note{demo_tick,"start","2"});}
             demo_ticking=true;run();demo_ticking=false;
             round_now.hold=demo_round_tick_hold;round_now.set=demo_round_tick_set;round_now.hulls=demo_round_tick_hulls; // what it ran with
             round_now.online=online_play::Session::instance().in_game(); // (the frame's: the props' census after the tick reads the same)
@@ -17235,7 +17241,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             while(demo_next_teleport<demo_file->teleports.size()&&demo_file->teleports[demo_next_teleport].tick<=demo_tick){
                 const auto& e=demo_file->teleports[demo_next_teleport++];
                 if(!(respawn&&wipeout&&graph&&lab.skater()))continue;
-                teleport_clean=std::any_of(demo_file->notes.begin(),demo_file->notes.end(),[&](const auto& n){return n.kind=="start"&&n.tick==e.tick;}); // ==== demo start ====
+                const auto mark=std::find_if(demo_file->notes.begin(),demo_file->notes.end(),[&](const auto& n){return n.kind=="start"&&n.tick==e.tick;}); // ==== demo start ====
+                teleport_clean=mark==demo_file->notes.end()?0:mark->value=="1"?1:2;
 #if defined(SKATE3_HAS_MISSIONS)
                 if(party&&party->running())continue; // ==== demo files v2: Party Play ==== the re-run party asks for its own teleports
 #endif
@@ -17548,10 +17555,12 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         // ==== PB Leaderboard ==== Auto Save PB Demos (the mod page's switch; user, 2026-12-11: "maybe a setting to auto demo a pb would be
         // cool"): a run that is its session's new PB saves itself as a demo once it ends (after pb_frame, save_clip: the clip is the run's
         // ticks, named "<game> PB <score>"; the run gets it as an F10 demo would).
-        struct PbAutoDemo{std::uint64_t from=0,to=0;std::string name;}; // [from, to): `to` may be ahead (pb_rollaway_ticks)
+        struct PbAutoDemo{std::uint64_t from=0,end=0,to=0;std::string name;}; // [from, to), the run's end in it: `to` may be ahead (pb_rollaway_ticks)
         // (user 2026-12-19: "make skate 2/ smokey demos extend demo into the 2s so you can see the rollaway") a run in a Skate 2 world, or a
         // challenge pack's (Smokey's Challenges: cc_ games), ends on its landing: its PB demo goes on 2 s (120 ticks) past the run's end
-        const auto pb_rollaway_ticks=[](const std::string& key,const std::string& map)->std::uint64_t{
+        // (user 2026-12-26: "do the same for 1up") a 1-Up's run ends at its timer, the script waits 3 s before the next (1 s after a failed online run)
+        const auto pb_rollaway_ticks=[](const std::string& key,const std::string& map,const std::string& type)->std::uint64_t{
+            if(type=="1-Up")return 120;
             const auto stem=std::filesystem::path(map).stem().string();
             return (key.find("|cc_")!=std::string::npos&&key.find("|cc_skateit_")==std::string::npos)||assets::is_skate2_world(stem)||assets::find_skate2_dlc_world(stem)?120:0;}; // (Skate It's score attacks have Skate 3's 2 s after the timer: no tail)
         std::optional<PbAutoDemo> pb_auto_demo;
@@ -17580,7 +17589,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                      <<", place "<<place<<" of "<<book.ranked(s.key).size()<<(saved?"":" (the book could not be written)")<<'\n';
             // a new PB with no demo yet (none saved over it): its own, when the run's ticks are this scene's history (at most five minutes)
             if(place==1&&book.run(run).demo.empty()&&history.on()&&to>from&&to-from<=5*60*60&&viewer::pb::setting("auto_demo",true)){
-                pb_auto_demo=PbAutoDemo{from,to+pb_rollaway_ticks(s.key,s.map),viewer::pb::demo_name(s,book.run(run))};
+                pb_auto_demo=PbAutoDemo{from,to,to+pb_rollaway_ticks(s.key,s.map,s.type),viewer::pb::demo_name(s,book.run(run))};
                 std::cout<<"PB_LEADERBOARD auto demo asked: "<<pb_auto_demo->name<<" (ticks "<<from<<" to "<<to<<")\n";}};
         // The script's state, once a frame (a turn's end state lasts seconds): a run's start and end, its score. `player`: the player whose
         // run starts now (-1: not one of this game's: another online player's).
@@ -17762,8 +17771,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             { // test hook (hidden runs): SKATE3_TEST_PB_DEMO=<presented frame> asks Auto Save PB Demos for the last two seconds there
                 static const std::uint64_t test_at=[]{char* e=nullptr;std::size_t n=0;std::uint64_t v=0;if(_dupenv_s(&e,&n,"SKATE3_TEST_PB_DEMO")==0&&e)v=std::strtoull(e,nullptr,10);std::free(e);return v;}();
                 if(test_at&&viewer.presented_frames()==test_at&&history.ticks()>120)
-                    pb_auto_demo=PbAutoDemo{history.ticks()-120,history.ticks()+pb_rollaway_ticks("party|test",options.map.filename().string()),"Test PB"};}
+                    pb_auto_demo=PbAutoDemo{history.ticks()-120,history.ticks(),history.ticks()+pb_rollaway_ticks("party|test",options.map.filename().string(),""),"Test PB"};}
             // a PB demo whose end is still ahead (its rollaway tail) waits for those ticks; history gone back before it: what there is
+            if(pb_auto_demo)pb_auto_demo->to=history.until_teleport(pb_auto_demo->end,pb_auto_demo->to); // (the next run's spot is not the rollaway)
             const bool pb_demo_waits=pb_auto_demo&&history.on()&&history.ticks()>=pb_auto_demo->from&&history.ticks()<pb_auto_demo->to;
             if(auto a=pb_demo_waits?std::optional<PbAutoDemo>{}:std::exchange(pb_auto_demo,std::nullopt);a&&!demo_file&&!tas_run){
                 a->to=std::min(a->to,history.ticks());

@@ -823,12 +823,21 @@ The user: "we could make it so the teleport marks something down that lets the d
 the last teleport", with every input kept from the start for the check. A demo re-runs from the map load, so a clip ten minutes into
 a run cost ten minutes of simulation before its first frame.
 
-- **The mark**: a teleport asked for from outside the simulation (session marker, menu, a round's) is noted as `e <tick> start 1`
+- **The mark**: a teleport asked for from outside the simulation (session marker, menu, a round's) is noted as `e <tick> start 2`
   when the run can start again there, and that teleport then wipes what the skater's earlier skating left behind (main.cpp, the
   Teleporting 702 placement; `GraphSkater::start_clean`, `ViewerGrind::start_clean`, `CameraRig::start_clean`): the reckoning, the
   steering, manual, air and grind helpers, the idle timers, the old spot's slope, the random numbers of the motion graph (a coin for
   some picks) and of the grinds (their small wobble), the camera shake's clock and the wall avoidance's trail. The recording does it live and every playback does
   it at the same tick, so a run from the load is the same run. An older build skips the event.
+- **The mark's number**: 1 (demos of 2026-12-24 to 26, build 463451 among them) wipes the above; 2 (since 2026-12-26) also the trucks' steering
+  angle, the last jump's direction, the last trick's name (a fall without an ollie plays that trick's air clip), the last walk (`offboard_owner::Owner::start_clean`: the stride, the hands' hold on the board, the landing search), the last bail
+  (`wipeout_owner::Owner::start_clean`), the plants, and the respawn spots. A playback wipes what the file's number says, so the older files still verify. Once a
+  build with 2 is out, the next leftover found needs number 3, never a longer list for 2.
+- **How 2 was found**: old demos of real sessions with every teleport treated as a mark, run from the load and from one early teleport, compared tick by tick
+  (every body part of skater and board). Scripted recordings had missed all of it. The off-board camera has to be the same in both runs: an old file has it only for
+  the ticks that read it then.
+- **The respawn spots** are the one part a player can notice: TU3 keeps the 32 spots of before a marker return, so a bail that cannot be put back where it
+  happened (off the map, in water) could put him where he skated before the teleport. Now the marker is the oldest spot he can come back at.
 - **The moved props**: before the mark, `e <tick> start_prop <locator id> <12 float words>` for every street object that is not where
   the last mark (or the header) had it. The short start puts them there as the header's `record` lines do.
 - **No mark** when what is around the skater could not be put back: pedestrians or traffic on, a prop still on the move or in
