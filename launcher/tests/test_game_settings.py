@@ -144,18 +144,18 @@ def test_picture_settings_are_the_games_video_settings(tmp_path: Path) -> None:
     path.write_text("".join(re.findall(r'^\s*"((?:[^"\\]|\\.)*)"', text, re.M)).replace("\\n", "\n").replace("\\\\", "\\"), encoding="utf-8")
     rows = {  # key: name, kind, range, values the game writes
         "fullscreen": ("Fullscreen", "switch", (None, None), ("on", "off")),
-        "resolution": ("Resolution the game draws at", "text", (None, None), ("1920x1080", "native")),
+        "resolution": ("Resolution", "text", (None, None), ("1920x1080", "native")),
         "resolution_scale": ("Resolution scale", "number", (50, 200), ("50", "200")),
         "fov_percent": ("Field of view", "number", (70, 130), ("70", "130")),
         "exposure_ev": ("Brightness", "number", (-3, 3), ("-3", "0.25", "3")),
-        "performance_mode": ("Performance Mode", "switch", (None, None), ("on", "off")),
+        "performance_mode": ("Performance mode", "switch", (None, None), ("on", "off")),
         "msaa": ("Anti-aliasing", "number", (1, 8), ("1", "2", "8")),
         "colour_grade": ("Colour grade", "switch", (None, None), ("off", "on")),
         "vulkan": ("Vulkan version", "choice", (None, None), ("vulkan_1_3", "vulkan_1_2", "auto")),
         "max_fps": ("Frame-rate cap", "number", (None, None), ("0", "500")),
         "vsync": ("VSync", "switch", (None, None), ("off", "on")),
         "fps_counter": ("FPS counter", "switch", (None, None), ("on", "off")),
-        "background_fps": ("Background fps", "number", (None, None), ("0", "120")),
+        "background_fps": ("Background frame-rate cap", "number", (None, None), ("0", "120")),
         "gpu_limit": ("GPU limit", "number", (10, 100), ("10", "100")),
     }
     for key, (name, kind, limits, values) in rows.items():
