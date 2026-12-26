@@ -3919,6 +3919,7 @@ private:
                         const assets::BigArchive web(*o.game_big_dir/"miscboot.big");
                         for(const auto picture:kRecordArt)if(const auto* entry=web.find("data/webkit/Content/images/"+std::string(picture)))
                             if(auto image=assets::decode_image_memory(web.read(*entry))){
+                                for(std::size_t i=0;i+3<image->rgba.size();i+=4)if(!image->rgba[i+3])image->rgba[i]=image->rgba[i+1]=image->rgba[i+2]=0; // (its clear rim is white: no light line round a stretched row)
                                 image->name="webkit:"+std::string(picture);const auto w=image->width,h=image->height;
                                 records_art_[std::string(picture)]={add_texture(std::move(*image)),w,h};}
                     }catch(const std::exception& e){std::cout<<"LEADERBOARDS the page's pictures did not load: "<<e.what()<<'\n';}

@@ -293,7 +293,7 @@ public:
                 if (const auto* list = runs(s, 0); list && !list->empty()) {
                     words(list->front().player, name_x1 + 16.f, 16.f, 180.f);
                     right(number(list->front().score), score_x, text_y, 18.f, c, lit);
-                }
+                } else words("-", name_x1 + 16.f, 16.f, 180.f);
             }
             const std::string path = "Item" + std::to_string(i);
             const std::array<float, 4> box{lx, y, rx - 12.f, y + row_h};
