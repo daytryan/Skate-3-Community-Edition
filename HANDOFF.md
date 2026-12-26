@@ -22,6 +22,25 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+MOUSE HIDDEN WHILE YOU SKATE, CAUSTICS ONLY AT THEIR OWN SEA (2026-12-26, branch `mouse-and-caustics` on CE main bb11d90b, joined with bf852b36,
+  worktree `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, bug shi session; user, with a picture of a dry wall full of caustics: "so alot of the time
+  when going in and out of the pause menu the mouse doesnt get hidden", "also at urban curves still has the caustics showing still")
+- Mouse: only the lock hid the cursor, and a lock needs a click in gameplay and ends with Alt+Tab. With Mouse Lock on the cursor is now out of sight
+  whenever no menu is up and the window is in front; the click still keeps it inside the window. It shows in menus as before, and now also on the
+  cards over the game that take clicks (Party Play's ready screen, results, unlocks: `PauseMenuHost::pad_screen_open`) and in the Movable HUD's
+  Edit Layout. tools/deck_viewer/mouse_lock.hpp. A new screen over the game that takes the mouse must be in main.cpp's `menu_mouse`, or it has no cursor.
+- Caustics: Urban Curves is a Skate 2 online spot in New San Van. The shore field knows one sea a map; there it is the title screen island's
+  (103 m), 2 km from the city, and every wall of the city at that height was taken for shore: 161,000 m2 with caustics, 0 now. Only crossings
+  inside the sea's own box count, and a field without open sea gives none (Skate 2's Parkade). The island's sea walls have foam and caustics now.
+- Checked: test `mouse_lock` (Windows faked; four checks fail on the old code). The caustics measured without the game on all 38 maps of the four
+  games: University 3,271 -> 3,275 m2 beside the reservoir and 19,801 m2 at the Industrial's harbour unchanged, Parkade 199 -> 0, none away from water
+  anywhere. In the game, old and new build from the user's own view of the wall (camera 1411,106.2,-520): clean, and nothing else in the picture changed.
+- Built before the join (bc535184): no warnings, ctest 286 passed, 0 failed, 2 skipped (collar_fit, waist_fit).
+- NOT built or run: the code after joining bf852b36 (user: "looks good merge it no need to test"). It joined without conflicts, in other parts of
+  vk_renderer.cpp and main.cpp.
+- NOT checked: the mouse by hand on a real screen (a hidden game has no cursor).
+- Known limit: a map's other seas (New San Van has several) still get neither foam nor caustics. research/WATER.md.
+- State: merged into CE main (2026-12-26, the words above), NOT pushed. skate 3 cpp has neither the mouse lock nor this water: nothing to do there.
 RENDER VIDEO: ONE LAYER AND ITS MASKS (2026-12-26, branch `render-layers` on CE main bb11d90b, worktree `.CLAUDE WORKSPACES\skate3-ce-render-layers`;
   user: "make a way in the to render only like the hud or the character or the world, if they do that you need to render a black and white mask
   for the skater and the ui so editors have a mask")
