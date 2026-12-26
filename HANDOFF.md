@@ -22,6 +22,21 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+PARKED CARS: THE EVENING SKY SHOWED THROUGH THEIR WHEELS (2026-12-26, branch `wheel-depth` on CE main bf852b36, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-shader-census`, session "performance bugs"; user, with a picture of the SUV on University's hilltop: "ayo mf you
+  still didnt fix the render bug clanker")
+- Cause: on Skate 3's own maps a parked car's wheel, and the dark panel in the arch round it, are the see-through glass material. CE drew that material
+  without depth, so God Rays took the distance of what is behind the car and painted the trees and the sky over the wheel. The game writes depth.
+- Now Skate 3's see-through world (glass, fences, bushes, signs, water) writes depth where its alpha test passes, as Skate 2's since 2026-12-15.
+  research/SHADER_LEAN.md "The car's wheels": the game's states, the rule, how many materials.
+- Skate 1, Skate 2 and Skate It did not have it. skate 3 cpp has no God Rays or lamp rays: nothing to copy there.
+- Checked: the real car from the user's own spot under the same sky (Golden Hour): the old build shows the glow, the new one does not, nor does the old one with God
+  Rays off. The skater's board right behind that wheel does not show through it (the 2026-12-21 fix, looked at on the real car for the first time). Downtown's fence,
+  bushes and glass by day look as before; at dusk a glass canopy now stands out of the haze. ctest: 0 failed of 288 (collar_fit, waist_fit skipped) on main
+  4b5328f3. Main's later merges (up to 376a9f25: skater graphics, Skate 1's screens and lit signs) touch other lines; the two together are built on `neon-signs`.
+- NOT checked: the waterline of Industrial's harbour on screen (its rule came last), Performance Mode, the DLC worlds, the frame rate, the game in motion (stills only).
+- Open: Downtown's neon signs stand on solid black boxes (they are drawn solid). Next, on branch `neon-signs`.
+- State: in CE main since 2026-12-26 (user: "Merge + fix neon signs"), not pushed. Rendering only: no online, demo or save change.
 CUSTOM MAPS TAB IN THE LAUNCHER (2026-12-26, branch `launcher-custom-maps` on CE main 4b5328f3, joined with 60b3cc9f, worktree
   `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, bug shi session; user: "pull the new launcher code into here and add a tab thats custom maps, that
   can install s3maps")
