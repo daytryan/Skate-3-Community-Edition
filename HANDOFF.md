@@ -36,7 +36,7 @@ LEADERBOARDS SHOW SKATE.RECORDS, JOIN BY CODE ROW, BLACK BOX 1-UP ONLINE (2026-1
   join request.
 - NOT checked yet: a run of the game itself: joining a lobby through the new row on a local server, the Black Box 1-Up in the list and its travel, the page
   on a real graphics card.
-- State: committed, not merged, not pushed. CE only (skate 3 cpp has no online or webkit page).
+- State: merged into CE main (2026-12-26, user: "Yes, merge it"), NOT pushed. CE only (skate 3 cpp has no online or webkit page).
 PARKED CARS: THE EVENING SKY SHOWED THROUGH THEIR WHEELS (2026-12-26, branch `wheel-depth` on CE main bf852b36, worktree
   `.CLAUDE WORKSPACES\skate3-ce-shader-census`, session "performance bugs"; user, with a picture of the SUV on University's hilltop: "ayo mf you
   still didnt fix the render bug clanker")
