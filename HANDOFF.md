@@ -63,17 +63,19 @@ DOWNTOWN'S NEON SIGNS STOOD ON BLACK BOXES (2026-12-26, branch `neon-signs` on C
 - Looked at 4 before / after pairs (3 in DownTown, 1 in Industrial): the black boxes are gone, only the signs differ (0.5 to 1 % of a picture). Performance Mode draws the cup
   the same. Skate 2's glow windows and canopy lights, Skate 1's workshop windows and lit glass roof (the cards that only add light): not one pixel differs.
 - A sign with thin lines (the cup on Satomi's door) is fainter than it was: its lines are partly see-through in the game's own picture.
-- NOT checked: the DLC worlds, the frame rate, the game in motion (stills only).
+- Only Downtown and Industrial have such signs: no other map, the seven DLC maps included (all counted). NOT checked: the frame rate, the game in motion (stills only).
 - Known: live reflections and the water mirror draw only the solid world, so these signs are no longer in them (as all glass). Wet ground still shows them.
-- skate 3 cpp has the same black boxes by its code (assets/src/world_district.cpp has the same rule, not pictured there): not changed, ask the user.
+- skate 3 cpp had the same boxes: fixed there too (user: "Yes, port it"), its main 479cba95, not pushed.
 - State: merged into CE main (2026-12-26, user: "get all the shi in main, now"), NOT pushed. Rendering only: no online, demo or save change.
 VALIDATE CHECKS THE SCORE TOO (2026-12-26, branch `validate-score` on CE main f97dc0a2, worktree `.CLAUDE WORKSPACES\skate3-ce-demo-teleport`,
   session "rework demos"; user, to "Should Validate check the score too?": "Add it")
 - The checksums hold the skater, not the score: an unsealed 1-Up demo with 505 changed to 905 still said Verified. Now the trick scores the re-run makes have
   to be the recorded ones, and every step up of the score bar has to be a combo landed just before it (`tools/deck_viewer/demo_score.hpp`, test
   `demo_score_units`; research/DEMO_FILES.md "Validate checks the score"; docs/DEMOS.md). The verdict names the score.
-- Checked: small test, build 0 warnings, 289 tests 0 failed (b4d9374e, with pb-names; the last commit after it changed demo_score.hpp only, small test
-  run). Hidden checks on real demos: foot, party2 (629), party2-load (710), oneup1 (61) verified; fakes 505 -> 905 and a changed combo refused.
+- Checked: small test, build 0 warnings, 289 tests 0 failed (b4d9374e, with pb-names). Hidden checks: 12 real demos verified with their score (solo, 1-Up 61
+  and 505, Party Play 629 / 710 / 652, walking, online, Vari's Kube Bowl 29,001 from the load in 444 s), none refused for it; fakes 505 -> 905 and a changed
+  combo refused. On the Main Session's joined build: oneup2, party2, t7-marker check from their teleport in 13 to 18 s. ewtstest (its mark is build
+  451645's) still starts over from the load, as it does on a build without this check.
 - Not checked: the leaderboard's rows and centre messages, Hall of Meat, S.K.A.T.E.; points on the bar before the clip (the verdict says so).
 - State: merged into CE main (2026-12-26, user: "get all the shi in main, now"), NOT pushed.
 PARKED CARS: THE EVENING SKY SHOWED THROUGH THEIR WHEELS (2026-12-26, branch `wheel-depth` on CE main bf852b36, worktree
@@ -228,6 +230,18 @@ THE RENDER SCREEN LISTS ITS STEPS (2026-12-25, branch `render-log` from CE main 
   The screen itself was drawn to pictures by its own paint code (1920x1080, 1280x720).
 - NOT checked: the real window on screen (hidden runs do not open it), Export to Blender.
 - State: merged into CE main 2026-12-25 (user: "Merge it"), not pushed; for the update after playtest 463451.
+THE CITY CAN CURL UP OVER THE SKATER WHILE PLAYING (2026-12-26, branch `claude/replay-bend-the-map-eb9e8d`, side session; user: "just merge the code
+  that it needs into main"). research/MAP_BEND.md.
+- The picture alone bends (map.vert, renderer/src/map_bend.cpp): skating, collision, recordings and online play never see it. Off unless the switch
+  `bend-map` is on (tools/deck_viewer/map_bend_play.hpp); nothing is made and nothing drawn differently then.
+- The map is split in the background (BendJob in vk_renderer.cpp), then the city curls up; again every 250 m.
+- Checked: the same code on an older main, hidden runs on DownTown and University with a scripted ride: the city curls up 0.7 s after the map loads, no step over
+  8 ms on the drawing thread, no validation messages. This merge was pushed on the user's word ("just push it") before its own build and tests were done.
+- Joined with the local CE main (2026-12-26, user: "pulldown driiftys work"), NOT pushed: 294 tests, 0 failed (mods_builtin again alone: it shares a temp folder with other
+  test runs), a clash in map.frag solved by keeping both sides; Downtown in the game flat and curled up (roll, fold, planet) looks right, no validation messages.
+- NOT checked: a real controller, HDR, 21:9, small graphics cards (the split holds the map's vertices twice for a moment).
+- Known: Skate 2's Waterfront shows pale sheets (what lies under its sea) when the sea side curls up; hillsides spike too; the far city is dark at night.
+
 SKATE 1'S LIT SIGNS KEEP THEIR LIGHT AT NIGHT WITH THE GRAPHICS OVERHAUL (2026-12-25, branch `claude/loving-archimedes-6fed91` from main
   955397ef, worktree loving-archimedes-6fed91, side session; found while the X Games screens were made live: the EXPN board was dull grey at
   night). research/SKATE1_WORLD.md 8 "Lit signs at night", research/modding/NEON_SIGNS.md.
