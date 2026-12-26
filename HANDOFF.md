@@ -39,8 +39,46 @@ VALIDATE CHECKS THE RUN, NOT THE WHOLE DEMO + 1-UP ROLLAWAY (2026-12-26, branch 
 - Checked: full build 0 warnings, ctest 287 / 287 (collar_fit and waist_fit skipped). Vari's run VERIFIED with Cutscenes off (536 s); new Party Play, walking and solo
   1-Up recordings verify from their mark and from the load; the 1-Up PB demos are the run + 120 ticks. 13 older demos (builds before V.0.5.0 and Dec 20 ones) are not
   verified, with the same first differing tick and checksum on the released build 463451.
-- NOT checked: an online 1-Up's tail, by hand with a pad, the render layers of CE main (merges without conflicts in the code at bf852b36).
+- NOT checked: an online 1-Up's tail, by hand with a pad.
 - NOT merged, not pushed.
+MOUSE HIDDEN WHILE YOU SKATE, CAUSTICS ONLY AT THEIR OWN SEA (2026-12-26, branch `mouse-and-caustics` on CE main bb11d90b, joined with bf852b36,
+  worktree `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, bug shi session; user, with a picture of a dry wall full of caustics: "so alot of the time
+  when going in and out of the pause menu the mouse doesnt get hidden", "also at urban curves still has the caustics showing still")
+- Mouse: only the lock hid the cursor, and a lock needs a click in gameplay and ends with Alt+Tab. With Mouse Lock on the cursor is now out of sight
+  whenever no menu is up and the window is in front; the click still keeps it inside the window. It shows in menus as before, and now also on the
+  cards over the game that take clicks (Party Play's ready screen, results, unlocks: `PauseMenuHost::pad_screen_open`) and in the Movable HUD's
+  Edit Layout. tools/deck_viewer/mouse_lock.hpp. A new screen over the game that takes the mouse must be in main.cpp's `menu_mouse`, or it has no cursor.
+- Caustics: Urban Curves is a Skate 2 online spot in New San Van. The shore field knows one sea a map; there it is the title screen island's
+  (103 m), 2 km from the city, and every wall of the city at that height was taken for shore: 161,000 m2 with caustics, 0 now. Only crossings
+  inside the sea's own box count, and a field without open sea gives none (Skate 2's Parkade). The island's sea walls have foam and caustics now.
+- Checked: test `mouse_lock` (Windows faked; four checks fail on the old code). The caustics measured without the game on all 38 maps of the four
+  games: University 3,271 -> 3,275 m2 beside the reservoir and 19,801 m2 at the Industrial's harbour unchanged, Parkade 199 -> 0, none away from water
+  anywhere. In the game, old and new build from the user's own view of the wall (camera 1411,106.2,-520): clean, and nothing else in the picture changed.
+- Built before the join (bc535184): no warnings, ctest 286 passed, 0 failed, 2 skipped (collar_fit, waist_fit).
+- NOT built or run: the code after joining bf852b36 (user: "looks good merge it no need to test"). It joined without conflicts, in other parts of
+  vk_renderer.cpp and main.cpp.
+- NOT checked: the mouse by hand on a real screen (a hidden game has no cursor).
+- Known limit: a map's other seas (New San Van has several) still get neither foam nor caustics. research/WATER.md.
+- State: merged into CE main (2026-12-26, the words above), NOT pushed. skate 3 cpp has neither the mouse lock nor this water: nothing to do there.
+RENDER VIDEO: ONE LAYER AND ITS MASKS (2026-12-26, branch `render-layers` on CE main bb11d90b, worktree `.CLAUDE WORKSPACES\skate3-ce-render-layers`;
+  user: "make a way in the to render only like the hud or the character or the world, if they do that you need to render a black and white mask
+  for the skater and the ui so editors have a mask")
+- Render Video's HUD row is now Show: Everything, No HUD, World Only, Skater Only, HUD Only. One layer also saves `<name> skater mask.mp4` and
+  `<name> hud mask.mp4`. Command line: `--render-layer world|skater|hud`. docs/DEMOS.md; how and proof: research/DEMO_FILES.md "One layer and its masks".
+- Picked: the world keeps the skater's shadow and has no HUD; the skater alone has no ground shadow and is cut where the world stands in front;
+  other skaters, pedestrians, trails and markers are world; the controller cam is HUD.
+- The Advanced Editor's Render Video has the row too (the same screen). Quick Export has not: it could pass the layer to
+  `set_offline_render` (editor_host.hpp).
+- Checked: ctest 285 passed, 0 failed, 2 skipped (collar_fit, waist_fit); the layers laid over each other against the plain video on Industrial, Skate 2's and Skate 1's
+  San Vanelona (table in DEMO_FILES.md); fixed cameras behind a building, posts, steps and a bush; an in-game World Only render and a cancelled one (nothing left behind).
+- Known: a very bright floor's glow over the skater is in neither layer (DEMO_FILES.md).
+- NOT checked: Skate It maps, snow and rain, a mirrored world, fisheye, lens supersampling, another skater standing in front, the row from
+  the Advanced Editor, software encoders, a video longer than 15 s.
+REPLAY EDITOR: A SHORTER X MENU (2026-12-26, same branch and worktree; user: "make the ui for the X menu cleaner", picked "Layout 1, grouped")
+- 16 rows are 11: Save..., Load..., Export... and Check Demo... each open a short list (research/REPLAY_EDITOR.md). The rows with a value still step in
+  place, the game's own three (or Exit) are still last. `editor_menu()`; test `check_menu_groups`; hidden runs: `SKATE3_TEST_EDITOR_MENU=1|2` (the menu and
+  Save... looked at in the game).
+- State: both parts merged into CE main 0957e85b (2026-12-26, user: "Merge it"), NOT pushed.
 LAUNCHER: NEW LOOK (2026-12-26, branch `launcher-redesign` on CE main 5d52581e, worktree `.CLAUDE WORKSPACES\skate3-ce-launcher`; the user went
   through daytryan's pull request 7 and picked: "sidebar change is good", "change button to just be play with the arrow", "all of his setting page",
   "all of his controller page maybe darker cards on each section and remove battery led", "nothing from cosmetic builder keep ours", "saved skater
