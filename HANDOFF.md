@@ -22,6 +22,11 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+PB NAMES AS THE GAME SHOWS THEM (2026-12-26, branch `pb-names` on CE main 60b3cc9f, worktree `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session
+  "CE New Mods"; user: "fix pb names").
+- A Party Play or online run's PB (list and demo name) had its points rounded, the game cuts them: The Boss at 19,365.85 was "PB 19,366" with
+  19,365 on screen. Cut now. PBs saved before keep their number.
+- State: committed on `pb-names`, NOT built or tested yet, NOT merged, NOT pushed.
 SEVERAL GRAPHICS ON EVERYTHING (2026-12-26, branch `multi-logos` on CE main bb11d90b, worktree `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session
   "CE New Mods"; user: "make it so you can put multi logo on everything like you can with tatoos").
 - Customizable tops, hats and decks, the griptape, and the player's own pictures on any item now take several graphics (16 at most), with the
