@@ -60,7 +60,10 @@ DOWNTOWN'S NEON SIGNS STOOD ON BLACK BOXES (2026-12-26, branch `neon-signs` on C
 - Checked: every material of Skate 1, San Vanelona and the three districts with and without the change (94,000): what the graphics card gets differs for those
   89 only, and every lit sign stays lit (Skate 1's 153 too). No sign disappears behind a window (63,000 views worked out). ctest: 0 failed of 288
   (collar_fit, waist_fit skipped), with main's skater graphics, Skate 1 screens and Custom Maps tab in.
-- Looked at 4 before / after pairs (3 in DownTown, 1 in Industrial): the black boxes are gone, only the signs differ. NOT checked: the DLC worlds, the frame rate, the game in motion.
+- Looked at 4 before / after pairs (3 in DownTown, 1 in Industrial): the black boxes are gone, only the signs differ (0.5 to 1 % of a picture). Performance Mode draws the cup
+  the same. Skate 2's glow windows and canopy lights, Skate 1's workshop windows and lit glass roof (the cards that only add light): not one pixel differs.
+- A sign with thin lines (the cup on Satomi's door) is fainter than it was: its lines are partly see-through in the game's own picture.
+- NOT checked: the DLC worlds, the frame rate, the game in motion (stills only).
 - Known: live reflections and the water mirror draw only the solid world, so these signs are no longer in them (as all glass). Wet ground still shows them.
 - skate 3 cpp has the same black boxes by its code (assets/src/world_district.cpp has the same rule, not pictured there): not changed, ask the user.
 - State: merged into CE main (2026-12-26, user: "get all the shi in main, now"), NOT pushed. Rendering only: no online, demo or save change.
@@ -85,7 +88,9 @@ PARKED CARS: THE EVENING SKY SHOWED THROUGH THEIR WHEELS (2026-12-26, branch `wh
   Rays off. The skater's board right behind that wheel does not show through it (the 2026-12-21 fix, looked at on the real car for the first time). Downtown's fence,
   bushes and glass by day look as before; at dusk a glass canopy now stands out of the haze. ctest: 0 failed of 288 (collar_fit, waist_fit skipped) on main
   4b5328f3. Main's later merges (up to 376a9f25: skater graphics, Skate 1's screens and lit signs) touch other lines; the two together: 0 failed of 288 on `neon-signs`.
-- NOT checked: the waterline of Industrial's harbour on screen (its rule came last), Performance Mode, the DLC worlds, the frame rate, the game in motion (stills only).
+- Later that evening, with the neon signs in: the waterline of Industrial's harbour looks as before (0.04 % of the picture differs, a railing's edges) and the user's SUV
+  is the same as in the first picture of the fix.
+- NOT checked: the car in Performance Mode, the DLC worlds, the frame rate, the game in motion (stills only).
 - Open: Downtown's neon signs stood on solid black boxes: the entry above.
 - State: in CE main since 2026-12-26 (user: "Merge + fix neon signs"), not pushed. Rendering only: no online, demo or save change.
 CUSTOM MAPS TAB IN THE LAUNCHER (2026-12-26, branch `launcher-custom-maps` on CE main 4b5328f3, joined with 60b3cc9f, worktree
