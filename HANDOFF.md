@@ -237,6 +237,8 @@ THE CITY CAN CURL UP OVER THE SKATER WHILE PLAYING (2026-12-26, branch `claude/r
 - The map is split in the background (BendJob in vk_renderer.cpp), then the city curls up; again every 250 m.
 - Checked: the same code on an older main, hidden runs on DownTown and University with a scripted ride: the city curls up 0.7 s after the map loads, no step over
   8 ms on the drawing thread, no validation messages. This merge was pushed on the user's word ("just push it") before its own build and tests were done.
+- Joined with the local CE main (2026-12-26, user: "pulldown driiftys work"), NOT pushed: 294 tests, 0 failed (mods_builtin again alone: it shares a temp folder with other
+  test runs), a clash in map.frag solved by keeping both sides; Downtown in the game flat and curled up (roll, fold, planet) looks right, no validation messages.
 - NOT checked: a real controller, HDR, 21:9, small graphics cards (the split holds the map's vertices twice for a moment).
 - Known: Skate 2's Waterfront shows pale sheets (what lies under its sea) when the sea side curls up; hillsides spike too; the far city is dark at night.
 
