@@ -2112,6 +2112,31 @@ static void ask_for_updates(){
             }else text=update_check::fetch_releases();
             answer.set_value(update_check::parse_releases(text));}catch(...){answer.set_exception(std::current_exception());}}).detach();
 }
+// ==== Leaderboards ==== (records_page.hpp) SKATE.RECORDS' list of a game, asked for when the page first shows that game and again when
+// it is shown with an older one than five minutes (static: they outlive the map's run)
+struct RecordList{std::shared_ptr<const viewer::host::RecordGame> game;std::string error;std::future<viewer::host::RecordGame> job;std::chrono::steady_clock::time_point at{};};
+static std::map<std::string,RecordList> g_records;
+static void fill_records(viewer::host::RecordsPage& page){
+    auto& kept=g_records[page.game()];const auto now=std::chrono::steady_clock::now();
+    if(kept.job.valid()&&kept.job.wait_for(std::chrono::seconds(0))==std::future_status::ready){
+        kept.at=now;kept.error.clear();
+        try{kept.game=std::make_shared<const viewer::host::RecordGame>(kept.job.get());std::cout<<"LEADERBOARDS "<<page.game()<<": "<<kept.game->spots.size()<<" spots\n";}
+        catch(const std::exception& e){kept.error=e.what();std::cout<<"LEADERBOARDS "<<page.game()<<" failed: "<<e.what()<<'\n';}}
+    if(!kept.job.valid()&&(kept.at==std::chrono::steady_clock::time_point{}||now-kept.at>(kept.error.empty()?std::chrono::seconds(300):std::chrono::seconds(20)))){
+        std::promise<viewer::host::RecordGame> answer;kept.job=answer.get_future();
+        std::thread([answer=std::move(answer),id=std::string(page.game())]()mutable{ // (a thread, as ask_for_updates)
+            try{
+                // test aid (HOST): SKATE3_TEST_RECORDS=<folder> answers from its <game>.json in the site's place (no file: no internet)
+                char* test=nullptr;std::size_t n=0;std::string text;
+                if(_dupenv_s(&test,&n,"SKATE3_TEST_RECORDS")==0&&test){
+                    const auto file=std::filesystem::path(test)/(id+".json");std::free(test);
+                    skate3::io::ifstream in(file,std::ios::binary);
+                    if(!in)throw std::runtime_error("no internet connection (test)");
+                    text.assign(std::istreambuf_iterator<char>(in),std::istreambuf_iterator<char>());
+                }else text=update_check::https_get(L"easkaterecords.com",(L"/api/game?id="+std::wstring(id.begin(),id.end())).c_str(),L"Accept: application/json\r\n","SKATE.RECORDS");
+                answer.set_value(viewer::host::parse_record_game(text));}catch(...){answer.set_exception(std::current_exception());}}).detach();}
+    page.show(kept.game,kept.job.valid()||kept.error.empty()?"Loading ...":"SKATE.RECORDS cannot be reached. It needs an internet connection: trying again soon.");
+}
 // ==== last position ==== (HOST; user 2026-12-03: "skating around the game doesn't save your position") Where the player last skated
 // in Port Carverton (University / Downtown / Industrial), kept beside the profile as last-position.txt: the map, and the newest respawn
 // checkpoint (82BFB1E0's recorded spot: on a surface the respawn accepts, grounded) as a position and a heading, written at most every
@@ -4752,9 +4777,10 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 std::string stem=c.world.starts_with("dist_")?c.world.substr(5):std::string();
                 // ==== skate 3 dlc ==== (user 2026-12-16: "skate 3 dlc maps are not on online") a DLC pack's game in its world (The Art
                 // Gallery, After Dark, Maloof 2010 NYC, Danny Way's) when this install has the world's map, on that map, under the keys the
-                // base game's take (challenge_wire_key): only players whose build lists the game (it has the pack) are offered it
+                // base game's take (challenge_wire_key): only players whose build lists the game (it has the pack) are offered it; db.big's own
+                // Black Box 1-Up (1up_bbpk_01, its park a world of the base game) too (user 2026-12-26: "blackbox 1up is just not showing up online")
                 const bool online_dlc=stem!="university"&&stem!="downtown"&&stem!="industrial";
-                if(online_dlc&&(c.source==0||(stem=online_dlc_stem(c.world)).empty()))continue;
+                if(online_dlc&&(stem=online_dlc_stem(c.world)).empty())continue;
                 // the bank says which challenges are played online (global data AvailableOnline): 10 of the 13 1-Ups, 9 of 10 S.K.A.T.E.s ...
                 {const auto online_self=online_db.data(c);const auto online_flag=online_self?online_self->field("AvailableOnline"):std::nullopt;if(!online_flag||!online_flag->truthy())continue;}
                 if(online_dlc)online_dlc_games+=" "+c.name+" ["+stem+"]";
@@ -8732,6 +8758,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             std::function<std::string(skate3::assets::ChallengeMapModel&)> map_fill; /* the online listings into a model; its counts for the log */
             std::uint32_t sessions_listed=0; /* Session::sessions_heard() the Sessions tab was filled from */
             bool map_after_sign_in=false; /* ==== EA Nation sign-in ==== the Online Challenge Map row was picked signed out: it opens once signed in */
+            bool code_after_sign_in=false; /* ==== lobby codes ==== the same for the Join By Code row: the code is asked for once signed in */
             std::optional<std::string> picked;int option=0; /* a row of the Online Challenge Map (mission_host.hpp populate_online_map's ids) and its details option */
             std::optional<int> quick; /* Quick Match waits for the server's list: the game type asked for (-1 any) */
             std::string find;int find_tries=0; /* test aid "online:find:<collection>": join the listed session at that spot or location, never make one */};
@@ -24518,6 +24545,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                                                                      :"skate.Feed needs an internet connection to load the news.");
                         std::cout<<"SKATE_FEED "<<(g_feed?g_feed_fresh?"new":"kept":"nothing")<<" "<<(g_feed?g_feed->tag:std::string())<<'\n';
                     }
+                    if(auto* const page=menu->records_page())fill_records(*page); // ==== Leaderboards ==== (asks only while the page is up)
                     if(!(g_update_popup&&g_update_job.valid()))menu->set_version_text(update_check::version_text(update_build,g_update_tag));
                     if(g_update_popup&&!g_update_job.valid()&&(update_tested||(menu->in_crossbar()&&!menu->pause_frontend().crossbar_popup_open()))){
                         g_update_popup=false;
@@ -24923,7 +24951,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 // ==== EA Nation sign-in ==== an Online Challenge Map row picked with config.ini online = off: the player asks to go
                 // online (TU3 signs in when an online feature is picked); the session turns on for this run and the block below
                 // shows the EA Nation popup (pick the row again once signed in).
-                if(online_menu_state->picked&&!online_play::Session::instance().enabled())online_play::Session::instance().sign_in();
+                if((online_menu_state->picked||menu->pause_frontend().online_action()=="OnlineTeam")&&!online_play::Session::instance().enabled())online_play::Session::instance().sign_in(); // (OnlineTeam: Join By Code)
                 if(auto& online=online_play::Session::instance();online.enabled()){ // ==== online ==== (online_play.hpp)
                     online.set_held_still(online.in_game()&&menu&&menu->replay_active()); // ==== replay editor online ==== the game is held under the editor
 #if defined(SKATE3_HAS_MISSIONS)
@@ -25534,6 +25562,10 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         // go in online challenge map if it fails give the popup") the Online Challenge Map row picked signed out: once
                         // the sign-in is over and its popup has closed, signed in opens the map from the crossbar; a failure or B
                         // leaves the crossbar with the EA Nation popup that says so (take_sign_in_notice above).
+                        if(online_menu_state->code_after_sign_in&&menu&&!online.name_wanted()&&!online.signing_in()&&!online_signin->open){ // ==== lobby codes ==== the Join By Code row, as the map's below
+                            online_menu_state->code_after_sign_in=false;
+                            if(!(online.connected()&&menu->open_lobby_code()))std::cout<<"ONLINE no lobby code asked for: "<<(online.connected()?"the pause menu moved on":"not signed in")<<'\n';
+                        }
                         if(online_menu_state->map_after_sign_in&&menu&&!online.name_wanted()&&!online.signing_in()&&!online_signin->open){
                             online_menu_state->map_after_sign_in=false;
                             if(online.connected()&&menu->in_crossbar()){
@@ -25854,6 +25886,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             // return you to the Pause Menu"); Yes signs out (Session::sign_out: "You have signed out of EA Nation.").
                             else if(online_action=="OnlineChallengeMapSignIn"){ // ==== EA Nation sign-in ==== the map opens once signed in (above)
                                 online_menu_state->map_after_sign_in=true;
+                                if(!online.connected()&&!online.signing_in())online.sign_in();}
+                            else if(online_action=="OnlineTeam"){ // ==== lobby codes ==== the Join By Code row: the code is asked for over the crossbar once signed in (above)
+                                online_menu_state->code_after_sign_in=true;
                                 if(!online.connected()&&!online.signing_in())online.sign_in();}
                             else if(online_action=="SignIn"){ // ==== update check ==== the row is Check for Updates (update_check.hpp): GitHub asked on a worker
                                 if(!g_update_job.valid()){ask_for_updates();std::cout<<"UPDATE check: asking GitHub\n";}
