@@ -858,11 +858,12 @@ void test_blend_sort_matches_comparison() {
     constexpr float skater = 4.f;
     const auto part = [&](std::size_t i) {
         const auto& t = tris[i];
-        return t.additive ? 4 : t.pulled ? 0 : t.depth_write ? 1 : depth(i) + t.reach < skater ? 3 : 2;
+        const bool front = depth(i) + t.reach < skater;
+        return t.additive ? 5 : t.pulled ? 0 : t.depth_write ? (front ? 3 : 1) : front ? 4 : 2;
     };
     std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return part(a) != part(b) ? part(a) < part(b) : depth(a) > depth(b); });
     std::vector<std::uint32_t> expected;
-    std::array<std::size_t, 5> ends{};
+    std::array<std::size_t, 6> ends{};
     for (const auto i : order) {
         expected.insert(expected.end(), tris[i].indices.begin(), tris[i].indices.end());
         for (auto k = static_cast<std::size_t>(part(i)); k < ends.size(); ++k) ends[k] += 3;
@@ -870,8 +871,9 @@ void test_blend_sort_matches_comparison() {
     BlendParts parts;
     const auto out = sort_blend_triangles(tris, vp, &parts, skater);
     require(out == expected, "The radix order of the blended triangles is the comparison sort's");
-    require(parts.pulled == ends[0] && parts.writers == ends[1] && parts.behind == ends[2] && parts.plain == ends[3], "and its boundaries are the same");
-    require(ends[0] > 0 && ends[1] > ends[0] && ends[2] > ends[1] && ends[3] > ends[2] && ends[4] > ends[3], "(every part has triangles)");
+    require(parts.pulled == ends[0] && parts.writers == ends[1] && parts.behind == ends[2] && parts.front_writers == ends[3] && parts.plain == ends[4],
+            "and its boundaries are the same");
+    require(ends[0] > 0 && ends[1] > ends[0] && ends[2] > ends[1] && ends[3] > ends[2] && ends[4] > ends[3] && ends[5] > ends[4], "(every part has triangles)");
     require(sort_blend_triangles({}, vp, &parts).empty() && parts.pulled == 0 && parts.plain == 0, "An empty list sorts to an empty list");
 }
 
@@ -899,6 +901,10 @@ void test_glow_cards_drawn_last() {
     tris[0].depth_write = tris[4].depth_write = true; // z 5 and z 1
     const auto led = sort_blend_triangles(tris, vp, &parts);
     require(parts.writers == 6 && parts.plain == 9 && led[0] == 0 && led[3] == 3 * 4 && led[6] == 3 * 2, "The depth writers first, then the plain blend");
+    // (a skater at 7 m: the tyre reaches past them, the pane at 1 m draws after their hair's soft edges, which its depth would hide)
+    const auto split = sort_blend_triangles(tris, vp, &parts, 7.f);
+    require(parts.writers == 3 && parts.behind == 6 && parts.front_writers == 9 && parts.plain == 9 && split[6] == 3 * 4,
+            "A depth writer in front of the skater comes after the blends behind");
     assets::SkateMap map;
     map.materials.resize(2);
     map.materials[0].retail.emplace().shader = "godray.spotlight";
@@ -958,6 +964,24 @@ void test_incandescent_keeps_own_light() {
     const auto first_data=build_visual_map(first);
     require(first_data.materials[1].family==host_family_light_card&&first_data.materials[2].family==host_family_light_card&&
             first_data.materials[3].family!=host_family_light_card,"Skate 1's flares and light cones are light cards");
+    // Skate 1's lit signs, known by their effect: the big posters, the shop signs, lit windows, the tickers, the big screens. Its painted
+    // signs (decalmap takes the lightmap), its unlit bins and grass (diffuse) and a wall still take the night
+    assets::SkateMap signs;
+    const char* sign_effects[]={"incandescent","decalincandescentmap","transparentincandescent","diffuseanimmap","diffusevideo","decalmap","diffuse","lightmap"};
+    signs.materials.resize(std::size(sign_effects)+1);
+    for(std::size_t i=0;i<std::size(sign_effects);++i){auto& r=signs.materials[i].retail.emplace();r.shader="model_test";r.parameters.push_back({"__skate1_effect",{sign_effects[i]}});}
+    signs.materials.back().retail.emplace().shader="model_test"; // no effect known: a wall
+    const auto sign_data=build_visual_map(signs);
+    for(std::size_t i=0;i<signs.materials.size();++i)require(((sign_data.materials[i+1].flags&visual_material_flags::host_emissive)!=0u)==(i<5),"Skate 1's lit signs, and only they, keep their own light at night");
+    // a video screen of any game (its albedo is the frame before) is known on the plain path; the sign beside it is not one
+    assets::SkateMap arena;arena.materials.resize(3);arena.textures.resize(1);
+    require(assets::video_screen_texture(arena,640,360)==2u&&assets::video_screen_texture(arena,1152,640)==2u,"One screen picture a map");
+    for(std::size_t i=0;i<3;++i){arena.materials[i].textures[0]=i==1?1u:2u;arena.materials[i].textures[1]=1u;}
+    arena.materials[0].retail.emplace().shader="model_xgamesdiffusevideo";arena.materials[1].retail.emplace().shader="model_xgamesincandescent";
+    const auto arena_data=build_visual_map(arena);
+    require(arena_data.materials[1].family==host_family_video_screen&&arena_data.materials[1].albedo==2u&&
+            arena_data.materials[2].family!=host_family_video_screen&&arena_data.materials[3].family==host_family_video_screen,"The screens, not the signs, show the frame before");
+    require(arena_data.materials[1].lightmap==0u&&arena_data.materials[2].lightmap==1u,"A screen is its own light: no lightmap over it");
 }
 // research/TREE_ANIMATION.md: a treeanimate material sways only with its native bank (m_params rows) and decoded weights.
 void test_tree_animate_material() {

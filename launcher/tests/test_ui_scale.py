@@ -123,6 +123,7 @@ def test_the_minimum_window_rearranges_the_page_instead_of_scrolling_sideways(qt
         w.show()
         _settle(qtbot, w)
         assert scroll.horizontalScrollBar().maximum() == 0, size
+        assert w.ui.sidebar.minimumSizeHint().height() <= w.height(), size  # every tab fits: the logo gives way (_fit_logo)
     assert w.ui_scale == ui_scale.MIN_SCALE and scroll.verticalScrollBar().maximum() > 0
 
 
