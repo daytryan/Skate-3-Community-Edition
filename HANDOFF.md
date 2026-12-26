@@ -35,7 +35,7 @@ SEVERAL GRAPHICS ON EVERYTHING (2026-12-26, branch `multi-logos` on CE main bb11
   several each, the game's logos and own pictures mixed; the same skater without any is plain. On a fresh build wait for the shaders first: the
   stand-in programs draw no graphic at all, not even one.
 - NOT checked: by hand with a pad, online with a second player, the back of a woman's top, two moving pictures on one item.
-- State: committed on `multi-logos`, NOT merged, NOT pushed (the user has not said so).
+- State: merged into CE main (2026-12-26, user: "Merge it"), NOT pushed. Not in a playtest yet.
 VALIDATE CHECKS THE RUN, NOT THE WHOLE DEMO + 1-UP ROLLAWAY (2026-12-26, branch `verify-run-only` on CE main bb11d90b, worktree `.CLAUDE WORKSPACES\skate3-ce-demo-teleport`;
   user: "i know this isnt cheated, but it fails to verify on tick 179?", "make verify verify the section that is the run instead of the whole demo",
   "the rollaway shi we did for demos on the skate 2 ... do the same for 1up")
