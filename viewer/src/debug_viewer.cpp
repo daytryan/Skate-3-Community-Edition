@@ -713,7 +713,8 @@ struct NativeDistrict { assets::District district; std::optional<assets::Distric
                         std::shared_ptr<const assets::Skate1StreamLods> skate1_lods; // ==== skate 1 lods ==== BAM.xss + BAM.xml, when both copies were read
                         // ==== skate 2 world ==== the eColorCube / eFog / eSky layers' records (assets/skate2_grade.hpp), from the same read
                         std::shared_ptr<const std::vector<assets::Skate2CubeLayerRecord>> skate2_cube_layer;
-                        std::shared_ptr<const assets::MissionSpatialIndex> places; }; // ==== walk-in doors ==== DebugViewer::old_city_places
+                        std::shared_ptr<const assets::MissionSpatialIndex> places; // ==== walk-in doors ==== DebugViewer::old_city_places
+                        std::shared_ptr<const assets::Skate1ColourLayer> ambience, emitters; }; // ==== old city ambience ==== DebugViewer::old_city_ambience / old_city_emitters
 NativeDistrict load_native_district(const DistrictStream& s, const std::string& stem, bool skate1_lods = false) {
     static std::mutex mutex;
     static std::shared_ptr<const NativeDistrict> retained;
@@ -758,12 +759,14 @@ NativeDistrict load_native_district(const DistrictStream& s, const std::string& 
         for (auto& box : boxes) places->volumes.try_emplace(box.instance_id, std::move(box));
         add_locations(std::move(locations));
     };
+    const auto ambience = std::make_shared<assets::Skate1ColourLayer>(assets::kOldCityAmbienceLayer); // ==== old city ambience ==== (same read)
+    const auto emitters = std::make_shared<assets::Skate1ColourLayer>(assets::kOldCityEmitterLayer);
     if (!s.skate1.empty()) {
         // ==== skate 1 world ==== the colour-cube layer of the Sim arenas, taken from the same read (research/SKATE1_WORLD.md "Colour grade")
         auto colour_layer = std::make_shared<assets::Skate1ColourLayer>();
         assets::DistrictLoadOptions skate1_options;
         skate1_options.on_asset = [&](std::string_view stream, const assets::AtocRecord& record, std::span<const std::uint8_t> bytes) {
-            if (stream == "Sim") try { colour_layer->add_arena(bytes); } catch (const std::exception&) {} // a damaged tile paints nothing
+            if (stream == "Sim") try { colour_layer->add_arena(bytes); ambience->add_arena(bytes); emitters->add_arena(bytes); } catch (const std::exception&) {} // a damaged tile paints nothing
             if (record.asset_type != assets::kAtocTexture) add_places(bytes); // (some doors' boxes are in the model arenas)
         };
         if (skate1_lods) { // ==== skate 1 lods ==== both copies of every cell, drawn one per cell by Skate 1's BAM.xml (Skate1Lod)
@@ -777,6 +780,7 @@ NativeDistrict load_native_district(const DistrictStream& s, const std::string& 
         out->district = assets::load_skate1_district(s.skate1, skate1_options);
         out->skate1_colour = colour_layer;
         out->places = places;
+        out->ambience = ambience; out->emitters = emitters;
         if (out->skate1_lods) {
             std::size_t high = 0, low = 0, paired = 0, high_lists = 0, low_lists = 0;
             for (const auto& c : out->skate1_lods->cells) (c.high ? high : low) += 1, paired += c.pair >= 0;
@@ -827,6 +831,7 @@ NativeDistrict load_native_district(const DistrictStream& s, const std::string& 
         cull.add(stream, record, bytes);
         if (!s.skate2.empty() && stream == "Sim") { // ==== skate 2 world ==== the colour grade's painted layer (assets/skate2_grade.hpp)
             add_places(bytes);
+            try { ambience->add_arena(bytes); emitters->add_arena(bytes); } catch (const std::exception&) {} // ==== old city ambience ==== a damaged tile paints nothing
             std::vector<assets::Skate2CubeLayerRecord> found;
             try { assets::collect_skate2_cube_layer(bytes, record.asset_id, found); }
             catch (const std::exception& e) { std::lock_guard l(cube_layer_mutex); if (cube_layer_error.empty()) cube_layer_error = e.what(); }
@@ -854,6 +859,7 @@ NativeDistrict load_native_district(const DistrictStream& s, const std::string& 
     out->district = assets::load_district(*archive, load_options);
     if (!s.skate2.empty()) {
         out->places = places;
+        out->ambience = ambience; out->emitters = emitters;
         if (!cube_layer_error.empty()) std::cout << "SKATE2_GRADE a Sim asset's layer records unreadable: " << cube_layer_error << '\n';
         out->skate2_cube_layer = std::make_shared<const std::vector<assets::Skate2CubeLayerRecord>>(std::move(cube_layer));
     }
@@ -1917,6 +1923,7 @@ struct DebugViewer::Impl {
     } skate1_grade;
     std::filesystem::path skate1_data_dir;
     std::shared_ptr<const assets::MissionSpatialIndex> old_city_places; // ==== walk-in doors ==== from the district read
+    std::shared_ptr<const assets::Skate1ColourLayer> old_city_ambience, old_city_emitters; // ==== old city ambience ==== likewise
     static constexpr float kSkate1CubeBlendSeconds = 1.f;
     std::string district_cache_identity; // the loaded district's source (stream archive / package: path, size, time) for the load caches
     std::optional<std::array<float, 3>> stream_focus_override;
@@ -2772,6 +2779,18 @@ struct DebugViewer::Impl {
         return value;
     }
 
+    // The district collision tree is immutable during gameplay. Keep one
+    // original tree across CAS visits instead of rebuilding >1M triangles.
+    inline static std::shared_ptr<CollisionWorld> retained_district_collision;
+    inline static std::string retained_collision_identity; // ==== world streaming ==== the stream archive's or the package's (path, size, time)
+    inline static bool retained_collision_surfaceless = false;
+    // The kept tree when it is this load's district (district_cache_identity), else null.
+    std::shared_ptr<CollisionWorld> retained_collision() const {
+        const bool same = !options.placeholder_world && !district_cache_identity.empty() && retained_collision_identity == district_cache_identity &&
+                          retained_collision_surfaceless == options.include_surfaceless;
+        return same ? retained_district_collision : nullptr;
+    }
+
     void load() {
         const auto start = std::chrono::steady_clock::now();
         district_cache_identity.clear();
@@ -2786,6 +2805,22 @@ struct DebugViewer::Impl {
                                                       material = options.material_maps, native = options.native_material_maps,
                                                       originals = options.world_textures && !model_textures_rgba(), big_dir = options.game_big_dir] {
                 return load_bundles(board, character, material, native, originals, big_dir);
+            });
+        // ==== loading times ==== the palette's models (skate.Park / object dropper, joined below) read on workers too while the district loads
+        struct PaletteModels { std::vector<std::optional<assets::SkateMap>> loaded; std::vector<std::string> failures; double ms{}; };
+        std::future<PaletteModels> palette_models;
+        if (!options.park_palette.empty())
+            palette_models = std::async(std::launch::async, [this] {
+                const auto began = std::chrono::steady_clock::now();
+                PaletteModels out{std::vector<std::optional<assets::SkateMap>>(options.park_palette.size()), std::vector<std::string>(options.park_palette.size())};
+                std::vector<std::size_t> order(options.park_palette.size());
+                std::iota(order.begin(), order.end(), std::size_t{0});
+                std::for_each(std::execution::par, order.begin(), order.end(), [&](std::size_t i) {
+                    try { out.loaded[i] = load_park_object_model(options, options.park_palette[i].path, options.park_palette[i].arena, true); }
+                    catch (const std::exception& e) { out.failures[i] = e.what(); }
+                });
+                out.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+                return out;
             });
         DecodeOptions decode;
         decode.include_surfaceless_meshes = options.include_surfaceless;
@@ -2816,6 +2851,7 @@ struct DebugViewer::Impl {
             native_cull.reset(); // only a district read from its stream carries its cull data
             skate2_cube_layer.reset(); // ==== skate 2 world ==== likewise the colour grade's painted layer
             old_city_places.reset();
+            old_city_ambience.reset(); old_city_emitters.reset();
             map_residency = {};
             map_asset_sets.clear();
             cell_pump = {};
@@ -2844,6 +2880,7 @@ struct DebugViewer::Impl {
                 skate2_data = stream->skate2;
                 skate2_cube_layer = native.skate2_cube_layer;
                 old_city_places = native.places;
+                old_city_ambience = native.ambience; old_city_emitters = native.emitters;
                 skate1_world = !stream->skate1.empty(); // ==== skate 1 world ====
                 skate_it_world = !stream->skate_it.empty(); // ==== skate it world ====
                 skate1_data_dir = stream->skate1;
@@ -3030,6 +3067,7 @@ struct DebugViewer::Impl {
             const auto rwcm = std::find_if(skate->extensions.begin(), skate->extensions.end(), [](const auto& e) {
                 return std::string_view(e.tag.data(), 4) == "RWCM" && e.schema == 1;
             });
+            const auto kept_collision = retained_collision(); // ==== loading times ==== the tree below is reused: its triangles are not decoded again
             if (options.custom_map) { // ==== custom maps ==== TU3's collision builder on the map's own triangles (edge bytes, surfaces)
                 asset.triangles = offload([&] {
                     return custom_map_collision(*options.custom_map, options.game_big_dir ? *options.game_big_dir / "db.big" : std::filesystem::path{},
@@ -3055,11 +3093,12 @@ struct DebugViewer::Impl {
                     asset.triangles.push_back(t);
                 }
             }
-            else asset = offload([&] { return decode_rwcmset(rwcm->payload, decode); });
+            else if (!kept_collision) asset = offload([&] { return decode_rwcmset(rwcm->payload, decode); });
+            const std::vector<Triangle>& solid = kept_collision ? kept_collision->asset().triangles : asset.triangles;
             if (native_start_unresolved) { // HOST (map_writer's SpawnSelector, as the converted package chose it): no start locator
                 // the converter decoded every ClusteredMesh (decode_rx2_clustered_meshes), surfaceless ones included
                 const auto at = offload([&] {
-                    if (decode.include_surfaceless_meshes || rwcm == skate->extensions.end()) return converter_spawn(asset.triangles);
+                    if (decode.include_surfaceless_meshes || rwcm == skate->extensions.end()) return converter_spawn(solid);
                     DecodeOptions every = decode;
                     every.include_surfaceless_meshes = true;
                     return converter_spawn(decode_rwcmset(rwcm->payload, every).triangles);
@@ -3075,7 +3114,7 @@ struct DebugViewer::Impl {
             if (skate_it_world && !native_start_unresolved) {
                 const float x = skate->spawn[0], top = skate->spawn[1] + 0.75f, z = skate->spawn[2];
                 std::optional<float> hit;
-                for (const auto& t : asset.triangles) {
+                for (const auto& t : solid) {
                     const auto& [a, b, c] = t.points;
                     const float d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
                     if (std::fabs(d) < 1e-9f) continue; // vertical in plan: a straight-down ray grazes it
@@ -3163,7 +3202,7 @@ struct DebugViewer::Impl {
                             // Downward ray (Moller-Trumbore) from 3 m above against every triangle: the highest surface below.
                             const Vec3 o{position[0], position[1] + 3.f, position[2]};
                             float best = 8.f; bool hit = false;
-                            for (const auto& t : asset.triangles) {
+                            for (const auto& t : solid) {
                                 const auto& a = t.points[0]; const auto& b = t.points[1]; const auto& q = t.points[2];
                                 const float e1x = b.x - a.x, e1y = b.y - a.y, e1z = b.z - a.z, e2x = q.x - a.x, e2y = q.y - a.y, e2z = q.z - a.z;
                                 const float px = -e2z, pz = e2x; // d = (0,-1,0): p = d x e2 = (-e2z, 0, e2x)
@@ -3478,16 +3517,14 @@ struct DebugViewer::Impl {
                 return material.name.starts_with("Retail_Skate");
             });
         }
-        // The district collision tree is immutable during gameplay. Keep one
-        // original tree across CAS visits instead of rebuilding >1M triangles.
-        static std::shared_ptr<CollisionWorld> retained_district_collision;
-        static std::string retained_collision_identity; // ==== world streaming ==== the stream archive's or the package's (path, size, time)
-        static bool retained_collision_surfaceless=false;
         const bool district=!options.placeholder_world&&!district_cache_identity.empty();
-        const bool reuse_collision=district&&retained_district_collision&&retained_collision_identity==district_cache_identity&&retained_collision_surfaceless==options.include_surfaceless;
+        const bool reuse_collision=retained_collision()!=nullptr;
         // ==== performance ==== (research/PERFORMANCE.md) the collision chain (tree, collision render mesh, fingerprint) builds on a
         // worker while the visual chain below (park palette, world materials, visual map: none of them read it) runs; joined before
         // the renderer step. Same steps, same inputs, as when each was its own offload.
+        // ==== loading times ==== the collision's own picture is a debug view (C, --with-collision, or a map without a visual one): in the game nothing
+        // can show it, so it is neither made nor uploaded there (Skate 1's map: 2.6 million triangles, 190 MB of the card, 0.4 s a load)
+        const bool collision_shown = options.debug_controls || options.show_collision_with_map || !skate;
         struct CollisionChain { std::shared_ptr<CollisionWorld> world; CollisionMeshData mesh; std::uint64_t fingerprint{}; double world_ms{}, mesh_ms{}, fingerprint_ms{}; };
         auto collision_chain = std::async(std::launch::async, [&, reuse_collision, dynamic = std::move(load_dynamic_triangles)]() mutable {
             CollisionChain c;
@@ -3497,7 +3534,8 @@ struct DebugViewer::Impl {
             else c.world = std::make_shared<CollisionWorld>(std::move(asset));
             c.world_ms = lap();
             c.world->set_dynamic(std::move(dynamic)); // ==== object dropper ==== also clears a cached world's previous props
-            c.mesh = build_collision_mesh(c.world->asset().triangles);
+            if (collision_shown) c.mesh = build_collision_mesh(c.world->asset().triangles);
+            else for (const auto& triangle : c.world->asset().triangles) for (const auto& p : triangle.points) c.mesh.bounds.include(p);
             c.mesh_ms = lap();
             c.fingerprint = collision_fingerprint(c.world->asset().triangles);
             c.fingerprint_ms = lap();
@@ -3508,17 +3546,7 @@ struct DebugViewer::Impl {
         if(!options.placeholder_world && !options.game_big_dir && skate3::io::is_regular_file("../skate 3 data/game/data/big/db.big")) options.game_big_dir="../skate 3 data/game/data/big";
         if (skate && !options.park_palette.empty()) { // ==== skate.Park ==== the editor's models: materials + textures before the native step
             const auto palette_start = std::chrono::steady_clock::now();
-            std::vector<std::optional<assets::SkateMap>> loaded(options.park_palette.size());
-            std::vector<std::string> failures(options.park_palette.size());
-            std::vector<std::size_t> order(options.park_palette.size());
-            std::iota(order.begin(), order.end(), std::size_t{0});
-            offload([&] {
-                std::for_each(std::execution::par, order.begin(), order.end(), [&](std::size_t i) {
-                    try { loaded[i] = load_park_object_model(options, options.park_palette[i].path, options.park_palette[i].arena, true); }
-                    catch (const std::exception& e) { failures[i] = e.what(); }
-                });
-                return true;
-            });
+            auto [loaded, failures, read_ms] = offload([&] { return palette_models.get(); });
             std::size_t from_game = 0; // loaded through the game data (the rest: the converted .skate HOST fallback)
             for (std::size_t i = 0; i < loaded.size(); ++i)
                 from_game += loaded[i] && options.park_models && options.park_models->has_model(options.park_palette[i].arena);
@@ -3560,7 +3588,8 @@ struct DebugViewer::Impl {
             if (options.park_models) options.park_models->clear_texture_cache(); // the palette holds its copies
             std::cout << "PARK palette " << park_models.size() << " models registered with the visual map (" << from_game << " read from the game data, "
                       << shared << " textures shared) in "
-                      << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - palette_start).count() << " ms\n";
+                      << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - palette_start).count() << " ms (read in "
+                      << read_ms << " ms beside the district)\n";
         }
         if (skate && !options.mission_hulls.empty() && !options.mission_hull_archives.empty()) { // ==== career story ==== challenge hulls
             const auto hulls_start = std::chrono::steady_clock::now();
@@ -3813,7 +3842,7 @@ struct DebugViewer::Impl {
         else renderer = std::make_shared<VulkanRenderer>(window->native(), window->width(), window->height(),
                                                     VulkanRenderer::Options{options.validation, options.vsync, options.resolution,
                                                                             options.msaa_samples, options.upscale, options.prepare_map_pipelines,
-                                                                            options.max_anisotropy, options.vulkan, options.hdr});
+                                                                            options.max_anisotropy, options.vulkan, options.hdr, !options.hidden}); // (a test run, a video's: no shaders for later)
         assets::set_apt_screen(renderer->render_extent()); // widescreen: the UI the host builds lays out on this image
         renderer->upload_collision(mesh.vertices,options.loading_tick);
         renderer->upload_lines(lines);
@@ -5533,6 +5562,7 @@ assets::TextClipboard DebugViewer::text_clipboard() { return impl_->window->text
 void DebugViewer::set_board_trucks_hidden(bool hidden) { impl_->board_trucks_hidden = hidden; }
 void DebugViewer::set_player_hidden(bool hidden) { impl_->player_hidden = hidden; }
 void DebugViewer::set_board_hidden(bool hidden) { impl_->board_hidden = hidden; }
+bool DebugViewer::map_picture_plain() const { return impl_->renderer && impl_->renderer->map_picture_plain(); } // ==== right picture ====
 float DebugViewer::shader_compile_progress() const { return impl_->renderer ? impl_->renderer->shader_compile_progress() : -1.f; } // ==== shader notice ====
 void DebugViewer::set_colour_grade(bool enabled) { if (impl_->renderer) impl_->renderer->set_colour_grade_enabled(enabled); }
 void DebugViewer::follow(std::optional<std::uint32_t> id) {
@@ -6003,6 +6033,8 @@ const DebugViewer::MissionHull* DebugViewer::mission_hull(std::string_view group
     return it == impl_->mission_hulls.end() ? nullptr : &it->second;
 }
 std::shared_ptr<const assets::MissionSpatialIndex> DebugViewer::old_city_places() const { return impl_->old_city_places; }
+std::shared_ptr<const assets::Skate1ColourLayer> DebugViewer::old_city_ambience() const { return impl_->old_city_ambience; }
+std::shared_ptr<const assets::Skate1ColourLayer> DebugViewer::old_city_emitters() const { return impl_->old_city_emitters; }
 std::optional<std::uint32_t> DebugViewer::dropper_material_base(const std::string& name) const {
     const auto it = impl_->dropper_material_bases.find(name);
     return it == impl_->dropper_material_bases.end() ? std::nullopt : std::optional<std::uint32_t>(it->second);
