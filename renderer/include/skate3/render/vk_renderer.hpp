@@ -80,6 +80,7 @@ struct ScreenBlur {
     bool noise = false;
     float noise_fade[2]{1.f, 0.f};
     float noise_p1[4]{}, noise_p2[4]{}, noise_scroll[4]{};
+    float clear[2]{}; // ==== side bar ==== (HOST) blur and tint fade out from clear[0] to clear[1] of the width, right of it the scene as it is; {0, 0}: everywhere. Not with `masked`.
 };
 
 struct ShadowParams {

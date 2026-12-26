@@ -9196,7 +9196,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
 
     // One retail blur pass: `source` (shader-read) into `target` (colour attachment).
     void blur_pass(VkCommandBuffer cb, VkDescriptorSet source, VkImageView target, VkExtent2D size,
-                   float step_u, float step_v, const float tint[4], bool masked = false, const ScreenBlur* noise = nullptr) {
+                   float step_u, float step_v, const float tint[4], bool masked = false, const ScreenBlur* noise = nullptr, const float* clear = nullptr) {
         VkRenderingAttachmentInfo attachment{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
         attachment.imageView = target;
         attachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -9215,7 +9215,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         const VkPipelineLayout pass_layout = masked ? masked_blur_layout : blur_layout;
         vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, masked ? masked_blur_pipeline : blur_pipeline);
         vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pass_layout, 0, 1, &source, 0, nullptr);
-        float push[24] = {step_u, step_v, 0.f, 0.f, tint[0], tint[1], tint[2], tint[3]};
+        float push[24] = {step_u, step_v, clear ? clear[0] : 0.f, clear ? clear[1] : 0.f, tint[0], tint[1], tint[2], tint[3]};
         if (noise && noise->noise && !masked) { // blur.frag noise_fade (z = on), noise_p1, noise_p2, noise_scroll
             push[8] = noise->noise_fade[0]; push[9] = noise->noise_fade[1]; push[10] = 1.f;
             for (int i = 0; i < 4; ++i) {
@@ -14611,7 +14611,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 image_barrier(cb, blur_images[1], VK_IMAGE_ASPECT_COLOR_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0,
                               VK_IMAGE_LAYOUT_UNDEFINED, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
                               VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-                blur_pass(cb, blur_sets[0], blur_views[1], internal, fe_blur.radius[0] * tap * blur_u, 0.f, fe_blur.tint);
+                blur_pass(cb, blur_sets[0], blur_views[1], internal, fe_blur.radius[0] * tap * blur_u, 0.f, fe_blur.tint, false, nullptr, fe_blur.clear);
                 image_barrier(cb, blur_images[1], VK_IMAGE_ASPECT_COLOR_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
                               VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                               VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
@@ -14620,7 +14620,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                               VK_ACCESS_2_TRANSFER_READ_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                               VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
                               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-                blur_pass(cb, blur_sets[1], colour_view, internal, 0.f, fe_blur.radius[1] * tap, fe_blur.tint, false, &fe_blur);
+                blur_pass(cb, blur_sets[1], colour_view, internal, 0.f, fe_blur.radius[1] * tap, fe_blur.tint, false, &fe_blur, fe_blur.clear);
             }
         }
         // ==== resolution ==== (RenderResolution::ui_at_output) the scene at another size than the window's: the UI goes over the

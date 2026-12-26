@@ -2812,6 +2812,9 @@ public:
     }
     std::string crossbar_rows_logged_;
     bool crossbar_tables_logged_=false;
+    void render_tabs_for_test(double seconds,std::vector<render::UiVertex>& v,std::vector<render::UiBatch>& b){pause_vertices.clear();pause_batches.clear();host_drawn_.clear();assets::apt_record_drawn(true);render_tabs(seconds);assets::apt_record_drawn(false);v=pause_vertices;b=pause_batches;}
+    // ==== side bar ==== render::ScreenBlur::clear for the Video menu's page now
+    std::array<float,2> tabs_clear() const{return settings_tabs_.side()>0.f?settings_tabs_.clear_from(ui_width()):std::array<float,2>{};}
     void update_for_test(double seconds){run_deferred();update_custom_fonts();update_hud_style();update_hud_edge();pause_fe->update(seconds);update_name_box_preview(seconds);}
     // test hook (mods_check): one frame of the now-playing card alone, as render() draws it (==== Movable HUD ==== its place)
     void now_playing_frame_for_test(double seconds,std::vector<render::UiVertex>& v,std::vector<render::UiBatch>& b){
@@ -3395,7 +3398,8 @@ public:
         for(int c=0;c<3;++c) screen_blur.tint[c]=static_cast<float>(fe_blur.tint[c])/255.f;
         screen_blur.tint[3]=0.f;
         if(replay_active()||object_dropper_open()||cas_open()||host_only)screen_blur.enabled=false; // replay editor / park editor / Create-A-Skater / a TAS picture: the world shows unblurred
-        if((mods_&&mods_->side_bar_open())||(options_&&options_->side_bar_open()))screen_blur.enabled=false; // ==== side bar ==== (Graphics Overhaul's pages: each change shows at once)
+        if((mods_&&mods_->side_bar_open())||(options_&&options_->side_bar_open()&&!options_->tabs()))screen_blur.enabled=false; // ==== side bar ==== (Graphics Overhaul's pages: each change shows at once)
+        {const auto clear=tabs_clear();screen_blur.clear[0]=clear[0];screen_blur.clear[1]=clear[1];} // (HDR's tab: blurred behind the menu, clear beside it)
         for(auto& [slot,texture]:cas_thumb_uploads_)viewer.update_ui_texture(slot,texture);
         cas_thumb_uploads_.clear();
         if(!pause_fe->active()&&teleport_progress>0.f){ // the teleport static (see set_teleport_progress)
@@ -5725,14 +5729,13 @@ private:
         if (!shown && !settings_tabs_.visible()) return;
         auto& art = settings_tabs_.art; // (found once every movie is loaded)
         art.arrow_left = retail_arrow_left_; art.arrow_right = retail_arrow_right_; art.arrow_glow = retail_arrow_glow_;
-        settings_tabs_.update(dt, shown, [this](const std::string& cue) { native_sounds_.push_back(cue); });
+        settings_tabs_.update(dt, shown, shown && options_->side_bar_open(), [this](const std::string& cue) { native_sounds_.push_back(cue); });
         const auto* font = fe_font("Futura Std Medium"); // (==== Custom Font ==== the player's first)
         if (!font) return;
         CeListKit kit(pause_vertices, pause_batches, *font, ui_width());
         const bool current = shown && pause_fe->current_screen() == options_;
         settings_tabs_.render(kit,
-                              current ? std::function<void(assets::AptDrawn)>([this](assets::AptDrawn d) { host_drawn_.push_back(std::move(d)); }) : nullptr,
-                              shown && options_->side_bar_open());
+                              current ? std::function<void(assets::AptDrawn)>([this](assets::AptDrawn d) { host_drawn_.push_back(std::move(d)); }) : nullptr);
     }
     void render_pb_overlay() {
         if (!pb_.is_open()) return;
