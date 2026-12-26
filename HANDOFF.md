@@ -35,7 +35,7 @@ CUSTOM MAPS TAB IN THE LAUNCHER (2026-12-26, branch `launcher-custom-maps` on CE
   pictures of the tab at 1200 x 750 and 960 x 620.
 - NOT checked: the packaged launcher.exe; a freshly installed map picked in the running game (it is the same file in the same folder as a copy by hand).
 - Left out: pictures of the maps in the list (sealed in the pack, only the game has the key), installing a .blend, a map inside a .zip.
-- State: NOT merged, NOT pushed. CE only (skate 3 cpp has no launcher).
+- State: merged into CE main 494c03a8 (2026-12-26, user: "Merge both"), NOT pushed. CE only (skate 3 cpp has no launcher).
 SEVERAL GRAPHICS ON EVERYTHING (2026-12-26, branch `multi-logos` on CE main bb11d90b, worktree `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session
   "CE New Mods"; user: "make it so you can put multi logo on everything like you can with tatoos").
 - Customizable tops, hats and decks, the griptape, and the player's own pictures on any item now take several graphics (16 at most), with the
