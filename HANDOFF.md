@@ -72,8 +72,10 @@ VALIDATE CHECKS THE SCORE TOO (2026-12-26, branch `validate-score` on CE main f9
 - The checksums hold the skater, not the score: an unsealed 1-Up demo with 505 changed to 905 still said Verified. Now the trick scores the re-run makes have
   to be the recorded ones, and every step up of the score bar has to be a combo landed just before it (`tools/deck_viewer/demo_score.hpp`, test
   `demo_score_units`; research/DEMO_FILES.md "Validate checks the score"; docs/DEMOS.md). The verdict names the score.
-- Checked: small test, build 0 warnings, 289 tests 0 failed (b4d9374e, with pb-names; the last commit after it changed demo_score.hpp only, small test
-  run). Hidden checks on real demos: foot, party2 (629), party2-load (710), oneup1 (61) verified; fakes 505 -> 905 and a changed combo refused.
+- Checked: small test, build 0 warnings, 289 tests 0 failed (b4d9374e, with pb-names). Hidden checks: 12 real demos verified with their score (solo, 1-Up 61
+  and 505, Party Play 629 / 710 / 652, walking, online, Vari's Kube Bowl 29,001 from the load in 444 s), none refused for it; fakes 505 -> 905 and a changed
+  combo refused. On the Main Session's joined build: oneup2, party2, t7-marker check from their teleport in 13 to 18 s. ewtstest (its mark is build
+  451645's) still starts over from the load, as it does on a build without this check.
 - Not checked: the leaderboard's rows and centre messages, Hall of Meat, S.K.A.T.E.; points on the bar before the clip (the verdict says so).
 - State: merged into CE main (2026-12-26, user: "get all the shi in main, now"), NOT pushed.
 PARKED CARS: THE EVENING SKY SHOWED THROUGH THEIR WHEELS (2026-12-26, branch `wheel-depth` on CE main bf852b36, worktree
