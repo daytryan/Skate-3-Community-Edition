@@ -22,6 +22,19 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+EDIT SKATER: WHAT IS ON COMES FIRST (2026-12-25, branch `picked-first` on CE main 8be08494, side session "bug shi"; user: "make it so the
+  edit skater selection thats picked always shows first if its multiselection like props show em all that are selected at the top").
+- A grid opens with everything that is on before the rest, after its Remove entry: props, rings, necklaces, wrist items, piercings and tattoos (all
+  that are on), a hat or top worn in another style, the graphic or picture on the item, the character worn. While it is open nothing moves; opened
+  again, or after the Y filter, it is sorted anew. What the filter or a search hides stays hidden. research/CREATE_A_SKATER.md, last section.
+- Fixed with it: the tops and pants grids opened on Remove when the item was worn in another style, and Remove's preview took it off.
+- CE only: skate 3 cpp has none of the multi-select lists, and there the first entry is the retail rule (SetScreenState 0x82600AF8).
+- Checked: Release build 0 warnings, ctest 287 of 287 (`collar_fit` and `waist_fit` with SKATE1_DATA / SKATE2_DATA set; new: `picked_first`, on the
+  real menu movie; ten of its checks fail on the code before).
+  Seen in hidden runs of the dev exe: Props with three on (the 5th, 8th and 9th tile, then the first three), a cap and a button shirt in their
+  second style (first after Remove, ticked; the shirts open on it and it stays on).
+- NOT checked: a real controller by hand.
+- State: merged into CE main 2026-12-26 (user: "Merge it"), not pushed; for the update after playtest 463451.
 THE RENDER SCREEN LISTS ITS STEPS (2026-12-25, branch `render-log` from CE main e3889955, worktree `.CLAUDE WORKSPACES\skate3-ce-demo-teleport`;
   user: "rendering has like a log it shows so like opening demo pre render yadaaddadad")
 - Under the bar of Render Video's black screen: each step with the time it began (opening the demo, loading the game files, the map, setting up,
