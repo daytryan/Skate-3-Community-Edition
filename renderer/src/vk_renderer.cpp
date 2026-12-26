@@ -5807,10 +5807,10 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 }
         };
         spread(dist);
-        if (open_cells) { // behind the water's edge the shore is soon far: 1 m in as it was, no caustics (7 m) from 2.75 m in
-            spread(inland);
-            for (std::size_t i = 0; i < dist.size(); ++i) dist[i] = std::max(dist[i], (inland[i] * cell - 1.f) * 4.f / cell);
-        }
+        // behind the water's edge the shore is soon far: 1 m in as it was, no caustics (7 m) from 2.75 m in; no open sea at all, none
+        // anywhere (Skate 2's Parkade: the city's sea plane lies under its floor)
+        spread(inland);
+        for (std::size_t i = 0; i < dist.size(); ++i) dist[i] = std::max(dist[i], (inland[i] * cell - 1.f) * 4.f / cell);
         assets::SkateTexture field;
         field.name = "ocean shore field";
         field.width = w;
