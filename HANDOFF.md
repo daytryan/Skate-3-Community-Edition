@@ -22,6 +22,26 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+DISCORD INVITES, LEADERBOARD DEMOS, COMPARE AGAINST (2026-12-26, branch `discord-invites` on CE main 087d108b, worktree `.CLAUDE WORKSPACES\skate3-ce-tournament`,
+  online session; user: "in a online session have the invite through discord do we have to do anything like reaching out to discord or can we just do it", "have the
+  rpcs show the challenge your doing if your online or in PP", "allow a user to download a demo if it exists, and then if it does let the user also do compare
+  against where it show up in the PB section in a like a different way")
+- Discord: no approval needed. In an online session the status carries the session (players of how many) and an invite; a friend who takes it joins, with the game
+  closed too (Discord starts it, or the launcher does with `--discord-join`). Only the host of a private session can invite, nobody in a full one. The playtest
+  button is away while there is an invite: Discord allows one of the two. The status names the challenge online and in Party Play. tools/deck_viewer/README.md.
+- Leaderboards: a run with a demo on the site has a DEMO tag; A downloads it into `demos\SKATE.RECORDS`, A again is Compare Against, once more stops it.
+- Compare Against: one run of another player a challenge, an orange VS row among the PBs (never a place), its ghost instead of the player's own, in Party Play and
+  online. What the demo was on and which ticks are the run come from the demo (`record_demo.hpp`). research/modding/PB_LEADERBOARD.md "Compare against".
+- The site's new boards (5 Popping, Flat ...): Skate 1 / 2 spots show Overall only on those games' physics, all other spots every board (as the site has them); tabs as wide as their names where even ones are too narrow.
+- Fixed with it: after Restart Challenge the ghost stayed away and a PB demo held the attempt given up as well.
+- Checked: built with main 087d108b, 295 tests, 0 failed, 2 skipped (collar_fit, waist_fit). In hidden runs with a stand-in for the site: download, Compare
+  Against, a download that fails, the VS row in the PB list, Megapark's seven tabs at 16:9 and 4:3, and in Party Play at The Ditch the other player's ghost
+  from the run's first tick with its name and score, "Session Spot: The Ditch" in the status (a stand-in Discord). The board rule gives the same boards as the site's
+  `/api/maps` for all four games on all three physics. The run finder over the user's 43 PB demos: 40 starts as the book has them, the other three had a
+  Restart Challenge.
+- NOT checked: a real invite between two Discord accounts (nobody sees their own Join button); a download from the live site by the game; the hidden run of a
+  join through a stand-in Discord was still queued at the merge.
+- State: merged into CE main (2026-12-26, user: "Merge it"), NOT pushed.
 ALL FINISHED BRANCHES JOINED (2026-12-26, CE Main Session; user: "go go go, get all the shi in main, now")
 - In: `prs-2-6` (pull requests 2 to 6 by daytryan), `pb-names`, `validate-score`, `neon-signs`, `loud-exports`, `object-legs`, `challenge-photos`; those without an entry of their own:
 - `loud-exports`: a replay video has its sound at full volume whatever the volume sliders are; a slider at 0 stays silent (docs/DEMOS.md).
