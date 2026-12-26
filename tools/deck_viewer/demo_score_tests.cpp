@@ -34,6 +34,7 @@ static demo_hud::ScoreCheck run(const std::vector<Note>& notes, std::uint64_t co
     for (std::uint64_t t = first; t < 400; ++t) {
         auto now = at(t);
         now.counts[online_hud::sequence_completed] += 7; // (the counters run on from wherever the re-run began)
+        if (first > 100 && t < 200) now.finished_score = now.finished_tricks = 0; // (nor does it know a combo from before that)
         c.tick(notes, t, t >= counts_from, now);
     }
     return c;
@@ -49,6 +50,7 @@ int main() {
     const auto good = run(notes);
     check(good.problem().empty() && good.verdict() == ", score 505 as recorded", "a real run's score");
     check(run(notes, 90, 60).verdict() == ", score 505 as recorded", "the same from a teleport");
+    check(run(notes, 150, 120).problem().empty(), "from a teleport with a combo landed before it");
     const auto late = run(notes, 150);
     check(late.problem().empty() && late.verdict().find("439 of it from before the run") != std::string::npos, "a clip that begins with a score on the bar says so");
 

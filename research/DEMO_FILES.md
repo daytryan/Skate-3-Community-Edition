@@ -892,7 +892,8 @@ a run cost ten minutes of simulation before its first frame.
   2. The bar (`hud_dpo`): a step up is one combo landed in the last 60 ticks (or several of those together, or the combo itself for a best trick), +-1 because
      the bar cuts the fraction off its total. No round is needed, so it holds from a teleport and for an online demo. Measured first on 57 real demos
      (386 steps): the step came 1 to 7 ticks after the landing, none unexplained but another player's online (`online` + `hold` on: they say nothing).
-- Not equal when started at a mark: once more from the map load, as for a checksum.
+- From a mark the re-run does not know the combo finished before it, so finished combos count from the first one it lands itself (without that every such
+  file started again from the map load). Anything else not equal when started at a mark: once more from the map load, as for a checksum.
 - Not compared: `hud_board`, `hud_central`, Hall of Meat, S.K.A.T.E. The verdict names the score the check stands for, so a board that says otherwise shows.
 
 ## The steps on the render screen (2026-12-25, branch render-log; user: "rendering has like a log it shows so like opening demo pre render")
