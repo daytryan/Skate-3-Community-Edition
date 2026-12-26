@@ -22,6 +22,23 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+RENDER VIDEO: ONE LAYER AND ITS MASKS (2026-12-26, branch `render-layers` on CE main bb11d90b, worktree `.CLAUDE WORKSPACES\skate3-ce-render-layers`;
+  user: "make a way in the to render only like the hud or the character or the world, if they do that you need to render a black and white mask
+  for the skater and the ui so editors have a mask")
+- Render Video's HUD row is now Show: Everything, No HUD, World Only, Skater Only, HUD Only. One layer also saves `<name> skater mask.mp4` and
+  `<name> hud mask.mp4`. Command line: `--render-layer world|skater|hud`. docs/DEMOS.md; how and proof: research/DEMO_FILES.md "One layer and its masks".
+- Picked: the world keeps the skater's shadow and has no HUD; the skater alone has no ground shadow and is cut where the world stands in front;
+  other skaters, pedestrians, trails and markers are world; the controller cam is HUD.
+- The Advanced Editor's Render Video has the row too (the same screen). Quick Export has not: it could pass the layer to
+  `set_offline_render` (editor_host.hpp).
+- Checked: ctest 285 passed, 0 failed, 2 skipped (collar_fit, waist_fit); the layers laid over each other against the plain video on Industrial and San Vanelona (table in DEMO_FILES.md); fixed
+  cameras behind a building, posts, steps and a bush; an in-game World Only render and a cancelled one (nothing left behind).
+- NOT checked: Skate 1 / Skate It maps, snow and rain, a mirrored world, fisheye, lens supersampling, another skater standing in front, the row from
+  the Advanced Editor, software encoders, a video longer than 15 s.
+REPLAY EDITOR: A SHORTER X MENU (2026-12-26, same branch and worktree; user: "make the ui for the X menu cleaner", picked "Layout 1, grouped")
+- 16 rows are 11: Save..., Load..., Export... and Check Demo... each open a short list (research/REPLAY_EDITOR.md). The rows with a value still step in
+  place, the game's own three (or Exit) are still last. `editor_menu()`; test `check_menu_groups`; hidden runs: `SKATE3_TEST_EDITOR_MENU=1|2`.
+- State: on the branch, NOT merged, NOT pushed.
 LAUNCHER: NEW LOOK (2026-12-26, branch `launcher-redesign` on CE main 5d52581e, worktree `.CLAUDE WORKSPACES\skate3-ce-launcher`; the user went
   through daytryan's pull request 7 and picked: "sidebar change is good", "change button to just be play with the arrow", "all of his setting page",
   "all of his controller page maybe darker cards on each section and remove battery led", "nothing from cosmetic builder keep ours", "saved skater
