@@ -101,7 +101,7 @@ public:
         }
         if (clear) { // drawn under the movie
             constexpr float pad = 20.f;
-            kit.quad(all[0] - pad, all[1], all[2] + pad, all[3] + pad, {0.f, 0.f, 0.f, .8f});
+            kit.quad(all[0] - pad, all[1], all[2] + pad, all[3] + pad, {0.f, 0.f, 0.f, .9f}); // (.8 let an HDR sky through)
             std::rotate(kit.b.begin() + movie, kit.b.end() - 1, kit.b.end());
         }
     }
