@@ -395,7 +395,8 @@ VisualMapData build_visual_map(const assets::SkateMap& map, const assets::Skater
         if (m.retail->parameter("__skate1_sky")) out.skate1_programs = true;
         if (m.retail->parameter("__skate2_sky")) out.skate2_programs = true;
         if (m.skate2_zbias) v.flags |= visual_material_flags::skate2_decal;
-        if (m.skate2_blend_depth) v.flags |= visual_material_flags::blend_depth_write;
+        // (never a sign that only adds light: Skate 1's and 2's pass Skate 3's rule for see-through signs before their own)
+        if (m.skate2_blend_depth && !m.skate2_additive) v.flags |= visual_material_flags::blend_depth_write;
         if (m.skate2_culls_back) v.flags |= visual_material_flags::culls_back;
         // Only complete height = 6 x width strips become cubes; a legacy single
         // face is never repeated into a fake cube. Shared cubes are bound once.

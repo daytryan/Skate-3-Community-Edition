@@ -44,6 +44,19 @@ LEADERBOARDS SHOW SKATE.RECORDS, JOIN BY CODE ROW, BLACK BOX 1-UP ONLINE (2026-1
 - NOT checked yet: a run of the game itself: joining a lobby through the new row on a local server, the Black Box 1-Up in the list and its travel, the page
   on a real graphics card.
 - State: merged into CE main (2026-12-26, user: "Yes, merge it"), NOT pushed. CE only (skate 3 cpp has no online or webkit page).
+DOWNTOWN'S NEON SIGNS STOOD ON BLACK BOXES (2026-12-26, branch `neon-signs` on CE main f97dc0a2, worktree `.CLAUDE WORKSPACES\skate3-ce-shader-census`,
+  session "performance bugs"; found beside the car wheels; user: "Merge + fix neon signs")
+- Cause: the map reader has no see-through rule for Skate 3's lit see-through signs (`incandescent.transparent`), so their cards were drawn solid. The game blends them.
+- Now blended, with depth, in viewer/src/retail_world.cpp (DownTown 80 materials, Industrial 9). research/SHADER_LEAN.md "The lit signs' black boxes".
+- Skate 1's three and Skate 2's five signs of that name only add light and pass the new rule first: visual_map.cpp gives an additive material no depth
+  write and no cutoff, or their faint glow was cut off (caught by listing Skate 1's materials; test added). Skate It runs no Skate 3 program.
+- Checked: every material of Skate 1, San Vanelona and the three districts with and without the change (94,000): what the graphics card gets differs for those
+  89 only, and every lit sign stays lit (Skate 1's 153 too). No sign disappears behind a window (63,000 views worked out). ctest: 0 failed of 288
+  (collar_fit, waist_fit skipped), with main's skater graphics, Skate 1 screens and Custom Maps tab in.
+- NOT checked: the new look on screen (the pictures wait until the user's own game is closed), the DLC worlds, the frame rate, the game in motion.
+- Known: live reflections and the water mirror draw only the solid world, so these signs are no longer in them (as all glass). Wet ground still shows them.
+- skate 3 cpp has the same black boxes by its code (assets/src/world_district.cpp has the same rule, not pictured there): not changed, ask the user.
+- State: branch only, NOT merged: the user sees the pictures first. Rendering only: no online, demo or save change.
 PARKED CARS: THE EVENING SKY SHOWED THROUGH THEIR WHEELS (2026-12-26, branch `wheel-depth` on CE main bf852b36, worktree
   `.CLAUDE WORKSPACES\skate3-ce-shader-census`, session "performance bugs"; user, with a picture of the SUV on University's hilltop: "ayo mf you
   still didnt fix the render bug clanker")
@@ -55,9 +68,9 @@ PARKED CARS: THE EVENING SKY SHOWED THROUGH THEIR WHEELS (2026-12-26, branch `wh
 - Checked: the real car from the user's own spot under the same sky (Golden Hour): the old build shows the glow, the new one does not, nor does the old one with God
   Rays off. The skater's board right behind that wheel does not show through it (the 2026-12-21 fix, looked at on the real car for the first time). Downtown's fence,
   bushes and glass by day look as before; at dusk a glass canopy now stands out of the haze. ctest: 0 failed of 288 (collar_fit, waist_fit skipped) on main
-  4b5328f3. Main's later merges (up to 376a9f25: skater graphics, Skate 1's screens and lit signs) touch other lines; the two together are built on `neon-signs`.
+  4b5328f3. Main's later merges (up to 376a9f25: skater graphics, Skate 1's screens and lit signs) touch other lines; the two together: 0 failed of 288 on `neon-signs`.
 - NOT checked: the waterline of Industrial's harbour on screen (its rule came last), Performance Mode, the DLC worlds, the frame rate, the game in motion (stills only).
-- Open: Downtown's neon signs stand on solid black boxes (they are drawn solid). Next, on branch `neon-signs`.
+- Open: Downtown's neon signs stood on solid black boxes: the entry above.
 - State: in CE main since 2026-12-26 (user: "Merge + fix neon signs"), not pushed. Rendering only: no online, demo or save change.
 CUSTOM MAPS TAB IN THE LAUNCHER (2026-12-26, branch `launcher-custom-maps` on CE main 4b5328f3, joined with 60b3cc9f, worktree
   `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, bug shi session; user: "pull the new launcher code into here and add a tab thats custom maps, that

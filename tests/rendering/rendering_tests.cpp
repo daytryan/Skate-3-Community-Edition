@@ -990,6 +990,11 @@ void test_incandescent_keeps_own_light() {
     const auto cut_data=build_visual_map(cut);
     for(std::size_t i=0;i<3;++i)require(cut_data.materials[i+1].alpha_mode==cut_modes[i]&&cut_data.materials[i+1].alpha_cutoff==.5f&&
                                         (cut_data.materials[i+1].flags&visual_material_flags::host_emissive),"A lit sign keeps its alpha");
+    // Skate 3's see-through sign writes depth behind its cutoff; one that only adds light (Skate 1's and 2's) never, or it lost its faint glow
+    cut.materials[1].skate2_blend_depth=true;
+    require(build_visual_map(cut).materials[2].flags&visual_material_flags::blend_depth_write,"A blended sign writes depth");
+    cut.materials[1].skate2_additive=true;
+    require(!(build_visual_map(cut).materials[2].flags&visual_material_flags::blend_depth_write),"An additive sign writes none");
     // the glow cards (Skate 2's lantern flares, the light shafts): read with no alpha, drawn blended on their own families
     assets::SkateMap cards;cards.materials.resize(3);
     const char* card_shaders[]={"glare.default","godray.spotlight","incandescent.default"};
