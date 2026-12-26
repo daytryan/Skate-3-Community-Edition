@@ -35,11 +35,13 @@ DISCORD INVITES, LEADERBOARD DEMOS, COMPARE AGAINST (2026-12-26, branch `discord
 - The site's new boards (5 Popping, Flat ...): Skate 1 / 2 spots show Overall only on those games' physics, all other spots every board (as the site has them); tabs as wide as their names where even ones are too narrow.
 - Fixed with it: after Restart Challenge the ghost stayed away and a PB demo held the attempt given up as well.
 - Checked: built with main 087d108b, 295 tests, 0 failed, 2 skipped (collar_fit, waist_fit). In hidden runs with a stand-in for the site: download, Compare
-  Against, a download that fails, the VS row in the PB list, Megapark's seven tabs at 16:9 and 4:3. The board rule gives the same boards as the site's
+  Against, a download that fails, the VS row in the PB list, Megapark's seven tabs at 16:9 and 4:3, and in Party Play at The Ditch the other player's ghost
+  from the run's first tick with its name and score, "Session Spot: The Ditch" in the status (a stand-in Discord). The board rule gives the same boards as the site's
   `/api/maps` for all four games on all three physics. The run finder over the user's 43 PB demos: 40 starts as the book has them, the other three had a
   Restart Challenge.
-- NOT checked: a real invite between two Discord accounts (nobody sees their own Join button); a download from the live site by the game.
-- State: NOT merged, NOT pushed.
+- NOT checked: a real invite between two Discord accounts (nobody sees their own Join button); a download from the live site by the game; the hidden run of a
+  join through a stand-in Discord was still queued at the merge.
+- State: merged into CE main (2026-12-26, user: "Merge it"), NOT pushed.
 ALL FINISHED BRANCHES JOINED (2026-12-26, CE Main Session; user: "go go go, get all the shi in main, now")
 - In: `prs-2-6` (pull requests 2 to 6 by daytryan), `pb-names`, `validate-score`, `neon-signs`, `loud-exports`, `object-legs`, `challenge-photos`; those without an entry of their own:
 - `loud-exports`: a replay video has its sound at full volume whatever the volume sliders are; a slider at 0 stays silent (docs/DEMOS.md).
