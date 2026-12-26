@@ -36,6 +36,7 @@
 #include "trick_feed.hpp"
 #include "score_feed.hpp"
 #include "demo_hud.hpp" // ==== demo files v2 ==== the HUD a demo keeps
+#include "demo_score.hpp" // ==== demo score ==== Validate checks the score too
 #include "stats_feed.hpp"
 #include "hom_bail.hpp"
 #include "hom_visuals.hpp"
@@ -3718,6 +3719,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         std::uint64_t demo_tick=0;
         std::unique_ptr<replay::studio_play::EditRender> edit_render; // ==== replay studio ==== --render-edit over the clip
         std::optional<replay::demo::File> demo_file;std::optional<std::uint64_t> demo_first_difference,demo_run_up_difference;std::size_t demo_next_teleport=0;std::uint64_t demo_checked=0; // ==== demo validate ==== (the clip's own; before it, where it does not count)
+        demo_hud::ScoreCheck demo_score; // ==== demo score ==== (fed by a check only)
         std::optional<replay::demo::Header> demo_header; // a played demo's header, read before the skater is set up (its "set" lines)
         // ==== demo files v2: round events ==== (research/DEMO_FILES.md "Round events"; user 2026-12-06: "playback of runs failed this
         // clip is not cheated and yet failed anyway" / "the desync seems to happen wayyy more in party play/online") What an online
@@ -17298,6 +17300,11 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     g_demo_again=g_demo_option_search.again(demo_tick,acted);
                     if(g_demo_again){const auto with=replay::demo::mod_option::with_text(g_demo_option_search.options());g_demo_notice_next="Playing demo"+with;
                         std::cout<<"DEMO plays again from its start"<<with<<" (an older file: it does not say what was on)"<<std::endl;}}}
+            if(demo_verify&&score_feed.loaded()&&!demo_first_difference&&demo_score.problem().empty()){ // ==== demo score ====
+                demo_score.tick(demo_file->notes,demo_tick,in_clip,score_feed.hud_record());
+                if(!demo_score.problem().empty()){
+                    std::cout<<"DEMO "<<(demo_started_at?"from the teleport comes out otherwise":"score differs")<<" at tick "<<demo_score.problem_tick()<<": "<<(demo_started_at?"again from the map load":demo_score.problem())<<'\n'<<std::flush;
+                    if(demo_started_at)g_demo_from_load=g_demo_again=true;}}
             demo_dump(demo_tick);++demo_tick;
             demo_props_after();
             return true;
@@ -17328,9 +17335,11 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             const auto with=replay::demo::mod_option::with_text(demo_options_ran); // ==== demo mod options ==== a run that had them on is not a plain one
             if(demo_first_difference)std::cout<<"DEMO NOT VERIFIED: this run differs from the recording from tick "<<*demo_first_difference<<" of "<<n<<" ("
                 <<replay::demo::length_text(*demo_first_difference)<<" in)"<<with<<"\n";
+            else if(!demo_score.problem().empty())std::cout<<"DEMO NOT VERIFIED: the skating is as recorded, the score is not: "<<demo_score.problem()<<" (tick "<<demo_score.problem_tick()<<" of "<<n<<", "
+                <<replay::demo::length_text(demo_score.problem_tick())<<" in)"<<with<<"\n"; // ==== demo score ====
             else if(demo_unverifiable().empty())std::cout<<"DEMO VERIFIED: "<<(clip?"the run, ticks "+std::to_string(clip->first)+" to "+std::to_string(clip->second)+" ("+replay::demo::length_text(clip->second-clip->first)+"), reproduces"
                     :"all "+std::to_string(n)+" ticks ("+replay::demo::length_text(n)+") reproduce")<<" the recording bit for bit ("
-                <<demo_checked<<" checksums compared"<<(demo_started_at?", played from the teleport at tick "+std::to_string(*demo_started_at):std::string())<<")"<<with
+                <<demo_checked<<" checksums compared"<<(demo_started_at?", played from the teleport at tick "+std::to_string(*demo_started_at):std::string())<<")"<<(demo_verify&&score_feed.loaded()?demo_score.verdict():std::string())<<with
                 <<(demo_seal_warning.empty()?", sealed by official build "+demo_file->header.build:"; NOT SEALED: "+demo_seal_warning)<<"\n";
             if(demo_run_up_difference)std::cout<<"DEMO note: the part before the clip played differently from tick "<<*demo_run_up_difference<<" (it does not count)\n";
             if(!demo_file->complete)std::cout<<"DEMO note: the file has no end line (the recording was cut short)\n";
@@ -23372,10 +23381,12 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         if(!demo_unverifiable().empty()&&!demo_first_difference)g_exit_problem="This demo cannot be verified.\n\n"+demo_unverifiable()+"."; // ==== demo seals ==== (or a re-run cannot repeat it)
                         else if(demo_first_difference)g_exit_problem="This demo does not play back the way it was recorded.\n\nIt differs from tick "+std::to_string(*demo_first_difference)+" of "+std::to_string(ticks)
                             +" ("+replay::demo::length_text(*demo_first_difference)+" in). The file was changed, or another build of the game recorded it (its header says build "+demo_file->header.build+").";
+                        else if(!demo_score.problem().empty())g_exit_problem="The skating of this demo is as it was recorded, but its score is not.\n\nAt tick "+std::to_string(demo_score.problem_tick())+" of "+std::to_string(ticks)
+                            +" "+demo_score.problem()+". The file was changed, or another build of the game recorded it (its header says build "+demo_file->header.build+")."; // ==== demo score ====
                         else g_exit_note="Demo verified.\n\n"+(demo_file->header.clip?"The run ("+replay::demo::length_text(demo_file->header.clip->second-demo_file->header.clip->first)+") plays back exactly as it was recorded"
                             :"All "+std::to_string(ticks)+" ticks ("+replay::demo::length_text(ticks)+") play back exactly as they were recorded")+replay::demo::mod_option::with_text(demo_options_ran)+"."
                             +(demo_seal_warning.empty()?std::string():"\n\nWarning: "+demo_seal_warning+".");
-                        render_result=demo_first_difference||!demo_unverifiable().empty()?2:0;
+                        render_result=demo_first_difference||!demo_score.problem().empty()||!demo_unverifiable().empty()?2:0;
                     }}
             } else if (record_script && !record_dir && script_realtime) {
                 // --script-realtime: the script feeds the pad of each real-time fixed tick (as a player's pad would), so
