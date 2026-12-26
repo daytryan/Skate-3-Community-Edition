@@ -283,11 +283,13 @@ def _rect_path(rect: QRectF) -> QPainterPath:
 
 
 class ProfileDelegate(QStyledItemDelegate):
-    """A profile's row: its name, a line on it and, for the active one, an orange outline and an Active tag."""
+    """A profile's row (or, with its own icon, a custom map's): its name, a line on it and, for the active one, an orange outline and an
+    Active tag."""
 
-    def __init__(self, view):
+    def __init__(self, view, mark: str = "profiles"):
         super().__init__(view)
         self.view = view
+        self.mark = mark
 
     def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:  # noqa: N802 (Qt)
         return QSize(100, PROFILE_HEIGHT)
@@ -303,7 +305,7 @@ class ProfileDelegate(QStyledItemDelegate):
         p.setPen(Qt.NoPen)
         p.setBrush(_WASH if selected else _BG_HOT if hot else _BG)
         p.drawRoundedRect(card, 10, 10)
-        p.drawPixmap(QPointF(card.left() + 18, card.center().y() - 11), pixmap("profiles", (_ACCENT if active else _DIM).name(), 22))
+        p.drawPixmap(QPointF(card.left() + 18, card.center().y() - 11), pixmap(self.mark, (_ACCENT if active else _DIM).name(), 22))
 
         right = card.right() - 16
         if active:
