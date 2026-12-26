@@ -3283,13 +3283,18 @@ std::size_t g_test_teleport_next=0;
 // <folder>\<PauseMenuHost::location_photo_name>.png. The run closes after the last one.
 // SKATE3_LOCATION_PHOTOS_MANUAL=1 (user 2026-12-16: "spawn me at the location in debug cam and ill point the game camera and press after
 // that move me to the next one"): at each row the F2 debug camera opens on that view; A (or Enter) takes the photo, B (or Esc) skips the row.
-struct LocationPhotos{std::filesystem::path folder;bool manual=false;std::vector<std::string> todo;std::size_t next=0;bool listed=false;std::string current;
+// SKATE3_LOCATION_PHOTOS_LIST=<file> (user 2026-12-26: "lets remake all the photos for the challenges", for SKATE.RECORDS): the challenges
+// of that list instead of the rows (a line: challenge id, game, type, name, tab separated), each at its first round's start, those with a
+// <id>.png in the folder left out: the player can close the game and carry on later.
+struct LocationPhotos{struct Place{std::string world,label;std::array<float,16> transform{};};std::filesystem::path folder,list;std::map<std::string,Place> places;std::size_t total=0;bool manual=false;std::vector<std::string> todo;std::size_t next=0;bool listed=false;std::string current;
     std::uint64_t shoot_at=0,last_frame=0;bool enter_camera=false,captured=false;};
 std::optional<LocationPhotos> g_location_photos=[]()->std::optional<LocationPhotos>{
     char* v=nullptr;std::size_t n=0;std::optional<LocationPhotos> out;
     if(_dupenv_s(&v,&n,"SKATE3_LOCATION_PHOTOS")==0&&v&&*v)out=LocationPhotos{std::filesystem::path(v)};
     std::free(v);v=nullptr;
     if(out&&_dupenv_s(&v,&n,"SKATE3_LOCATION_PHOTOS_MANUAL")==0&&v&&*v=='1')out->manual=true;
+    std::free(v);v=nullptr;
+    if(out&&_dupenv_s(&v,&n,"SKATE3_LOCATION_PHOTOS_LIST")==0&&v&&*v)out->list=v;
     std::free(v);return out;}();
 // ==== location photos ==== the photo the player framed: the scene alone (no HUD, menu or blur), then the next row
 void location_photo_take(viewer::DebugViewer& viewer){
@@ -22927,6 +22932,31 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 // Teleport, its shot 300 frames later (480 after a travel: the new scene counts its frames from 0), then the next row
                 if(g_location_photos&&mission_host&&menu->mission_map_screen()){
                     auto& lp=*g_location_photos;const auto frame=viewer.presented_frames();
+                    if(!lp.listed&&!lp.list.empty()){lp.listed=true;
+                        // a challenge list: Party Play's rows know the world and start of every game they list, the retail bank the rest
+                        std::map<std::string,assets::PartyPlaySetupScreen::Location> starts;
+                        if(options.game_big_dir)(void)party_play::locations(*options.game_big_dir,&starts);
+                        if(menu->party_play_locations)for(auto& kind:menu->party_play_locations())for(auto& row:kind){const auto id=row.challenge;starts.emplace(id,std::move(row));}
+                        std::vector<std::pair<std::string,std::string>> rows; // (world, "" for this one), id
+                        std::error_code ec;skate3::io::create_directories(lp.folder,ec);
+                        skate3::io::ifstream in(lp.list);std::string line;std::size_t lost=0;
+                        while(std::getline(in,line)){
+                            if(!line.empty()&&line.back()=='\r')line.pop_back();
+                            std::vector<std::string> f;std::istringstream fields(line);for(std::string x;std::getline(fields,x,'\t');)f.push_back(x);
+                            if(f.size()<4)continue;
+                            ++lp.total;
+                            const auto start=starts.find(f[0]);LocationPhotos::Place place;auto& m=place.transform;
+                            const auto* known=start==starts.end()?nullptr:worlds.find(start->second.world);
+                            if(!known||sscanf_s(start->second.start.c_str(),"%f,%f,%f",&m[12],&m[13],&m[14])!=3||!viewer::map_available(worlds.map(start->second.world),options.game_big_dir)){
+                                ++lost;std::cout<<"LOCATION_PHOTOS cannot reach "<<f[0]<<" ("<<f[3]<<"): "<<(start==starts.end()?std::string("no start"):"no world "+start->second.world)<<std::endl;continue;}
+                            if(skate3::io::exists(lp.folder/(viewer::host::PauseMenuHost::location_photo_name(f[0])+".png"),ec))continue;
+                            const float yaw=start->second.arrival_heading.value_or(0.f);m[0]=m[10]=std::cos(yaw);m[8]=std::sin(yaw);m[2]=-m[8];m[5]=m[15]=1.f;
+                            place.world=start->second.world;place.label=f[3]+"  -  "+f[2]+"  -  "+f[1];
+                            lp.places[f[0]]=place;
+                            rows.push_back({viewer::host::MissionHost::iequals(worlds.district_of(worlds.map(place.world)),worlds.district_of(options.map))?std::string():place.world,f[0]});}
+                        std::stable_sort(rows.begin(),rows.end(),[](const auto& a,const auto& b){return a.first<b.first;}); // one travel a world
+                        for(auto& row:rows)lp.todo.push_back(std::move(row.second));
+                        std::cout<<"LOCATION_PHOTOS "<<lp.todo.size()<<" of "<<lp.total<<" challenges to do, "<<lost<<" out of reach -> "<<lp.folder.string()<<std::endl;}
                     if(!lp.listed){lp.listed=true;
                         const auto& image=menu->mission_map_screen()->location_image;
                         std::vector<std::pair<std::string,std::string>> rows; // (world, "" for this one), id
@@ -22945,19 +22975,29 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     lp.last_frame=frame;
                     // a same-world Teleport toggles the pause menu (open when a player picks it; closed here): closed again before the shot
                     if(!lp.current.empty()&&frame+120==lp.shoot_at&&menu->active())menu->toggle();
+                    if(!lp.places.empty()&&!lp.current.empty()&&frame==lp.shoot_at&&!viewer.world_shaders_final())++lp.shoot_at; // (a first boot after a new build: minutes in the old look; the game says it compiles)
                     if(!lp.current.empty()&&frame==lp.shoot_at){
                         if(lp.manual){lp.enter_camera=true;std::cout<<"LOCATION_PHOTOS frame "<<lp.current<<" ("<<lp.next<<" of "<<lp.todo.size()<<"): A takes it, B skips"<<std::endl;
                             // its world, section and name at the top left (user: "show the name of the map in the top left")
                             const auto* row_district=mission_host->map_location_district(lp.current);const auto* row=mission_host->map_location(lp.current);
                             if(row_district&&row)menu->photo_label=menu->localize_utf8(row_district->title)+(row->section.empty()?"":"  -  "+menu->localize_utf8(row->section))
                                 +"  -  "+menu->localize_utf8(row->title)+"   ("+std::to_string(lp.next)+" of "+std::to_string(lp.todo.size())+")";
+                            if(const auto place=lp.places.find(lp.current);place!=lp.places.end())menu->photo_label=place->second.label+"   ("+std::to_string(lp.total-lp.todo.size()+lp.next)+" of "+std::to_string(lp.total)+")";
                             std::cout<<"LOCATION_PHOTOS label "<<menu->photo_label<<std::endl;}
                         else location_photo_take(viewer);}
                     // that shot is drawn: the next row, or the end (never under the start-up sequence or a menu: a Teleport toggles the pause menu)
                     if(!boot_seq&&!menu->active()&&(lp.manual?(lp.current.empty()?frame>=120:lp.captured):frame>=lp.shoot_at+2&&frame>=120)){
                         lp.captured=false;menu->photo_label.clear();
-                        if(lp.next<lp.todo.size()){lp.current=lp.todo[lp.next++];menu->mission_map_model().teleport_request=lp.current;lp.shoot_at=frame+300;
-                            std::cout<<"LOCATION_PHOTOS teleport "<<lp.current<<std::endl;}
+                        if(lp.next<lp.todo.size()){lp.current=lp.todo[lp.next++];lp.shoot_at=frame+300;
+                            std::cout<<"LOCATION_PHOTOS teleport "<<lp.current<<std::endl;
+                            if(const auto to=lp.places.find(lp.current);to==lp.places.end())menu->mission_map_model().teleport_request=lp.current;
+                            else if(const auto map=worlds.map(to->second.world);viewer::host::MissionHost::iequals(worlds.district_of(map),worlds.district_of(options.map))){
+                                const auto& m=to->second.transform;spawn={m[12],m[13],m[14]};if(!location_teleport(m))teleport_here(viewer::host::MissionHost::locator_yaw(m));}
+                            else{ // as a walk-in teleport's travel
+                                carried_window=viewer.share_window();carried_renderer=viewer.share_renderer();
+                                MapTravelRequest travel{};travel.map=map;travel.teleport=true;travel.world=worlds.find(to->second.world)->world;
+                                std::ostringstream at;const auto& m=to->second.transform;at<<m[12]<<','<<m[13]<<','<<m[14];travel.spawn_at=at.str();travel.spawn_yaw=std::to_string(viewer::host::MissionHost::locator_yaw(m));
+                                next_map=travel;carried_loader=std::move(menu);break;}}
                         else{std::cout<<"LOCATION_PHOTOS done"<<std::endl;viewer.request_close();g_location_photos.reset();}}
                 }
                 // ==== baked reflections ==== SKATE3_BAKE_REFLECTIONS (g_reflection_bake): the nodes placed once the world is up; then a
@@ -24200,8 +24240,11 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 // directions (collision rays out to 40 m; the locator's own Z row, the way the skater is put facing, counts up to twice),
                 // the camera pulled back against it as far as there is room (5 m at most) and up to 1 m higher, looking 10 m ahead and a
                 // little down; the skater hidden. (A fixed 4 m back put the camera inside walls and ramps.)
-                if(g_location_photos&&mission_host&&!g_location_photos->current.empty())if(const auto* ph_row=mission_host->map_location(g_location_photos->current)){
-                    const auto& m=ph_row->transform;const Vec3 ph_eye{m[12],m[13]+1.6f,m[14]};
+                const auto* ph_row=g_location_photos&&mission_host&&!g_location_photos->current.empty()?mission_host->map_location(g_location_photos->current):nullptr;
+                const auto ph_place=g_location_photos?g_location_photos->places.find(g_location_photos->current):std::map<std::string,LocationPhotos::Place>::iterator{};
+                const bool ph_listed=g_location_photos&&ph_place!=g_location_photos->places.end();
+                if(ph_row||ph_listed){
+                    const auto& m=ph_listed?ph_place->second.transform:ph_row->transform;const Vec3 ph_eye{m[12],m[13]+1.6f,m[14]};
                     const auto ph_room=[&](Vec3 ph_d,float ph_most){const auto ph_hit=viewer.collision().debug_raycast(ph_eye,ph_d,ph_most,false);return ph_hit?ph_hit->distance:ph_most;};
                     const float ph_face=std::atan2(m[8],m[10]);float ph_best=-1.f;Vec3 ph_dir{std::sin(ph_face),0.f,std::cos(ph_face)};
                     for(int ph_k=0;ph_k<16;++ph_k){const float ph_turn=static_cast<float>(ph_k)*.39269908f;const Vec3 ph_d{std::sin(ph_face+ph_turn),0.f,std::cos(ph_face+ph_turn)};
