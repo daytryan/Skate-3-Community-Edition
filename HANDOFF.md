@@ -63,9 +63,9 @@ DOWNTOWN'S NEON SIGNS STOOD ON BLACK BOXES (2026-12-26, branch `neon-signs` on C
 - Looked at 4 before / after pairs (3 in DownTown, 1 in Industrial): the black boxes are gone, only the signs differ (0.5 to 1 % of a picture). Performance Mode draws the cup
   the same. Skate 2's glow windows and canopy lights, Skate 1's workshop windows and lit glass roof (the cards that only add light): not one pixel differs.
 - A sign with thin lines (the cup on Satomi's door) is fainter than it was: its lines are partly see-through in the game's own picture.
-- NOT checked: the DLC worlds, the frame rate, the game in motion (stills only).
+- Only Downtown and Industrial have such signs: no other map, the seven DLC maps included (all counted). NOT checked: the frame rate, the game in motion (stills only).
 - Known: live reflections and the water mirror draw only the solid world, so these signs are no longer in them (as all glass). Wet ground still shows them.
-- skate 3 cpp has the same black boxes by its code (assets/src/world_district.cpp has the same rule, not pictured there): not changed, ask the user.
+- skate 3 cpp had the same boxes: fixed there too (user: "Yes, port it"), its main 479cba95, not pushed.
 - State: merged into CE main (2026-12-26, user: "get all the shi in main, now"), NOT pushed. Rendering only: no online, demo or save change.
 VALIDATE CHECKS THE SCORE TOO (2026-12-26, branch `validate-score` on CE main f97dc0a2, worktree `.CLAUDE WORKSPACES\skate3-ce-demo-teleport`,
   session "rework demos"; user, to "Should Validate check the score too?": "Add it")
