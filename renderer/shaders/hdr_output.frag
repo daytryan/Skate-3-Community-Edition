@@ -13,7 +13,7 @@ void main() {
     vec3 nits = light * pc.levels.x;
     if (pc.levels.z > 0.5) { // the brightest the signal has, with a square at the chosen peak in it: it goes at the screen's own peak
         const vec2 size = vec2(textureSize(picture, 0));
-        const vec2 at = abs(gl_FragCoord.xy - vec2(0.76, 0.5) * size) / size.y;
+        const vec2 at = abs(gl_FragCoord.xy - vec2(0.83, 0.5) * size) / size.y; // (right of the menu's values)
         const float square = max(at.x, at.y);
         if (square < 0.09) nits = vec3(pc.levels.y);
         else if (square < 0.18) nits = vec3(10000.0);
