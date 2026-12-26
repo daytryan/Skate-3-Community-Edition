@@ -22,6 +22,13 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+PHOTO MODE FOR A LIST OF CHALLENGES (2026-12-26, branch `challenge-photos` from CE main bb11d90b, CE Main Session; user: "eh lets remake all
+  the photos for the challenges, tell main session on s3ce to setup the photo thing again", for the SKATE.RECORDS site).
+- `SKATE3_LOCATION_PHOTOS_LIST=<list.tsv>`: the photo mode of 2026-12-16 over challenges, each at its first round's start, those with a PNG left
+  out (research/CHALLENGE_MAP_PANEL.md section 6). Run by `.TESTING BUILDS\Challenge Photos\Challenge Photos.bat` (a copy of the dev exe).
+- Checked: hidden runs, all 333 of the site's list found, stills of 15 in 13 worlds, a photographed one left out. NOT checked: by hand with a
+  pad, the full test suite. A developer tool only: not merged, not pushed.
+
 LAUNCHER: NEW LOOK (2026-12-26, branch `launcher-redesign` on CE main 5d52581e, worktree `.CLAUDE WORKSPACES\skate3-ce-launcher`; the user went
   through daytryan's pull request 7 and picked: "sidebar change is good", "change button to just be play with the arrow", "all of his setting page",
   "all of his controller page maybe darker cards on each section and remove battery led", "nothing from cosmetic builder keep ours", "saved skater
