@@ -889,9 +889,12 @@ Checked 2026-12-26 (1280x720 at 30, H.264; every pixel of every frame, world x (
 | --- | --- | --- | --- | --- |
 | Industrial (Skate 3), 10 s, Party Play HUD | equal, 301 | 1.9 | 0.14 % | the same |
 | San Vanelona (Skate 2), 10 s, Party Play HUD | equal, 300 | 4.0 | 0.13 % | the same |
+| San Vanelona (Skate 1, X Games), 8 s | equal, 251 | 4.5 | 0.50 % | the same |
 
 - Two plain renders of the same clip already differ by 0.8 to 1.3 inside and outside the skater (the encoder).
 - World alone is up to 3 levels darker than the plain video where the skater was large and dark: the exposure meter does not see him.
+- The world's glow (bloom) over the skater is in neither layer: on the X Games' bright floor his legs are up to 36 levels less red than in the
+  plain video. With `--no-bloom` on both the skater is the same (30.7 against 30.8 on average).
 - Fixed cameras behind a building, posts, steps and a bush: the mask loses exactly what they cover, leaf by leaf.
 - To repeat: `retail MAP.skate --physical-skater --hidden --mute-audio --demo-play F --render 1280x720 --render-layer world --output V`. Without
   a map name there the launch writes the demo's map over the next argument (`--physical-skater`: a board without a skater). The first

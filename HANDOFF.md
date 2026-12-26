@@ -31,13 +31,15 @@ RENDER VIDEO: ONE LAYER AND ITS MASKS (2026-12-26, branch `render-layers` on CE 
   other skaters, pedestrians, trails and markers are world; the controller cam is HUD.
 - The Advanced Editor's Render Video has the row too (the same screen). Quick Export has not: it could pass the layer to
   `set_offline_render` (editor_host.hpp).
-- Checked: ctest 285 passed, 0 failed, 2 skipped (collar_fit, waist_fit); the layers laid over each other against the plain video on Industrial and San Vanelona (table in DEMO_FILES.md); fixed
-  cameras behind a building, posts, steps and a bush; an in-game World Only render and a cancelled one (nothing left behind).
-- NOT checked: Skate 1 / Skate It maps, snow and rain, a mirrored world, fisheye, lens supersampling, another skater standing in front, the row from
+- Checked: ctest 285 passed, 0 failed, 2 skipped (collar_fit, waist_fit); the layers laid over each other against the plain video on Industrial, Skate 2's and Skate 1's
+  San Vanelona (table in DEMO_FILES.md); fixed cameras behind a building, posts, steps and a bush; an in-game World Only render and a cancelled one (nothing left behind).
+- Known: a very bright floor's glow over the skater is in neither layer (DEMO_FILES.md).
+- NOT checked: Skate It maps, snow and rain, a mirrored world, fisheye, lens supersampling, another skater standing in front, the row from
   the Advanced Editor, software encoders, a video longer than 15 s.
 REPLAY EDITOR: A SHORTER X MENU (2026-12-26, same branch and worktree; user: "make the ui for the X menu cleaner", picked "Layout 1, grouped")
 - 16 rows are 11: Save..., Load..., Export... and Check Demo... each open a short list (research/REPLAY_EDITOR.md). The rows with a value still step in
-  place, the game's own three (or Exit) are still last. `editor_menu()`; test `check_menu_groups`; hidden runs: `SKATE3_TEST_EDITOR_MENU=1|2`.
+  place, the game's own three (or Exit) are still last. `editor_menu()`; test `check_menu_groups`; hidden runs: `SKATE3_TEST_EDITOR_MENU=1|2` (the menu and
+  Save... looked at in the game).
 - State: on the branch, NOT merged, NOT pushed.
 LAUNCHER: NEW LOOK (2026-12-26, branch `launcher-redesign` on CE main 5d52581e, worktree `.CLAUDE WORKSPACES\skate3-ce-launcher`; the user went
   through daytryan's pull request 7 and picked: "sidebar change is good", "change button to just be play with the arrow", "all of his setting page",
