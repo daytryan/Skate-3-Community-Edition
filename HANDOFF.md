@@ -22,6 +22,13 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+SEVERAL GRAPHICS ON EVERYTHING (2026-12-26, branch `multi-logos` on CE main bb11d90b, worktree `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session
+  "CE New Mods"; user: "make it so you can put multi logo on everything like you can with tatoos").
+- Customizable tops, hats and decks, the griptape, and the player's own pictures on any item now take several graphics (16 at most), with the
+  tattoo lists' keys: A on / off, X Adjust. The save holds the last one per zone, the readable record and the online text hold all.
+- How, formats and limits: research/CREATE_A_SKATER.md "Several graphics on everything". Player text: docs/MODDING.md "A picture on one item".
+- An older build online shows one graphic per item (the last one).
+@CHECKED@
 LAUNCHER: NEW LOOK (2026-12-26, branch `launcher-redesign` on CE main 5d52581e, worktree `.CLAUDE WORKSPACES\skate3-ce-launcher`; the user went
   through daytryan's pull request 7 and picked: "sidebar change is good", "change button to just be play with the arrow", "all of his setting page",
   "all of his controller page maybe darker cards on each section and remove battery led", "nothing from cosmetic builder keep ours", "saved skater
