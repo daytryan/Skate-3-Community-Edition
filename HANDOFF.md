@@ -36,11 +36,13 @@ DISCORD INVITES, LEADERBOARD DEMOS, COMPARE AGAINST (2026-12-26, branch `discord
 - Fixed with it: after Restart Challenge the ghost stayed away and a PB demo held the attempt given up as well.
 - Checked: built with main 087d108b, 295 tests, 0 failed, 2 skipped (collar_fit, waist_fit). In hidden runs with a stand-in for the site: download, Compare
   Against, a download that fails, the VS row in the PB list, Megapark's seven tabs at 16:9 and 4:3, and in Party Play at The Ditch the other player's ghost
-  from the run's first tick with its name and score, "Session Spot: The Ditch" in the status (a stand-in Discord). The board rule gives the same boards as the site's
+  from the run's first tick with its name and score, "Session Spot: The Ditch" in the status (a stand-in Discord). On a local server with stand-in Discords:
+  the host's invite taken in a running game (by the lobby code) and at the start through `--discord-join` (by the game's number), both arrive in the lobby and
+  the statuses count 2 of 8; the host gone, the one left becomes host and its invite holds the lobby code. The board rule gives the same boards as the site's
   `/api/maps` for all four games on all three physics. The run finder over the user's 43 PB demos: 40 starts as the book has them, the other three had a
   Restart Challenge.
-- NOT checked: a real invite between two Discord accounts (nobody sees their own Join button); a download from the live site by the game; the hidden run of a
-  join through a stand-in Discord was still queued at the merge.
+- NOT checked: a real invite between two Discord accounts (nobody sees their own Join button), Discord starting a closed game; a download from the live site by
+  the game.
 - State: merged into CE main (2026-12-26, user: "Merge it"), NOT pushed.
 ALL FINISHED BRANCHES JOINED (2026-12-26, CE Main Session; user: "go go go, get all the shi in main, now")
 - In: `prs-2-6` (pull requests 2 to 6 by daytryan), `pb-names`, `validate-score`, `neon-signs`, `loud-exports`, `object-legs`, `challenge-photos`; those without an entry of their own:
