@@ -82,13 +82,13 @@ private:
         const auto before = std::exchange(bar_, *v);
         if (!counts || *v == 0) { base_ = *v; return; }
         if (*v <= before) return;
-        const auto near = [](long long a, long long b) { return std::abs(a - b) <= 1; }; // (the bar cuts the fraction off its total)
+        const auto about = [](long long a, long long b) { return std::abs(a - b) <= 1; }; // (the bar cuts the fraction off its total)
         long long all = 0;
         bool added = false, best = false;
         for (auto l = landed_.rbegin(); l != landed_.rend() && l->first + window >= n.tick; ++l) {
             all += l->second;
-            added = added || near(*v - before, l->second) || near(*v - before, all);
-            best = best || near(*v, l->second);
+            added = added || about(*v - before, l->second) || about(*v - before, all);
+            best = best || about(*v, l->second);
         }
         if (added || best) {
             if (best) base_ = 0;
