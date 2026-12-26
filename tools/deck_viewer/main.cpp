@@ -4015,6 +4015,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             if(arg=="--hidden"){options.hidden=true;continue;} // never show the window (scripted runs / screenshots / --record)
             if(arg=="--discord"){discord_arg=true;continue;}    // ==== discord ==== the Discord status even in a --hidden run
             if(arg=="--no-discord"){discord_arg=false;continue;} // ==== discord ==== no Discord status (overrides config.ini)
+            if(arg=="--discord-join"&&i+1<argc){discord_presence::give_join(argv[++i]);continue;} // ==== discord invites ==== the session of an invite the launcher took
             if(arg=="--media-send"){media_send_arg=true;continue;} // ==== Media Controls mod ==== only for a test that owns the media session
             if(arg=="--build-id"&&i+1<argc){discord_build_id=argv[++i];continue;} // ==== discord ==== the playtest number it shows
             if(arg=="--aspect"){ // widescreen fix (render_resolution.hpp): fill = the image takes the window's aspect (default), pillarbox = 16:9 with bars
@@ -4710,7 +4711,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         // ==== discord ==== HOST: the Discord status, once per process (map travel runs this again; the status stays up). A --hidden
         // (scripted) run never sets it unless --discord: tests must not show up on the user's Discord profile.
         if(discord_build_id.empty())discord_build_id=discord_presence::build_id_from_environment();
-        discord_presence::start_once(discord_arg?*discord_arg:!options.hidden&&discord_config.value_or(true),discord_build_id);
+        discord_presence::start_once(discord_arg?*discord_arg:!options.hidden&&discord_config.value_or(true),discord_build_id,g_game_layout&&!options.hidden);
         // ==== online ==== HOST: the connection is the process's (map travel runs this again and keeps it). A --hidden (scripted)
         // run stays offline unless --online asks for it: tests must not show up on the server.
         if(online_arg)online_settings.enabled=true;else if(options.hidden)online_settings.enabled=false;
@@ -8746,6 +8747,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             bool code_after_sign_in=false; /* ==== lobby codes ==== the same for the Join By Code row: the code is asked for once signed in */
             std::optional<std::string> picked;int option=0; /* a row of the Online Challenge Map (mission_host.hpp populate_online_map's ids) and its details option */
             std::optional<int> quick; /* Quick Match waits for the server's list: the game type asked for (-1 any) */
+            std::optional<std::uint32_t> invited; /* ==== discord invites ==== the same for a public session joined from Discord: its number */
             std::string find;int find_tries=0; /* test aid "online:find:<collection>": join the listed session at that spot or location, never make one */};
         bool online_map_hooked=false,online_list_hooked=false;
         const auto online_menu_state=std::make_shared<OnlineMenu>();
@@ -25037,6 +25039,50 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 }
                 if(!online_play::Session::instance().enabled()&&!(park_editor::hand&&park_editor::hand->active())&&(!shx_labels.empty()||shx_labels_shown)){
                     shx_labels_shown=!shx_labels.empty();viewer.set_park_labels(std::move(shx_labels));shx_labels.clear();}
+#if defined(SKATE3_HAS_MISSIONS)
+                // ==== discord invites ==== (discord_presence.hpp) a Join pressed in Discord: once the player is in the world, out of Party
+                // Play and any challenge, this game signs in (name and EA Nation popups as an online row), leaves the session it is in and
+                // joins the other by its lobby code, or by its number in the server's list. A sign-in that fails or is cancelled drops it.
+                if(auto& discord_invite=discord_presence::invite()){
+                    static bool discord_sign_in=false,discord_wait_said=false;
+                    auto& online_i=online_play::Session::instance();
+                    const bool discord_busy=!menu||scene_picker||menu->replay_active()||demo_file.has_value()||(party&&party->running())||(challenge_bridge&&challenge_bridge->running());
+                    if(online_i.game()==discord_invite->game){std::cout<<"DISCORD already in the session of that invite\n";discord_invite.reset();}
+                    else if(discord_busy){if(!std::exchange(discord_wait_said,true)){std::cout<<"DISCORD the join waits until the player is free\n";online_notices.push_back("You will join your friend when you are back in Free Skate");}}
+                    else if(online_i.connected()){
+                        std::cout<<"DISCORD joining the session of an invite"<<(discord_invite->code?" by its lobby code":"")<<'\n';
+                        if(menu->active())menu->toggle();
+                        if(discord_invite->code){if(online_i.in_game())online_i.quit();online_i.join_by_code(discord_invite->code);}
+                        else{online_menu_state->invited=discord_invite->game;online_i.request_listings(false);} // (take_listings, below)
+                        online_notices.push_back("Joining the session");
+                        discord_invite.reset();discord_sign_in=discord_wait_said=false;
+                    }
+                    else if(!discord_sign_in){discord_sign_in=true;online_i.sign_in();}
+                    else if(!online_i.name_wanted()&&!online_i.signing_in()){std::cout<<"DISCORD not signed in: the join is dropped\n";discord_invite.reset();discord_sign_in=discord_wait_said=false;}
+                }
+                // ==== discord ==== the status names the challenge played online or in Party Play (looked at once a second)
+                if(static std::chrono::steady_clock::time_point discord_at{};discord_presence::on()&&std::chrono::steady_clock::now()>=discord_at){
+                    discord_at=std::chrono::steady_clock::now()+std::chrono::seconds(1);
+                    discord_presence::Playing discord_now;const auto& online_d=online_play::Session::instance();
+                    if(party&&party->running()){
+                        const auto spot=demo_hud::split(demo_spot_text()); // mode | challenge | kind | title | rules
+                        const std::string kind=demo_hud::field(spot,2)=="challenge"?std::string():demo_hud::field(spot,2),title=demo_hud::field(spot,3);
+                        discord_now.challenge=kind.empty()||title.empty()?kind+title:kind+": "+title;discord_now.state="Party Play";
+                    }else if(online_d.in_game()){
+                        const std::string place=online_d.game_place();const auto* info=online_d.challenge_info(place);
+                        const char* kind=!info?"Free Skate":info->net_type==online_play::net::challenge::ONE_UP?"1-Up":info->net_type==online_play::net::challenge::SKATE?"S.K.A.T.E."
+                            :info->net_type==online_play::net::challenge::HALL_OF_MEAT?"Hall of Meat":info->net_type==online_play::net::challenge::DEATH_RACE?"Death Race":info->session_spot?"Session Spot":"Spot Battle";
+                        const auto words=[&](const std::string& id){const auto text=id.starts_with('#')?id.substr(1):menu&&!id.empty()?menu->localize_utf8(id):std::string();return text==id?std::string():text;};
+                        std::string title=info?words(info->title_id):online_play::free_skate_title(place);
+                        if(!info&&title.empty()&&mission_host&&!place.empty())title=words(mission_host->challenge_title(place)); // (as the lobby panel's line)
+                        discord_now.challenge=title.empty()?kind:kind+(": "+title);
+                        discord_now.state=!info?"Skating online":online_d.round_busy()?"Playing online":"In an online lobby";
+                        discord_now.game=online_d.game();discord_now.code=online_d.lobby_code();discord_now.is_private=online_d.game_private();
+                        discord_now.players=static_cast<int>(online_d.players());discord_now.max_players=online_d.max_players();
+                    }
+                    discord_presence::show(discord_now);
+                }
+#endif
                 // ==== EA Nation sign-in ==== an Online Challenge Map row picked with config.ini online = off: the player asks to go
                 // online (TU3 signs in when an online feature is picked); the session turns on for this run and the block below
                 // shows the EA Nation popup (pick the row again once signed in).
@@ -25757,6 +25803,11 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                                 online.join_listing(*online_at_place);online_travel_stem=online_at_place->map;online_menu_state->find.clear();}
                             else if(++online_menu_state->find_tries>=40){std::cout<<"ONLINE find: no public session at "<<online_menu_state->find<<" after "<<online_menu_state->find_tries<<" looks: staying offline\n";online_menu_state->find.clear();}
                             else if(online_menu_state->find_tries==1)std::cout<<"ONLINE find: no public session at "<<online_menu_state->find<<" yet ("<<online_found->games.size()<<" listed): looking again every 3 s\n";
+                        }
+                        else if(const auto online_invited=std::exchange(online_menu_state->invited,std::nullopt)){ // ==== discord invites ====
+                            const auto online_g=std::find_if(online_found->games.begin(),online_found->games.end(),[&](const auto& g){return g.game==*online_invited;});
+                            if(online_g==online_found->games.end()){std::cout<<"DISCORD that session is not in the server's list\n";online_notices.push_back("That session is full or gone");}
+                            else{if(online.in_game())online.quit();online.join_listing(*online_g);online_travel_stem=online_g->map;}
                         }
                         else if(const auto online_quick=std::exchange(online_menu_state->quick,std::nullopt)){ // Quick Match: this district's first, a lobby before a round under way, then the fullest (the list's order)
                             const online_play::Session::Listing* online_best=nullptr;
