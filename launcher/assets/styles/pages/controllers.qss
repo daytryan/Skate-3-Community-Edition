@@ -15,7 +15,7 @@ QWidget#ControllersPage QPushButton#restoreDefaultsButton,
 QWidget#ControllersPage QPushButton#revertButton,
 QWidget#ControllersPage QPushButton#saveControllersButton { padding: 6px 16px; min-height: 21px; min-width: 60px; border-radius: 8px; }
 QWidget#ControllersPage QSpinBox,
-QWidget#ControllersPage QDoubleSpinBox { padding: 2px 20px 2px 8px; min-height: 20px; border-radius: 6px; }
+QWidget#ControllersPage QDoubleSpinBox { padding: 2px 2px 2px 6px; min-height: 20px; border-radius: 6px; }
 QWidget#ControllersPage QSpinBox::up-button, QWidget#ControllersPage QDoubleSpinBox::up-button { width: 18px; margin: 2px 2px 0 0; }
 QWidget#ControllersPage QSpinBox::down-button, QWidget#ControllersPage QDoubleSpinBox::down-button { width: 18px; margin: 0 2px 2px 0; }
 QWidget#ControllersPage QComboBox { padding: 4px 4px 4px 10px; border-radius: 6px; } /* the drop-down's 26px is kept clear by itself */
