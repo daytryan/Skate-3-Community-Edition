@@ -1147,7 +1147,7 @@ std::size_t apply_skate2_programs(assets::SkateMap& map,const std::filesystem::p
         m.skate2_zbias=*material->effect=="zbiasincandescent"||*material->effect=="zbiasincandescentbacklit";
         m.skate2_culls_back=*material->effect!="tree"&&*material->effect!="treeanimate"&&*material->effect!="vertexanimate"&&
                             *material->effect!="glare"&&!material->effect->starts_with("trafficlight");
-        if(m.skate2_additive){m.alpha_mode=2;m.skate2_blend_depth=false;} // (Skate 3's rule for the lit signs ran on it first)
+        if(m.skate2_additive)m.alpha_mode=2;
         else if(m.skate2_zbias){m.alpha_mode=1;m.alpha_cutoff=16.f/255.f;}
         // The blended effects that test alpha and write depth (their .xml: ALPHABLEND true, ALPHATESTENABLE true GREATEREQUAL,
         // ZWRITEENABLE true): ALPHAREF 16 but transparentdefaultenvironment's 1. (User 2026-12-15: a triangle of the wood fence at
