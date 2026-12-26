@@ -22,6 +22,49 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+PARKED CARS: THE EVENING SKY SHOWED THROUGH THEIR WHEELS (2026-12-26, branch `wheel-depth` on CE main bf852b36, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-shader-census`, session "performance bugs"; user, with a picture of the SUV on University's hilltop: "ayo mf you
+  still didnt fix the render bug clanker")
+- Cause: on Skate 3's own maps a parked car's wheel, and the dark panel in the arch round it, are the see-through glass material. CE drew that material
+  without depth, so God Rays took the distance of what is behind the car and painted the trees and the sky over the wheel. The game writes depth.
+- Now Skate 3's see-through world (glass, fences, bushes, signs, water) writes depth where its alpha test passes, as Skate 2's since 2026-12-15.
+  research/SHADER_LEAN.md "The car's wheels": the game's states, the rule, how many materials.
+- Skate 1, Skate 2 and Skate It did not have it. skate 3 cpp has no God Rays or lamp rays: nothing to copy there.
+- Checked: the real car from the user's own spot under the same sky (Golden Hour): the old build shows the glow, the new one does not, nor does the old one with God
+  Rays off. The skater's board right behind that wheel does not show through it (the 2026-12-21 fix, looked at on the real car for the first time). Downtown's fence,
+  bushes and glass by day look as before; at dusk a glass canopy now stands out of the haze. ctest: 0 failed of 288 (collar_fit, waist_fit skipped) on main
+  4b5328f3. Main's later merges (up to 376a9f25: skater graphics, Skate 1's screens and lit signs) touch other lines; the two together are built on `neon-signs`.
+- NOT checked: the waterline of Industrial's harbour on screen (its rule came last), Performance Mode, the DLC worlds, the frame rate, the game in motion (stills only).
+- Open: Downtown's neon signs stand on solid black boxes (they are drawn solid). Next, on branch `neon-signs`.
+- State: in CE main since 2026-12-26 (user: "Merge + fix neon signs"), not pushed. Rendering only: no online, demo or save change.
+CUSTOM MAPS TAB IN THE LAUNCHER (2026-12-26, branch `launcher-custom-maps` on CE main 4b5328f3, joined with 60b3cc9f, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, bug shi session; user: "pull the new launcher code into here and add a tab thats custom maps, that
+  can install s3maps")
+- New side bar tab under Mods (gui/custom_maps_page.py, backend/custom_maps.py): lists the maps in the game's gamedata\maps, installs map packs
+  (Install Map..., or .s3map files dropped anywhere on the window), asks before it replaces one, moves a pack to the Recycle Bin. A .blend is
+  listed, never removed: it can be the only copy.
+- A pack's file name is the map's name online, and Discord, GitHub and browsers change it ("Zen_Plaza", "Zen.Plaza", "Zen Plaza (1)"): the launcher
+  reads the name in the pack's open header and puts that right. A pack renamed by hand keeps its new name.
+- The side bar's logo takes the height the tabs leave (_fit_logo held a number for ten tabs; with eleven it ran into the words at 960 x 620).
+- Checked: launcher tests 342 passed, 0 failed (14 new). Both real packs (Grind, Zen Plaza) installed into a made-up game folder, byte for byte;
+  pictures of the tab at 1200 x 750 and 960 x 620.
+- NOT checked: the packaged launcher.exe; a freshly installed map picked in the running game (it is the same file in the same folder as a copy by hand).
+- Left out: pictures of the maps in the list (sealed in the pack, only the game has the key), installing a .blend, a map inside a .zip.
+- State: merged into CE main 494c03a8 (2026-12-26, user: "Merge both"), NOT pushed. CE only (skate 3 cpp has no launcher).
+SEVERAL GRAPHICS ON EVERYTHING (2026-12-26, branch `multi-logos` on CE main bb11d90b, worktree `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session
+  "CE New Mods"; user: "make it so you can put multi logo on everything like you can with tatoos").
+- Customizable tops, hats and decks, the griptape, and the player's own pictures on any item now take several graphics (16 at most), with the
+  tattoo lists' keys: A on / off, X Adjust. The save holds the last one per zone, the readable record and the online text hold all.
+- How, formats and limits: research/CREATE_A_SKATER.md "Several graphics on everything". Player text: docs/MODDING.md "A picture on one item".
+- An older build online shows one graphic per item (the last one).
+- Joined with CE main 4b5328f3 (verify-run-only, render layers, mouse and caustics): only this file and docs/MODDING.md clashed.
+- Checked: full build 0 warnings, ctest 288 / 288 (collar_fit and waist_fit run by hand with SKATE1_DATA / SKATE2_DATA). The menus are pressed
+  through in `picked_first` (hat graphics, two pictures on an item), the charts and the online text in `item_texture_skater`, `griptape`, `online_net`.
+- Pictures (hidden Edit Skater, a record written with the logos): tee front, back and both sleeves, hat, deck, griptape and a pair of pants with
+  several each, the game's logos and own pictures mixed; the same skater without any is plain. On a fresh build wait for the shaders first: the
+  stand-in programs draw no graphic at all, not even one.
+- NOT checked: by hand with a pad, online with a second player, the back of a woman's top, two moving pictures on one item.
+- State: merged into CE main (2026-12-26, user: "Merge it"), NOT pushed. Not in a playtest yet.
 VALIDATE CHECKS THE RUN, NOT THE WHOLE DEMO + 1-UP ROLLAWAY (2026-12-26, branch `verify-run-only` on CE main bb11d90b, worktree `.CLAUDE WORKSPACES\skate3-ce-demo-teleport`;
   user: "i know this isnt cheated, but it fails to verify on tick 179?", "make verify verify the section that is the run instead of the whole demo",
   "the rollaway shi we did for demos on the skate 2 ... do the same for 1up")
@@ -121,6 +164,45 @@ THE RENDER SCREEN LISTS ITS STEPS (2026-12-25, branch `render-log` from CE main 
   The screen itself was drawn to pictures by its own paint code (1920x1080, 1280x720).
 - NOT checked: the real window on screen (hidden runs do not open it), Export to Blender.
 - State: merged into CE main 2026-12-25 (user: "Merge it"), not pushed; for the update after playtest 463451.
+SKATE 1'S LIT SIGNS KEEP THEIR LIGHT AT NIGHT WITH THE GRAPHICS OVERHAUL (2026-12-25, branch `claude/loving-archimedes-6fed91` from main
+  955397ef, worktree loving-archimedes-6fed91, side session; found while the X Games screens were made live: the EXPN board was dull grey at
+  night). research/SKATE1_WORLD.md 8 "Lit signs at night", research/modding/NEON_SIGNS.md.
+- Cause: the "neon at night" rule knew Skate 2's and 3's signs by name (`incandescent.*`). Skate 1's are named `model_...`, so they took the night
+  like a wall: the neon in shop windows, the ad boards, the arena's EXPN boards and screens. (The tickers only took the lamps' colour.)
+- Fix: `skate1_lit_sign` (renderer/src/visual_map.cpp) knows them by the effect they run. Five effects, picked from the disc's compiled programs:
+  none reads the lightmap. Signs whose program does (the shops' name boards: CORALIE, PIZZERIA) still go dark, as do bins and grass on the unlit
+  `diffuse` effect.
+- Checked: Release, all targets, no compiler warnings; ctest -E world_query_candidate 279 / 279 (waist_fit is skipped there, it passed with the
+  Skate 1 / 2 discs given); the new check in `rendering_scene` fails without the fix. Hidden runs of the old and the new exe (new: 0 validation messages):
+  arena, tickers, shop windows, a roadside board, an underpass, with Driiftys Look, Moonlit Night, Sunny Day and the Overhaul off.
+- Overhaul off: 0 pixels differ, but for the scrolling letters, which two runs of the old exe do not repeat either. By day: a sign loses the sky's
+  faint tint, no more. Skate 3 (DownTown) as before; Skate 2 as before, night and Overhaul off.
+- NOT checked: a real window, HDR, Performance Mode and the Weather mod in pictures (by code: no rain or snow on these signs now, as on Skate 3's).
+- Known: the name boards over the shops (CORALIE, PIZZERIA) stay dark at night, as the original lights them with the street. With the preset's heavy
+  fog far signs are dim, as Skate 3's.
+- Merged with the live big screens (0c93995c): `show_skate1_video_screen` marks those screens as lit too; the two agree.
+- On the merged version: ctest 286 / 286 (collar_fit and waist_fit with the discs), night pictures of the arena, the board and the shops again.
+- State: on GitHub main (2026-12-26; user: "Push it"), merged with 0c93995c. In no playtest yet; the user has not tried it in the game.
+
+SKATE 1'S BIG SCREENS SHOW THE LIVE PICTURE: X GAMES ARENA AND MATRIX PLAZA (2026-12-25, branch `claude/xgames-jumbotron-b56f2a` from main
+  f00507de, worktree xgames-jumbotron-b56f2a, side session; user, a picture of the X Games screen: "make dees work this aint rite blud issa
+  jumbotron"). research/SKATE1_WORLD.md 8c, research/SHADER_LEAN.md 16.
+- Cause: the port drew the screens' own texture, a placeholder (the X GAMES logo; plain concrete at Matrix Plaza, under its "WARNING! TRESPASSER"
+  sign). RECOVERED from the retail disc's code: the game gives every `diffusevideo` material its 640 x 360 copy of the finished frame, before the
+  HUD. So they show the frame before now, all five meshes. The EXPN boards and the ticker are signs in the original: unchanged.
+- One helper for every game's screens (`assets::video_screen_texture`). Same fault, fixed with it: in Performance Mode (and on the first-boot
+  shaders) Skate 3's park screens showed EA's "JUMBO TRON TEMP" and Skate 2's arena screens were black.
+- Checked: all targets, no warnings, ctest 277 / 277; hidden runs, 0 validation messages: before / after of the user's view, the hanging cube, the
+  stands, Matrix Plaza; skating; the Replay Editor; HDR on; Performance Mode; the stand-in shaders; the Overhaul with Driiftys Look; Skate 2's
+  arena and Maloof Money Cup in both modes. GPU at 2560 x 1440: 1.21 ms a frame before, 1.28 after, on
+  Skate 1's map only (maps without a screen copy nothing, the other games' screens did before).
+- NOT checked: a camera photo of the skater (by code: it shows the last frame), a real window or controller, Skate It's X Games (its disc is not on
+  this PC; only the shared helper changed there), side by side with the real Skate 1.
+- Not ported: the small skate. watermark the original lays over that copy.
+- Seen, not changed: with the Overhaul at night Skate 1's lit signs (seen: the EXPN board) go dark with the walls; Skate 3's neon keeps its light.
+- Play it: `.TESTING_BUILDS\xgames-jumbotron.bat` in the main checkout (starts in the arena; own profile, offline).
+- State: 1c27a994, joined with GitHub main 36ebd1c7 and pushed to main 2026-12-26 (user: "Yes, push it").
+  Joined: all targets, no warnings, ctest 286 / 286, the arena seen again, 0 validation messages. The user has not said whether they tried it.
 PLAYTEST 463451 (2026-12-25, CE main ad7926b3; user: "add a weather mode thats like light snow where theres a snow effect but none on the
   ground"). Replaces 912252 (entry below).
 - Light Snow (`render::weather_kind_light_snow` 7, saved as `light_snow`): Snow's fall and sky at half the intensity, nothing lying on the ground;
@@ -150,6 +232,7 @@ PLAYTEST 451645 (2026-12-25, CE main 080ff7aa; user: "make sure all finished shi
 - Checked: Release build of all targets 0 warnings, ctest 283 of 283 (-E world_query_candidate), launcher tests 317 of 317, the .sig against both exes, sign-in to a local
   0.3.8 and a local 0.3.9 server.
 - NOT checked: this exe in a running game, a tattoo and a custom texture together by eye, two games together, the official server.
+
 SKATE 1 SHIRTS: TORN COLLARS AND BULGES AT THE WAIST (2026-12-25, branch `claude/s1-shirt-collars-d63a3c` from f00507de, worktree
   s1-shirt-collars-d63a3c, side session; user: "can u fix the collar on the skate 1 shirts asap", "at the waist on a lot of the skate1 shirts
   it kinda bulges out under the arms", "dont worry about the hoodies or nun"). research/CREATE_A_SKATER.md "Skate 1's shirts".

@@ -511,8 +511,11 @@ Skate 2's `videoscreen` effect (2 materials: the big event arena's screens) draw
   the arena, upright and unmirrored, a little brighter than the scene (the program squares it and the frame's exposure and
   post effects apply once more, as in retail). It was dark on the stand-in path.
 - **Checked:** 0 validation messages (anti-aliasing on, at the arena); University has no such texture (no log line).
-- **Not done:** Performance Mode and the first-boot stand-in leave the screens dark (their plain path, as before). TU3 has a
-  `videoscreen` effect too (incandescent.videoscreen): not looked at here.
+- **Performance Mode and the first-boot stand-in** (done 2026-12-25): their plain path drew the material's own placeholder ("JUMBO TRON
+  TEMP" in Skate 3's parks) under the wall's lightmap (black in Skate 2's arena). The screens' first texture is the frame before now too,
+  and visual_map.cpp gives any screen family 45 (map.frag takes the post gain back) and no lightmap. TU3's `videoscreen`: section 26.
+- One helper makes the texture for every game, `assets::video_screen_texture` (skate_map.hpp): 1152 x 640 here and for Skate 3, 640 x 480
+  Skate It, 640 x 360 Skate 1 (SKATE1_WORLD.md 8c).
 
 ## 17. Skate 2's sky (built 2026-12-14, session "performance bugs")
 
@@ -528,7 +531,7 @@ Skate 2's own `sky_defaultPS` draws the dome in place of map.frag's hand copy of
   0.3 %, each **<= 3 levels** (the sun table's and the tone's rounding); 0 validation messages; ctest 258 / 258.
   (At the Waterfront start a thin strip along the kerb changed by more: that is the sea of section 15, its two
   lightmap-less materials, seen under the kerb; with `SKATE3_SKATE2_SKIP=ocean` the picture is within 3 levels.)
-- **Left in Skate 2's world:** decalterrain 15 (section 14), the video screens in Performance Mode (section 16). Its
+- **Left in Skate 2's world:** decalterrain 15 (section 14). Its
   character and vehicle programs draw nothing in the port. Next: Skate 1.
 
 ## 18. Skate 1: groundwork (2026-12-14, session "performance bugs")
@@ -845,8 +848,9 @@ without a count. Each of the three functions now prints what it left, by effect 
   reads `waterfrequency.xy` and `wavebias.x` only, so the table line names `waterfrequency+wavebias`: one slot as
   (a.xy, b.xy) (generator and viewer split it; any `a+b` entry).
 - **diffusevideo** (5, the X Games screens): diffuse.vsh, returns `ambient + diffuse` under the shadow colour with
-  alpha = diffusevideo_bloom, no fog, no exposure. HOST: the picture is the material's own texture (the game plays a
-  movie into it).
+  alpha = diffusevideo_bloom, no fog, no exposure. Its picture is the frame before
+  since 2026-12-25 (SKATE1_WORLD.md 8c; it had drawn the material's own placeholder, and the note here that the game plays a
+  movie into it was wrong).
 - **transparentincandescent** (3): diffuse x its alpha, blended ONE / ONE (its effect's `CSrcOne_CDestOne_Add`): the
   port's additive family, as Skate 2's.
 - **occlusion** (46): its effect's blend state `AlphaBlendDisabled_AlphaTestDisabled_Shadow` has every colour write off
@@ -921,7 +925,7 @@ across their triangles (one note a district): the data's own, the decode is the 
 the port reads apart from the stream) are treated as left out, not as missing.
 
 **Not checked / open:** nothing against pictures of the real games. The traffic lights' cycle, the god rays' and
-Skate 2 adverts' true vertex normals, vertexanimate's sway, Skate 1's video and its occluders' depth are HOST
+Skate 2 adverts' true vertex normals, vertexanimate's sway, Skate 1's occluders' depth are HOST
 simplifications named above. Which texture a left-out channel really shows in the games is unknowable from the data.
 
 ## 27. Per-game programs in the frame's variants (built 2026-12-15)
@@ -1003,8 +1007,36 @@ transparentdefaultenvironment 1) and ZWRITEENABLE true; only glare / godray writ
 
 With depth written the result no longer hangs on the order: the fence behind the mural fails the depth test
 whichever is drawn first, as in the game. HOST: the ONE / ONE effects that also write depth in Skate 2
-(transparentincandescent, zbiasincandescent) stay in the additive draw without it. Skate 1 and Skate 3 keep the old
-blend (their states are not read for this yet).
+(transparentincandescent, zbiasincandescent) stay in the additive draw without it. Skate 1 keeps the old blend (its
+states are not read for this yet); Skate 3 does the same as Skate 2 since 2026-12-26 (next).
+
+**The car's wheels** (Skate 3's see-through materials; user 2026-12-26, a parked SUV on University's hilltop: the trees
+and the evening sky behind it glowed orange through its wheel and wheel arch). The wheel and the dark panel in the arch
+are one `environment.transparent` material (`TRAFFIC_TIRE_Worlds`, alpha 255 all over the tyre): a solid picture, drawn
+with the blend and, until now, without depth. Every pass that reads the finished depth took the distance of what is
+BEHIND the car there. God Rays (`god_rays.frag`, and the lamps' `lamp_rays.frag`) add light by that distance: where the
+sky stood behind the wheel it got the sky's share of the evening light. RECOVERED (TU3's state factory 82CF5A10 and the
+technique table, `cull/techs.json` of research/CULLING.md):
+
+| effects | depth state | blend state |
+|---|---|---|
+| transparentenvironment, transparentenvironmentreflective, transparentbaseenvironmentreflective | 8307DDA8: LESSEQUAL, z write on | 8307DEEC: SRC_ALPHA / INV_SRC_ALPHA, alpha test >= 16 / 255 |
+| transparentdefaultenvironment, wateralpha, flowingwateralpha, environmentparkwateralpha, oceanreflection | 8307DDA8 | 8307DEB0: the same blend, alpha test >= 1 / 255 |
+| vehicle_glass (8307DDD8), glare, godray | no z write | |
+
+- viewer/src/retail_world.cpp gives every blended Skate 3 material `skate2_blend_depth` and that cutoff (glass 16, water
+  1). Water too: glass that writes depth is drawn before the plain blends, so water behind a pane would be lost; as
+  writers both stay in the one far-to-near order they had.
+- `BlendParts::front_writers`: the writers wholly nearer than the skater are drawn after the characters' see-through
+  parts, or the glass in front would cut the hair's soft edges off.
+- Proof, that SUV from the user's own spot (`--fixed-camera -514.445,222.968,-882.513 -515.540,223.506,-887.362`, the
+  Golden Hour preset): the old build shows the tree and the orange sky in the arch, the new one does not, nor does the old
+  one with God Rays off. Downtown at dusk a glass canopy stands out of the haze that was painted over it.
+- Only Skate 3's own maps had the hole. Skate 1's and Skate It's parked cars are solid or cut out (alpha test), Skate 2's
+  write depth since 2026-12-15.
+- How many: University 39 materials (triangle windows 24, tyres 7, lamp posts 6), DownTown 464 (balcony glass 113, water
+  35, bus stops 38, awnings 37, fences and fire escapes, bushes, planters, tyres 14), Industrial 90 (gates 67) and the 13
+  waterline bands of its harbour.
 
 **Card backs: not reproduced.** The cable rig under the bridge at 1584,112,-680 (`obj_rigging_projects_d`,
 environmentsimple.alphatest: single-sided cards, culled) looks the same on its own program and on the plain path
