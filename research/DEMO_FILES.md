@@ -883,6 +883,18 @@ a run cost ten minutes of simulation before its first frame.
   Mark 1 files: t7-marker, t7-long and t8-online from their mark, ewtstest from the load after its mark missed (58 s). With every teleport taken as a mark 2, six
   sessions (1,250 to 62,800 ticks after it) were the same on every tick. A spoiled file (t7-online) is still refused.
 
+## Validate checks the score (2026-12-26, branch validate-score; user: "Add it")
+- Why: the checksums hold the skater, not the score. Tried on copies: a 1-Up score changed from 505 to 905 in the HUD notes with the seal line cut
+  still said VERIFIED (with the "not sealed" warning). A sealed file with the same edit was "not verifiable" already.
+- `demo_hud::ScoreCheck` (tools/deck_viewer/demo_score.hpp), fed after each tick of a check:
+  1. The trick display's record (`hud_trick`): combo, finished combo and its tricks, line score and line points against `score_feed.hud_record()`. The event
+     counters and the trick key are left out (the counters run on from wherever the re-run began).
+  2. The bar (`hud_dpo`): a step up is one combo landed in the last 60 ticks (or several of those together, or the combo itself for a best trick), +-1 because
+     the bar cuts the fraction off its total. No round is needed, so it holds from a teleport and for an online demo. Measured first on 57 real demos
+     (386 steps): the step came 1 to 7 ticks after the landing, none unexplained but another player's online (`online` + `hold` on: they say nothing).
+- Not equal when started at a mark: once more from the map load, as for a checksum.
+- Not compared: `hud_board`, `hud_central`, Hall of Meat, S.K.A.T.E. The verdict names the score the check stands for, so a board that says otherwise shows.
+
 ## The steps on the render screen (2026-12-25, branch render-log; user: "rendering has like a log it shows so like opening demo pre render")
 - The first 10 to 15 s of a render are the hidden copy's own load. The screen knew only the frame count, so it said "0 %, about 0 s left".
 - `headless_step` (main.cpp) turns lines the copy prints anyway into steps: LOAD_TIMING's phases (begin = the game files, menu = the map, viewer =
