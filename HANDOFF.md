@@ -22,6 +22,13 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+PB NAMES AS THE GAME SHOWS THEM (2026-12-26, branch `pb-names` on CE main 60b3cc9f, worktree `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session
+  "CE New Mods"; user: "fix pb names").
+- A Party Play or online run's PB (list and demo name) had its points rounded, the game cuts them: The Boss at 19,365.85 was "PB 19,366" with
+  19,365 on screen. Cut now. PBs saved before keep their number.
+- Checked: built and tested together with validate-score (b4d9374e): 0 warnings, 289 tests, 0 failed (collar_fit, waist_fit skipped).
+- NOT checked: the name of a PB saved in a run.
+- State: committed on `pb-names`, NOT merged, NOT pushed.
 LEADERBOARDS SHOW SKATE.RECORDS, JOIN BY CODE ROW, BLACK BOX 1-UP ONLINE (2026-12-26, branch `online-records` on CE main f97dc0a2, worktree
   `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "repuropose online team join by code / leaderboards load the records website internally
   ask the comp website for the api endpoints, design it so it follows skate 3s things ples", "also blackbox 1up is just not showing up online")

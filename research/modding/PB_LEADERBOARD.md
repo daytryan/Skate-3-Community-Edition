@@ -26,6 +26,8 @@ All HOST (Community Edition); nothing here is retail behaviour.
 - The **score** of a run, read from the script as its end state starts (SKATE3_PB_TRACE=1 runs, 2026-12-11; the script's variables at
   each state change are in the log):
   - 1-Up: `vars.RunBestScore` (1up_univ_01: 313.48, then 745.99).
+  - Points are cut to whole ones, as the score bar (hud_dpo.cpp) and the board (`geti`) do. Until 2026-12-26 they were rounded: 8 of 12 PB demos
+    were named one point over what the game showed. Those saved before keep their number, in the book and in the name.
   - Session Spot (CumulativeScoring): the DPO bar's A, the turn's total (cc_s3c_berm_turn: 22, then 125.4 from six lines; B is the best
     total).
   - plain Spot Battle: `vars.TopSequence`, the turn's best line: 0 as each turn starts (countdown -> challenge_running), the best line at

@@ -17674,7 +17674,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 ++pb_watch.game_runs;
                 if(pb_trace)std::cout<<"PB_LEADERBOARD score from "<<from_what<<'\n';
                 pb_record(viewer::pb::Session{session,title,type,options.map.filename().string(),mode,kind},name_of_player,
-                          kind==viewer::pb::Kind::points?static_cast<std::int64_t>(std::llround(*score)):0,kind==viewer::pb::Kind::points?0.0:*score,pb_watch.from,history.ticks(),pb_watch.at);
+                          kind==viewer::pb::Kind::points?static_cast<std::int64_t>(*score):0, // cut, as the game's score bar and board (19,365.85 is 19,365)
+                          kind==viewer::pb::Kind::points?0.0:*score,pb_watch.from,history.ticks(),pb_watch.at);
             };
             if(party&&party->running()){const int p=party->shown();watch("party",*party,p,p>=0?party->player_name(p):std::string(),party->better?party->round_choice:0);}
             else if(online_host&&online_host->running()){auto& s=online_play::Session::instance();watch("online",*online_host,online_host->local_turn()?online_host->local():-1,s.nickname(),0);}
