@@ -5658,6 +5658,17 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             }
         }
         const float cut = ocean_level + ocean_lift + 0.15f;
+        // The ground the sea itself covers (user 2026-12-26: caustics at Urban Curves): in Skate 2's world this sea is the title screen's,
+        // 2 km from a city whose streets cross the same height, and every wall there was taken for shore.
+        float sea_x0 = 1e30f, sea_z0 = 1e30f, sea_x1 = -1e30f, sea_z1 = -1e30f;
+        for (const auto& vertex : data.vertices) {
+            if (vertex.material >= data.materials.size() || std::abs(vertex.position[1] - ocean_level) >= 1.5f) continue;
+            const auto flags = data.materials[vertex.material].flags;
+            if (!(flags & visual_material_flags::water_surface) || !(flags & visual_material_flags::water_ocean) || (flags & visual_material_flags::water_horizon)) continue;
+            sea_x0 = std::min(sea_x0, vertex.position[0]); sea_x1 = std::max(sea_x1, vertex.position[0]);
+            sea_z0 = std::min(sea_z0, vertex.position[2]); sea_z1 = std::max(sea_z1, vertex.position[2]);
+        }
+        constexpr float pad = 12.f;
         struct Segment { float x0, z0, x1, z1; };
         std::vector<Segment> segments;
         float low_x = 1e30f, low_z = 1e30f, high_x = -1e30f, high_z = -1e30f;
@@ -5683,12 +5694,13 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 ++hits;
             }
             if (hits < 2) continue;
+            if (std::max(hit[0][0], hit[1][0]) < sea_x0 - pad || std::min(hit[0][0], hit[1][0]) > sea_x1 + pad ||
+                std::max(hit[0][1], hit[1][1]) < sea_z0 - pad || std::min(hit[0][1], hit[1][1]) > sea_z1 + pad) continue;
             segments.push_back({hit[0][0], hit[0][1], hit[1][0], hit[1][1]});
             low_x = std::min({low_x, hit[0][0], hit[1][0]}); high_x = std::max({high_x, hit[0][0], hit[1][0]});
             low_z = std::min({low_z, hit[0][1], hit[1][1]}); high_z = std::max({high_z, hit[0][1], hit[1][1]});
         }
         if (segments.empty()) return;
-        constexpr float pad = 12.f;
         low_x -= pad; low_z -= pad; high_x += pad; high_z += pad;
         { // at most 1280 m round the middle of the shore (the median crossing): far cliffs would only coarsen the cells
             std::vector<float> xs, zs;

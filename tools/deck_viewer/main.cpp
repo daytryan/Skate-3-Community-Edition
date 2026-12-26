@@ -18811,8 +18811,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
               // drawn over the game (pause_menu_host's host_overlay: the TAS tools' start page / editor, the Realistic Mod's window) count as
               // menus while they are up (user, 2026-12-03: "anytime its rendering and custom ui element the mouse needs to be enabled");
               // the Advanced Editor is the Replay Editor's (replay_active)
-                bool menu_mouse=scene_picker||(menu&&(menu->active()||menu->freeskate_open()||menu->cas_open()||menu->replay_active()||
-                                                      menu->typing()!=nullptr||menu->chat_typing()||(menu->host_overlay_mouse&&menu->host_overlay_mouse())));
+                bool menu_mouse=scene_picker||assets::hud_editor_view().open||
+                                (menu&&(menu->active()||menu->pad_screen_open()||menu->cas_open()||menu->replay_active()||
+                                        menu->typing()!=nullptr||menu->chat_typing()||(menu->host_overlay_mouse&&menu->host_overlay_mouse())));
 #if defined(SKATE3_HAS_MISSIONS)
                 menu_mouse=menu_mouse||(mission_host&&(mission_host->modal()||mission_host->objectives_view_open()));
 #endif
