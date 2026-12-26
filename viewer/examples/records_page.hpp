@@ -415,12 +415,12 @@ private:
     }
     const RecordSpot* spot() const { return list_ && static_cast<std::size_t>(row_) < rows_.size() ? &list_->spots[rows_[static_cast<std::size_t>(row_)]] : nullptr; }
     const RecordBoard* board() const { return spot() ? &spot()->boards[static_cast<std::size_t>(category_)] : nullptr; }
-    std::vector<int> categories() const { // the open spot's boards; the site has the Classic and 5 Popping ones ("Flat Classic ..." too) only on Skate 3 physics
+    std::vector<int> categories() const { // the open spot's boards; the site has a Skate 1 / 2 spot's on those games' physics as Overall only
         std::vector<int> out;
-        const bool all = physics_list_.empty() || physics_list_[static_cast<std::size_t>(physics_)] == "skate-3";
-        const auto has = [&](std::size_t i, const char* word) { return spot()->boards[i].category.find(word) != std::string::npos; };
+        const std::string_view id = game();
+        const bool all = (id != "skate-1" && id != "skate-2") || physics_list_.empty() || physics_list_[static_cast<std::size_t>(physics_)] == "skate-3";
         if (spot()) for (std::size_t i = 0; i < spot()->boards.size(); ++i)
-            if (all || (!has(i, "Classic") && !has(i, "Popping"))) out.push_back(static_cast<int>(i));
+            if (all || spot()->boards[i].category == "Overall") out.push_back(static_cast<int>(i));
         return out;
     }
     const std::vector<RecordRun>* runs(const RecordSpot& s, int category) const {

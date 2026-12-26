@@ -101,8 +101,8 @@ int main() {
     check(rows() == 2 && page.move(1) && !page.move(1), "its rows");
     check(page.step_tab(1) && page.describe().find("Vert | 1 runs at 1") != std::string::npos, "the next category");
     check(page.step_tab(1) && page.describe().find("| Classic (3 tricking) |") != std::string::npos && page.next_physics() &&
-              page.describe().find("Skate 2 Physics | Clocktower 1/21 | Overall |") != std::string::npos && page.step_tab(-1) && page.describe().find("| Vert |") != std::string::npos && page.next_physics(),
-          "the Classic and 5 Popping boards are only there on Skate 3 physics: " + page.describe());
+              page.describe().find("Skate 2 Physics | Clocktower 1/21 | Classic (3 tricking) |") != std::string::npos && page.step_tab(-1) && page.describe().find("| Vert |") != std::string::npos && page.next_physics(),
+          "a Skate 3 spot has every board on every physics: " + page.describe());
     draw("four tabs");
     check(page.turn(1) && page.describe().find("Spot 0 2/21 | Overall | 0 runs") != std::string::npos, "the next spot has no Vert board: its first: " + page.describe());
     draw("an empty board");
@@ -121,6 +121,11 @@ int main() {
     // another game asks for its own list
     check(page.step_tab(-1) && std::string(page.game()) == "skate-it" && page.describe() == "Skate It | ", "LB wraps to the last game: " + page.describe());
     draw("no answer yet");
+    check(page.step_tab(-1) && page.step_tab(-1) && std::string(page.game()) == "skate-2", "Skate 2");
+    page.show(game, "");
+    check(page.select() && page.describe().find("Skate 2 Physics | Clocktower 1/21 | Overall |") != std::string::npos && !page.step_tab(1), "a Skate 2 spot has Overall only on Skate 2 physics: " + page.describe());
+    check(page.next_physics() && page.step_tab(1) && page.describe().find("Skate 3 Physics | Clocktower 1/21 | Vert |") != std::string::npos && page.next_physics() &&
+              page.describe().find("| Overall |") != std::string::npos, "and every board on Skate 3 physics: " + page.describe());
 
     std::cout << (failures ? "records_page FAILED\n" : "records_page ok\n");
     return failures ? 1 : 0;

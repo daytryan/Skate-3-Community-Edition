@@ -77,8 +77,8 @@ TU3 opened EA's leaderboard web page here. The port shows SKATE.RECORDS (easkate
 - List: tabs = Skate 3 / 2 / 1 / It, left / right = the kind of spot, rows = spot, record holder, score. A opens the spot's boards:
   tabs = Overall / Classic / Vert, left / right = the next spot, rows = rank, name, score, date. X = the physics, only for a game
   with runs on more than one. B: the list, then out. Mouse: rows, tabs, arrows, prompts (`note_host_drawn`). The own row uses the online name.
-- The site has the Classic and 5 Popping boards (the "Flat ..." ones too) only on Skate 3 physics, so the page has no such tab on another
-  (`RecordsPage::categories`). The names are the site's; where they do not fit in even tabs each tab is as wide as its name, and seven
+- A Skate 1 or 2 spot has only its Overall board on those games' physics and every board on Skate 3 physics; Skate 3 and Skate It spots
+  have every board on every physics (`RecordsPage::categories`; the same as the site's `/api/maps?game=&physics=`, 2026-12-26). The names are the site's; where they do not fit in even tabs each tab is as wide as its name, and seven
   boards (Megapark) get smaller words.
 - Data: `GET https://easkaterecords.com/api/game?id=<skate-3|skate-2|skate-1|skate-it>` answers a game's spots and runs with their
   ranks in one go (54 KB packed); nothing of the player's goes out. main.cpp `fill_records` asks on a worker while the page is up and
