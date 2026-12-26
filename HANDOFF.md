@@ -22,6 +22,13 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+PLAYTEST 373976 (2026-12-26, CE main a93b9983; user: "make sure everything in main and build build build that playtest", "the skate1/2 phys btw
+  leave that out"). Replaces 463451 (entry below), which is release v.0.5.2.
+- Everything merged after 463451: the entries between this one and PLAYTEST 463451. Notes since V.0.5.2: build-dist\discord-373976.md.
+- Not in it: `skate1-2-physics` with its s12 branches, and `object-legs` adfce3fe (a marker return while he moves an object; not tested yet).
+- Joins 0.3.9 and 0.3.8 servers, as 463451. build-dist\playtest refreshed in place, signed (build-dist\sce-release-373976.sig). Not zipped, nothing pushed.
+- Checked: full tests on the same code 295 of 295 (the clothing fit tests with both discs), launcher 344 of 344, no build warnings, the .sig against both exes. The packed game itself, hidden and offline, from a folder of its own: University loads and plays for 5,000 frames, 0 validation messages, the picture is right.
+- NOT checked: a real Discord invite between two accounts, a demo download from the live site, the new launcher.exe by hand on a real screen.
 DISCORD INVITES, LEADERBOARD DEMOS, COMPARE AGAINST (2026-12-26, branch `discord-invites` on CE main 087d108b, worktree `.CLAUDE WORKSPACES\skate3-ce-tournament`,
   online session; user: "in a online session have the invite through discord do we have to do anything like reaching out to discord or can we just do it", "have the
   rpcs show the challenge your doing if your online or in PP", "allow a user to download a demo if it exists, and then if it does let the user also do compare
