@@ -36,7 +36,8 @@ LAUNCHER: NEW LOOK (2026-12-26, branch `launcher-redesign` on CE main 5d52581e, 
 - How: launcher/README.md. Colours in `assets/styles/main.qss`, one file per page in `assets/styles/pages`.
 - Checked: launcher tests 328 of 328 (new: the photo, Delete profile, the Reel's filters); pictures of every page at 960x620, 1280x800, 1920x1050 and
   at 125 / 150 % scaling; Controllers at 23 widths, nothing cut off; the pen with a mouse moved over it by a script.
-- NOT checked: a packed launcher.exe, the launcher by hand on a real screen, a controller by hand on the new Controllers page.
+- Checked too: a trial pack (launcher_onefile.spec) holds the new styles and icons and starts without an error, with no screen.
+- NOT checked: the launcher by hand on a real screen, a controller by hand on the new Controllers page.
 - State: committed on the branch, not merged, not pushed: waits for the user's "Merge it".
 EDIT SKATER: WHAT IS ON COMES FIRST (2026-12-25, branch `picked-first` on CE main 8be08494, side session "bug shi"; user: "make it so the
   edit skater selection thats picked always shows first if its multiselection like props show em all that are selected at the top").
