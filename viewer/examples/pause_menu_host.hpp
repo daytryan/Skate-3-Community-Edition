@@ -2752,6 +2752,7 @@ public:
         return it!=all.end()&&it->second.size()>2&&it->second[0]=='n'?std::atoi(it->second.c_str()+2):fallback;}
     // The mod page's Cutscenes switch (its "b:0|1" value; an older "n:" one counts too). On unless switched off.
     static bool party_cutscenes_on(){
+        if(const auto o=party_flag_overrides().find("cutscenes");o!=party_flag_overrides().end())return o->second; // a played demo's (--party-flag)
         const auto all=read_party_storage();const auto it=all.find("cutscenes");
         if(it==all.end()||it->second.size()<3)return true;
         return it->second[2]!='0';}
@@ -2859,6 +2860,10 @@ public:
         if(!available)pb_.close();}
     bool pb_available()const{return pb_available_;}
     void pb_mouse(std::optional<std::array<float,2>> at,bool down,float wheel){pb_.mouse(at,down,wheel);}
+    // ==== mouse ==== the screens over the game that take clicks as pad presses (menu_mouse below): the cursor shows on them (main.cpp)
+    bool pad_screen_open()const{
+        return party_start_active()||(throwdown_results_&&throwdown_results_->is_open())||(end_popup_&&end_popup_->is_open())
+               ||reward_summary_active()||milestone_unlock_active()||teammate_unlock_active()||freeskate_open();}
     // ==== mouse ==== (menu_mouse.hpp) the game's own menus by the mouse, from where their parts drew last frame: main.cpp before
     // frame(), the cursor in UI units (720 high), the buttons held, the wheel. Not under a typed entry, the Mods list or the PB overlay
     // (they have their own) or the Replay Editor (it reads the pad itself).
@@ -2870,8 +2875,7 @@ public:
         // works them; otherwise only a click on a button prompt's picture counts (X: its menu)
         const bool editor=replay_active()&&!render_over_editor_&&replay_editor_.screen&&!replay_editor_.studio_active();
         const bool prompts_only=editor&&!replay_popup_up();
-        pad_menu=editor||(!fe&&(pad_menu||(party_start_&&party_start_->is_open())||(throwdown_results_&&throwdown_results_->is_open())||(end_popup_&&end_popup_->is_open())
-                      ||reward_summary_active()||milestone_unlock_active()||teammate_unlock_active()||freeskate_open()));
+        pad_menu=editor||(!fe&&(pad_menu||pad_screen_open()));
         std::optional<std::array<float,2>> clip;
         if(at)clip=std::array{2.f*(*at)[0]/ui_width()-1.f,(*at)[1]/360.f-1.f};
         if((!fe&&!pad_menu)||typing()||mods_layout_.shown||random_picker_.open||pb_.is_open()||(replay_active()&&!render_over_editor_&&!editor)||(cas_open()&&create_skater_->pointer_on_slider())){ // (Edit Skater's colour bars: its own)
