@@ -506,13 +506,16 @@ class S3_OT_bake_lighting(bpy.types.Operator):
 
 
 def play_command(exe, blend):
+    """The player's game (gamedata beside it) starts as it always does, with its settings, on this map; a developer's build has none."""
+    if os.path.isdir(os.path.join(os.path.dirname(exe), "gamedata")):
+        return [exe, "--map", blend]
     return [exe, "retail", blend]
 
 
 class S3_OT_play(bpy.types.Operator):
     bl_idname = "s3.play"
     bl_label = "Play in Game"
-    bl_description = "Save this .blend and start the game on it"
+    bl_description = "Save this .blend and start the game on it, with all your game settings"
 
     def execute(self, context):
         exe = prefs.exe_path(context)

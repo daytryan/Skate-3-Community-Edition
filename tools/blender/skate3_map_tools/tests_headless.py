@@ -906,7 +906,47 @@ def play_in_game_messages():
         if saved is not None:
             os.environ["SKATE3_EXE"] = saved
     from skate3_map_tools import operators
-    assert operators.play_command("g.exe", "m.blend") == ["g.exe", "retail", "m.blend"]
+    exe = os.path.join(SCRATCH, "skate 3.exe")
+    assert operators.play_command(exe, "m.blend") == [exe, "retail", "m.blend"]     # a developer's build
+    os.mkdir(os.path.join(SCRATCH, "gamedata"))
+    assert operators.play_command(exe, "m.blend") == [exe, "--map", "m.blend"]      # the player's: "retail" would leave their settings out
+
+
+@test
+def overlay_follows_after_opening_a_map():
+    # (overlay.register() adds these in a window only; the map is opened again: this test comes last)
+    handlers = (bpy.app.handlers.depsgraph_update_post, bpy.app.handlers.load_post)
+    for handler in handlers:
+        handler.append(overlay.mark_dirty)
+    try:
+        bpy.ops.wm.open_mainfile(filepath=bpy.data.filepath)
+
+        def arrows():
+            return [[tuple(p) for p in pts] for colour, _w, pts in overlay._refresh(ctx())["lines"] if colour == overlay.SPAWN]
+        before = arrows()
+        spawn = next(o for o in ctx().scene.objects if export_map.role_of(o) == "spawn")
+        spawn.rotation_euler.z += math.radians(90.0)
+        ctx().view_layer.update()
+        grinds = overlay._state["grinds"]
+        assert arrows() != before, "the spawn's arrow did not turn with it"
+        assert overlay._state["grinds"] is grinds                       # no grind line can have changed: not found again
+
+        def move_ledge():
+            bpy.data.objects["Ledge"].location.x += 1.0
+            ctx().view_layer.update()
+            return overlay._refresh(ctx())["grinds"]
+        overlay._state["slow"] = False
+        moved = move_ledge()
+        assert moved is not grinds and moved[0] != grinds[0]
+        overlay._state["slow"] = True                                   # a heavy map: after a pause, not at every step
+        assert move_ledge() is moved and bpy.app.timers.is_registered(overlay._after_pause)
+        overlay._after_pause()
+        assert overlay._refresh(ctx())["grinds"][0] != moved[0]
+    finally:
+        overlay._stop_waiting()
+        for handler in handlers:
+            if overlay.mark_dirty in handler:
+                handler.remove(overlay.mark_dirty)
 
 
 @test
