@@ -29,7 +29,12 @@ COLOUR = {"diffuse", "diffuse2", "decal", "decal2", "transparent", "alpha", "mac
 DATA = {"lightmap", "chromaticity", "normal", "normal2", "decal_n", "specular", "specular2", "environment", "noise", "blurmask", "detail", "lookup"}
 SOFT = {"3aec13f1f17788e2", "23d37e0857e41e01", "77e8e712fb542a98",  # soft lights, a soft patch, hair on skin: the model makes hard edges
         # Skate 1: lamp glows, soft masks, the shine on a pipe
-        "5213ad5986246894", "3f7795965cdf6850", "981f4315b2e70b51", "1b316cd7b5179395", "670d64c4b3700d2f", "d5b92c6590cb4f4e", "7a46689180948c9b"}
+        "5213ad5986246894", "3f7795965cdf6850", "981f4315b2e70b51", "1b316cd7b5179395", "670d64c4b3700d2f", "d5b92c6590cb4f4e", "7a46689180948c9b",
+        # Skate 2: the same, clouds, faded small print
+        "4f4ac32e2930896a", "07c59c36c6fad850", "5ddd87d577330786", "120991a3b7cbc4dc", "3c14ed2d7ab53585", "ebb26dcab7a362fc", "fccd8c7bdedab1f5",
+        "facabdcb2d9a4402",
+        # Skate 2's clothes: flakes and smears on soft folds
+        "d21ab9843e3a358f", "e0d7dd3adf64cb87", "76be33f8ee8b57af", "e9ca73631994a2fa", "28e3fefa8b85a437", "e6053443b5eede6c"}
 PAD = 16
 TILE = 560  # (a 512 texture and its padding in one piece)
 
@@ -233,7 +238,7 @@ def run(args: argparse.Namespace) -> None:
     IDLE_PRIORITY_CLASS = 0x40
     ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(-1), IDLE_PRIORITY_CLASS)
     args.output.mkdir(parents=True, exist_ok=True)
-    todo = [p for p in sorted(args.input.glob("*.rgba")) if not (args.output / p.name).exists()]
+    todo = [p for p in sorted(args.input.glob("*.rgba")) if p.stem not in SOFT and not (args.output / p.name).exists()]
     wait_for_the_game(args.while_playing)
     model = load_model(args.model, args.while_playing) if args.model and todo else None
     checked = began = time.monotonic()
