@@ -22,7 +22,7 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
-CHALLENGE MAKER: THE SCORING BOUNDARY AS STRIPED WALLS (2026-12-27, branch `challenge-walls` on CE main 676e58d6, worktree
+CHALLENGE MAKER: THE SCORING BOUNDARY AS STRIPED WALLS (2026-12-27, MERGED into CE main, not pushed; branch `challenge-walls` on CE main 676e58d6, worktree
   `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session "CE New Mods"; user: "make the challenge makers bounding box render the like a hatched
   wall like striped that gets properly depthed so you know where the bounds is sitting yk").
 - The box was 12 thin lines, over everything while picked. Now its four walls have diagonal stripes, and walls and edges are hidden behind the
@@ -36,6 +36,24 @@ CHALLENGE MAKER: THE SCORING BOUNDARY AS STRIPED WALLS (2026-12-27, branch `chal
   the release build). How to run the editor hidden: --challenges-dir <scratch> --mod custom-challenges=on --menu-input
   "600:host=core:mods/custom-challenges.maker,640:right,710:down,740:select,920:lamp-pointer=1119/204/1,926:lamp-pointer=1119/204/0" (right: the
   next challenge; the last two click the Scoring Boundary row).
+BLENDER MAP ADD-ON 0.5.0: MALE SKATER FOR SCALE, SPAWN ARROWS, PLAY IN GAME (2026-12-27, MERGED into CE main, not pushed; branch `blender-map-skater` on CE main 577405ba, worktree `.CLAUDE WORKSPACES\skate3-ce-blender-plugin`;
+  user: "we need a base character, so people get a idea of scale add a button that returns the male player, just pack it into the addon its chill")
+- Add panel > Male Skater (for scale): the game's default male, 1.77 m, one still mesh, at the 3D cursor. Role Ignore and off for rendering: not in the
+  exported map, no grind lines, no shadow in Bake Lighting. docs/CUSTOM_MAPS.md "Building the map".
+- He is in the add-on's zip, never in the repo: `skate3_map_tools/data/skater.blend` (ignored), made by tools/blender/build_map_skater.py from the cosmetic kit's
+  data/skaters.blend; build_cosmetic_kit.ps1 runs it. After the merge that file must be in the checkout the playtest is made from (copy it from the worktree):
+  make_test_folder.py zips it and prints a line when it is missing.
+- Spawn arrows ("rotating spawn points doesnt update the arrow direction"): Blender drops an add-on's listeners when a file is opened, so the overlay stood still until
+  a setting changed. The listener is `persistent` now. As every edit then redraws, the grind line preview got quicker (Drydocks about 3 s to 22 ms) and, where it is slow,
+  waits for a pause. Exported maps are byte for byte the same (Drydocks, Zen Plaza, ExamplePlaza).
+- Play in Game ("loads into the map with none of your settings"): it started the game with `retail` first, a developer's start that skips `gamedata`. With `gamedata`
+  beside the exe it is `skate 3.exe --map <blend>` now: the player's own config.ini, profile and mods. A developer's build still gets `retail`.
+- `--map` is only the start's map now (playtest_layout.hpp take_start_map). Before, every later load took it again: in playtest 373976 Edit Skater after
+  `--map` reloads the custom map and the game ends ("CAS scene has no character bounds or set floor"). So this add-on needs a game built with this change.
+- Checked: tests_headless.py 20 of 20 in Blender 4.2 and in 5.2 (the exported map is the same with him in the scene). Arrows in a real 5.2 window, two maps.
+  playtest_layout tests pass with two new ones. main.cpp compiled and linked with playtest 373976's other objects: hidden, with a copy of the user's settings, `--map` loads
+  the map with their config, mods and saved skater, the skater picker opens and goes back to the map. NOT run: the full build and the whole ctest suite. The zip installed in throwaway Blender 4.2 and 5.2 profiles and the button pressed there; a picture in the
+  example map. NOT checked: build_cosmetic_kit.ps1 from start to end (only its new step, on the kit's shipped skaters.blend), a click in Blender's window.
 LEGS OFF WHILE HE MOVES AN OBJECT: RIDES, AND THE MARKER RETURN (2026-12-27, branch `object-legs` on CE main 577405ba, worktree
   `.CLAUDE WORKSPACES\skate3-ce-object-legs`, session s12-skate2; user, asked if Skate 3 shall switch his legs off too: "Yes, like retail")
 - The change itself is in main since d27291ad: Skate 3's own Update 82D44A10 switches off eleven parts in every tick he moves an object, CE had only the
