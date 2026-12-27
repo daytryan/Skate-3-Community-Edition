@@ -38,8 +38,11 @@ CLASSIC LOOK (PULL REQUEST 8) AND CLASSIC EFFECTS IN VIDEO SETTINGS (2026-12-27,
   Its camera is safe for demos: a tick that reads the camera's direction keeps it in the demo.
 - Checked: full build; ctest 302 of 302 with SKATE1_DATA and SKATE2_DATA set, none skipped (the pull request's joint_pass_candidate, game_volume and video_writer_tests
   failures on the author's PC do not happen here); the launcher's test_game_settings.py 13 of 13. classic_look, other_settings, mods_builtin have the switch's own checks.
-- Not checked yet: the switch in the running game (on / off pictures on both old maps, the graphics card's time): hidden runs wait for the user's game to close. AMD /
-  Intel cards, online and Skate 2's DLC maps are not checked by anyone (the author says so too).
+- Seen in the running game (hidden runs, the user's picture settings, RTX card): the row in Video Settings, switched live and saved, on Skate 1's and Skate 2's maps; no
+  validation message. Graphics card at 2560x1440: Skate 1's map 1.13 -> 1.52 ms, Skate 2's 1.11 -> 1.08 ms (no cost). A skater who stands still on Skate 1's map looks nearly
+  grey: that is the disc's own value (near greyscale 0.85 at intensity 0, 0.06 at 1 m/s, 0 from about 3 m/s), and riding brings the colours back.
+- To picture that row in a hidden run: `screen=GameSettings`, then down / select as a player; `host=core:video/graphics` opens the page without drawing it.
+- Not checked by anyone: AMD / Intel cards, online, Skate 2's DLC maps; the bail effects and HDR were not looked at here.
 HD TEXTURE PACKS FOR SKATE 1 AND SKATE 2, SKATE 2'S FINISHED (2026-12-27, MERGED into CE main, not pushed; branch `hd-textures-skate12`, worktree
   `.CLAUDE WORKSPACES\skate3-ce-hd-textures`; user: "start on skate 1 and skate 2 make a separate sce files", "do the rest", "Yes, finish Skate 2", "Merge it")
 - One .sce per game, each opened by that game's own files alone; Skate 3's pack is as it was. City textures 4x, clothes, boards and heads 2x.
