@@ -22,7 +22,7 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
-SMOKEY'S CHALLENGES: FOUR SESSIONS FACED THE WRONG WAY (2026-12-27, branch `smokey-spawn-direction` on CE main 78803884, not merged; worktree
+SMOKEY'S CHALLENGES: FOUR SESSIONS FACED THE WRONG WAY (2026-12-27, MERGED into CE main as 6a517735 (user: "Merge it"), not pushed; branch `smokey-spawn-direction`; worktree
   `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, session "bug shi"; user: "alot of smokey maps spawn you facing the wrong direction i think his code
   like turns you after you spawn in so look for that, to make em correct theres one in rob fatansy factory on the roof thats wrong").
 - Cause: the comp menu turns nobody, the game does as he lands. TeleportPlayerNow 82DB8998 faces along the start's forward row without its y, or +Z when
