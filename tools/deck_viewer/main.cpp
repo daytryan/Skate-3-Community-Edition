@@ -3657,7 +3657,6 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         options.vsync = false; // uncapped frame rate (IMMEDIATE, else MAILBOX); --vsync caps it at the display refresh (FIFO)
         options.msaa_samples = 4; // light scene anti-aliasing; --no-aa or --msaa 1 turns it off
         options.map = argv[2];
-        for(int i=3;i+1<argc;++i)if(std::string_view(argv[i])=="--map")options.map=argv[i+1]; // ==== score parity ==== HOST test start in another map (DownTown.skate)
         // Sun, fog, colour grade and lighting come from the district's render_locations collection (university, downtown, industrial, skateschool);
         // an explicit --render-location below still wins. Unknown names keep the University defaults.
         { std::string district=options.map.stem().string();for(auto& c:district)c=static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -4640,7 +4639,6 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             else if(arg=="--board-model") { board_model=argv[++i]; explicit_board_model=true; }
             else if(arg=="--render-location"){options.shadow_location=argv[++i];explicit_render_location=true;}
             else if(arg=="--world") world_override=argv[++i];
-            else if(arg=="--map") ++i; // ==== score parity ==== read with argv[2] above
             else if(arg=="--spawn-ground") spawn_ground=true;
             else if(arg=="--game-data") options.game_big_dir=argv[++i];
             else if(arg=="--fe-audio") menu_options.decoded_fe_audio=argv[++i];
@@ -28511,6 +28509,7 @@ static int deck_viewer_main(int argc,char** argv){
             else{std::cout<<"LAST_POSITION start map "<<last->map<<" (last skated there)\n";arguments[2]=last->map;}
         }
     }
+    playtest_layout::take_start_map(arguments);
     if(arguments.size()>=3)try{if(const auto skater=launch_player_skater(arguments))arguments.insert(arguments.end(),{"--character",skater->string()});}
     catch(const std::exception& e){std::cerr<<"CAS_SAVE the saved skater is not used: "<<e.what()<<'\n';}
     for(;;){std::vector<char*> raw;for(auto& arg:arguments)raw.push_back(arg.data());std::optional<MapTravelRequest> next;
