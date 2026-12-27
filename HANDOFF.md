@@ -22,6 +22,19 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+LEADERBOARDS: EASY, NORMAL AND HARDCORE BOARDS (2026-12-27, MERGED into CE main (user: "Merge it"), not pushed; branch `records-difficulty`, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "Add them", when asked whether the game should get the site's new boards).
+- SKATE.RECORDS has Skate 3's physics as three since today: `skate-3` (Easy, every score so far), `skate-3-normal` and `skate-3-hardcore`.
+  X on the page goes through all three by the site's names, also while one has no score yet, and a Skate 1 or 2 spot has all its boards
+  on each (`RecordsPage::kSkate3`, `relist`, `categories` in viewer/examples/records_page.hpp; docs/rendering/PAUSE_MENU.md).
+- V.0.5.3 and older show such scores too, but as "Skate 3-hardcore Physics", in no fixed order, and a Skate 1 / 2 spot's Overall only.
+- The site picks a demo's board from its `physics` line (the difficulty at the start of the recording; one switched midway makes the demo
+  unverifiable). Tell the comp website session before that line changes.
+- Checked: the page's boards are the site's on all 20 pairs of game and physics; ctest `records_page_units`; pictures of the real menu drawn on
+  the processor, 16:9 and 4:3, with made-up Normal and Hardcore scores. Full build without a warning,
+  ctest 300 of 302 (collar_fit and waist_fit skipped: no Skate 1 / 2 discs).
+- NOT checked: the running game (the user was playing), a real Normal or Hardcore score (the site has none yet).
+
 AFK IN ONLINE LOBBIES, BY HAND OR AFTER 10 MINUTES (2026-12-27, MERGED into CE main (user: "Merge it"), not pushed; branch `online-afk`, worktree
   `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "add a way to set yourself to afk so when you set it you never join the challenge, and if you
   sit still for like 10 mins it marks you as afk and leaves the challenge only").
