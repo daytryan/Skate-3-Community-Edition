@@ -22,6 +22,24 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+SMOKEY'S CHALLENGES: FOUR SESSIONS FACED THE WRONG WAY (2026-12-27, branch `smokey-spawn-direction` on CE main 78803884, not merged; worktree
+  `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, session "bug shi"; user: "alot of smokey maps spawn you facing the wrong direction i think his code
+  like turns you after you spawn in so look for that, to make em correct theres one in rob fatansy factory on the roof thats wrong").
+- Cause: the comp menu turns nobody, the game does as he lands. TeleportPlayerNow 82DB8998 faces along the start's forward row without its y, or +Z when
+  that is no longer than 0.001. Fantasy (that roof), Community, Elementary and Parkade hold a row of -3e-7: the import made it -90 degrees, the game
+  faces 0. Fixed in tools/comp_sessions/import_comp_menu.py and the pack written again (1.2.1): only those four differ. The other 93 were right: every
+  start drawn from its world's files and looked at. research/modding/CUSTOM_CHALLENGES.md "The source".
+- Any Party Play game: a skater within 1 m of the start when a turn ended was left as he stood for the next one, turned round or not (apply_placement's
+  "already there" in party_play_host.hpp). A run now ends that rule, so every turn puts him on its start; a round reset still does it once.
+- A played Party Play demo takes its teleports from its file, no longer from the party it runs again: old demos of the four keep playing (without this one
+  of Fantasy differs from tick 167). research/DEMO_FILES.md.
+- Checked: party_play_host_ready's new part fails with the old rule and passes now; the four in the running game (pictures sent to the user); the turned
+  skater starts turn 2 at -88 degrees with one and with two players (before: 1); five demos made by the old game with the old pack, quick restarts
+  and two players among them, VERIFIED by the new one with the new pack; the launcher updates an installed 1.2.0 to 1.2.1.
+  ctest: party_play_host_ready and challenge_packs passed; the full suite on this branch still waits for its turn on the PC.
+- NOT checked: an online game. Both players need pack 1.2.1 there (its version is part of the game's key, as for every pack), so `Smokeys
+  Challenges.sce` has to be handed out again; the build makes it.
+
 CLASSIC LOOK (PULL REQUEST 8) AND CLASSIC EFFECTS IN VIDEO SETTINGS (2026-12-27, MERGED into CE main, not pushed; branch `classic-look` on CE main e1cd3950, worktree
   `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session "CE New Mods"; user: "remerge from main first so u get the new video settings thing / check this pr over and
   add the effects as a toggle in video settings").
