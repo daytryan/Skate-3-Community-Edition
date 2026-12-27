@@ -36,7 +36,7 @@ SMOKEY'S CHALLENGES: FOUR SESSIONS FACED THE WRONG WAY (2026-12-27, branch `smok
 - Checked: party_play_host_ready's new part fails with the old rule and passes now; the four in the running game (pictures sent to the user); the turned
   skater starts turn 2 at -88 degrees with one and with two players (before: 1); five demos made by the old game with the old pack, quick restarts
   and two players among them, VERIFIED by the new one with the new pack; the launcher updates an installed 1.2.0 to 1.2.1.
-  ctest: party_play_host_ready and challenge_packs passed; the full suite on this branch still waits for its turn on the PC.
+  Full build of 6fcb8b2a and ctest: 300 passed, 0 failed, 2 skipped (collar_fit and waist_fit want the discs' variables). Launcher tests: 346 passed.
 - NOT checked: an online game. Both players need pack 1.2.1 there (its version is part of the game's key, as for every pack), so `Smokeys
   Challenges.sce` has to be handed out again; the build makes it.
 
