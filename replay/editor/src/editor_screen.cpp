@@ -1265,7 +1265,7 @@ void EditorScreen::demo_list_popup(int page) { // HOST: Load Demo (EditorModel::
 }
 void EditorScreen::replay_list_popup(int page) { // HOST: Load Replay (EditorModel::replay_list / load_replay), five files a page
     const auto labels = model_.replay_list ? model_.replay_list() : std::vector<std::string>{};
-    if (labels.empty()) { open_popup({"ID_COMMON_OK"}, "#No saved replays yet. Save Replay in this menu (or Ctrl+S in the Advanced Editor) saves one.", nullptr, false); return; }
+    if (labels.empty()) { open_popup({"ID_COMMON_OK"}, "#No saved replays yet. Save... in this menu (or Ctrl+S in the Advanced Editor) saves one.", nullptr, false); return; }
     constexpr int kPage = 5;
     const int count = static_cast<int>(labels.size()), pages = (count + kPage - 1) / kPage;
     page = ((page % pages) + pages) % pages;
@@ -1383,25 +1383,43 @@ void EditorScreen::editor_menu() { // 0x82614F38 (title ID_REPLAYEDITOR_TITLE, d
     // Timeline; the stock editor ends with 7 Exit, or shows the quit popup when it has nothing else to offer.
     // HOST (Community Edition): rows of the port's own first: Render Video while the editor shows a played demo
     // (model_.render_video), Load Demo (model_.demo_list / load_demo); the stock editor then ends with Exit (the quit popup).
-    std::vector<std::pair<std::string, std::function<void()>>> host;
+    std::vector<std::pair<std::string, std::function<void()>>> host, group;
+    // HOST (user 2026-12-26: "make the ui for the X menu cleaner", picked from pictures): what is alike is one row that opens a short list, B
+    // back to the menu. A group of one is that row itself.
+    const auto grouped = [&](const std::string& name) {
+        if (group.size() == 1) host.push_back(group.front());
+        else if (!group.empty()) host.emplace_back("#" + name + "...", [this, name, group] {
+            std::vector<std::string> labels;
+            for (const auto& row : group) labels.push_back(row.first);
+            open_popup(std::move(labels), "#" + name, [this, group](int picked) {
+                if (picked < 0) editor_menu();
+                else group[static_cast<std::size_t>(picked)].second();
+            }, true);
+        });
+        group.clear();
+    };
     // ==== replay studio ==== the Advanced Editor on this recording (keyframes, mouse and keyboard, FX packs, projects)
     if (model_.open_advanced) host.emplace_back("#Advanced Editor", [this] { events.push_back("ReplayEditor: Advanced Editor"); model_.open_advanced(); });
     // HOST: Save Replay / Load Replay (TU3's Save Replay row needs a signed-in profile): .s3replay files, as the Advanced Editor's
-    if (model_.save_replay) host.emplace_back("#Save Replay", [this] {
+    if (model_.save_replay) group.emplace_back("#Save Replay", [this] {
         events.push_back("ReplayEditor: Save Replay");
         save_and_name("#Name Replay", model_.save_replay, model_.saved_replay, model_.rename_replay);
     });
-    if (model_.save_demo) host.emplace_back("#Save Demo", [this] { // (a demo is the pad of every tick: no cameras in it)
+    if (model_.save_demo) group.emplace_back("#Save Demo", [this] { // (a demo is the pad of every tick: no cameras in it)
         events.push_back("ReplayEditor: Save Demo");
         save_and_name("#Name Demo (ride only)", model_.save_demo, model_.saved_demo, model_.rename_saved_demo);
     });
-    if (model_.replay_list && model_.load_replay) host.emplace_back("#Load Replay", [this] { replay_list_popup(0); });
-    if (can_export()) host.emplace_back("#Quick Export", [this] { export_popup(); }); // ==== quick export ==== (not listed with nothing to write)
-    if (model_.render_video) host.emplace_back("#Render Video", [this] { events.push_back("ReplayEditor: Render Video"); model_.render_video(); });
-    if (model_.export_blend) host.emplace_back("#Export to Blender", [this] { events.push_back("ReplayEditor: Export to Blender"); model_.export_blend(); });
-    if (model_.demo_list && model_.load_demo) host.emplace_back("#Load Demo", [this] { if (model_.open_demo_folder) model_.open_demo_folder(-1); demo_list_popup(0); });
-    if (model_.validate) host.emplace_back("#Validate", [this] { events.push_back("ReplayEditor: Validate"); model_.validate(); });
-    if (model_.view_inputs) host.emplace_back("#View Inputs", [this] { events.push_back("ReplayEditor: View Inputs"); model_.view_inputs(); });
+    grouped("Save");
+    if (model_.replay_list && model_.load_replay) group.emplace_back("#Load Replay", [this] { replay_list_popup(0); });
+    if (model_.demo_list && model_.load_demo) group.emplace_back("#Load Demo", [this] { if (model_.open_demo_folder) model_.open_demo_folder(-1); demo_list_popup(0); });
+    grouped("Load");
+    if (can_export()) group.emplace_back("#Quick Export", [this] { export_popup(); }); // ==== quick export ==== (not listed with nothing to write)
+    if (model_.render_video) group.emplace_back("#Render Video", [this] { events.push_back("ReplayEditor: Render Video"); model_.render_video(); });
+    if (model_.export_blend) group.emplace_back("#Export to Blender", [this] { events.push_back("ReplayEditor: Export to Blender"); model_.export_blend(); });
+    grouped("Export");
+    if (model_.validate) group.emplace_back("#Validate", [this] { events.push_back("ReplayEditor: Validate"); model_.validate(); });
+    if (model_.view_inputs) group.emplace_back("#View Inputs", [this] { events.push_back("ReplayEditor: View Inputs"); model_.view_inputs(); });
+    grouped("Check Demo");
     const int first = static_cast<int>(host.size()); // the rows with a value start here; the game's own are the last ones
     std::vector<std::string> options, own{"#Exit"};
     if (skate_create) own = {"ID_REPLAY_EDITOR_REPLAY_MODE", "ID_REPLAY_EDITOR_RESET_TIMELINE_CURRENT_CHANNEL", "ID_REPLAY_EDITOR_RESET_TIMELINE"};
@@ -1638,6 +1656,7 @@ void EditorScreen::tick(const Pad& p) {
     if ((popup_screen && popup_screen->is_open()) || (help_screen && help_screen->is_open())) return;
     const bool dpu = v[DUp] > 0.5f, dpd = v[DDown] > 0.5f, dpl = v[DLeft] > 0.5f, dpr = v[DRight] > 0.5f; // cInput::GetState 74..77
     const auto clamp = [](float x, float lim) { return std::clamp(x, -lim, lim); };
+    const float side = mirrored ? -1.f : 1.f;
     switch (mode_) {
     case kPlay: camera_edit_active_ = false; refresh_cursor(); break;
     case kMoveStartEnd:
@@ -1663,7 +1682,7 @@ void EditorScreen::tick(const Pad& p) {
                 if (!setup_camera(CameraType::follow, false, false)) orbit_active_ = false;
             } else if (trigger_v_ != 0.f && orbit_active_) { orbit_active_ = false; end_setup(); }
             if (orbit_active_) {
-                cam_a_ = clamp(r[0] * 2.5f, 3.f); cam_b_ = clamp(r[1] * 2.5f, 3.f); cam_c_ = -clamp(l[1], 0.2f);
+                cam_a_ = clamp(side * r[0] * 2.5f, 3.f); cam_b_ = clamp(r[1] * 2.5f, 3.f); cam_c_ = -clamp(l[1], 0.2f);
                 cam_height_ = dpu ? 0.01f : dpd ? -0.01f : 0.f;
             }
         }
@@ -1673,7 +1692,7 @@ void EditorScreen::tick(const Pad& p) {
     case kEditOrbitCam:
     case kEditTripodCam: { // 82610C08 / inline: degrees per render frame, metres per frame
         const bool gate = mode_ == kEditTripodCam || (cursor_inside_take(take_));
-        cam_a_ = gate ? clamp(r[0] * 2.5f, 3.f) : 0.f;
+        cam_a_ = gate ? clamp(side * r[0] * 2.5f, 3.f) : 0.f;
         cam_b_ = gate ? clamp(r[1] * 2.5f, 3.f) : 0.f;
         cam_c_ = gate ? -clamp(l[1], 0.2f) : 0.f;
         cam_height_ = dpu ? 0.01f : dpd ? -0.01f : 0.f;
@@ -1683,9 +1702,9 @@ void EditorScreen::tick(const Pad& p) {
     case kEditGameCam: zoom_delta_ = dpr ? 0.5f : dpl ? -0.5f : 0.f; cam_height_ = 0.f; break;
     case kEditFreeCam: {
         free_g_ = clamp(r[1] * 2.5f, 0.8f) * 2.f;
-        free_f_ = clamp(r[0] * 2.5f, 0.8f) * 2.f;
+        free_f_ = clamp(side * r[0] * 2.5f, 0.8f) * 2.f;
         free_e_ = clamp(l[1], 0.2f);
-        free_d_ = clamp(l[0], 0.2f);
+        free_d_ = clamp(side * l[0], 0.2f);
         zoom_delta_ = dpr ? 0.5f : dpl ? -0.5f : 0.f;
         free_height_ = clamp(free_height_ + (dpu ? 0.015f : dpd ? -0.015f : 0.f), 0.2f);
         cam_height_ = free_height_;

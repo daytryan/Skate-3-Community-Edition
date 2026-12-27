@@ -81,7 +81,10 @@ inline constexpr std::array<ManualVariant, 1> kManualVariants{{
     {"ots_indu_02_ol", "#Rock Blocks (Manual)", "#Rock Blocks (Revert)"}}};
 inline std::string_view base_challenge(std::string_view name) { return name.ends_with(kManualSuffix) ? name.substr(0, name.size() - kManualSuffix.size()) : name; }
 
-inline std::array<std::vector<sa::PartyPlaySetupScreen::Location>, 4> locations(const std::filesystem::path& big_dir) {
+// `starts` (==== location photos ====, a challenge list): each game's row by its name with the start of its first round and the way
+// that locator faces, the online-only Hall of Meat Spots (type 31) too, which Party Play does not list.
+inline std::array<std::vector<sa::PartyPlaySetupScreen::Location>, 4> locations(const std::filesystem::path& big_dir,
+                                                                                std::map<std::string, sa::PartyPlaySetupScreen::Location>* starts = nullptr) {
     std::array<std::vector<sa::PartyPlaySetupScreen::Location>, 4> out;
     try {
         const auto lower = [](std::string s) { for (auto& ch : s) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch))); return s; };
@@ -89,11 +92,11 @@ inline std::array<std::vector<sa::PartyPlaySetupScreen::Location>, 4> locations(
         try { packs = sa::find_dlc_bigs(); } catch (const std::exception&) {}
         const sm::ChallengeDatabase db(big_dir / "db.big", packs);
         // every global locator by "<stream dir>/<name>" (lower case)
-        std::map<std::string, std::array<float, 3>> located;
+        std::map<std::string, std::array<float, 4>> located; // x, y, z, heading (radians)
         const auto add = [&](const std::string& stream_dir, std::span<const std::uint8_t> bytes) {
             try {
                 for (const auto& l : sa::parse_arena_locations(bytes))
-                    located.emplace(lower(stream_dir) + "/" + lower(l.name), std::array<float, 3>{l.rows[3][0], l.rows[3][1], l.rows[3][2]});
+                    located.emplace(lower(stream_dir) + "/" + lower(l.name), std::array<float, 4>{l.rows[3][0], l.rows[3][1], l.rows[3][2], std::atan2(l.rows[2][0], l.rows[2][2])});
             } catch (const std::exception&) {}
         };
         std::error_code ec;
@@ -135,11 +138,23 @@ inline std::array<std::vector<sa::PartyPlaySetupScreen::Location>, 4> locations(
             // (Hawaii Five-Up, C9AC65847AD93360), which TU3's list leaves out, is listed too: CE has no career to play it in (user 2026-12-17)
             if (c.key == 0xBCD6C7518FC76F57ull) continue;
             const auto event = std::find(types.begin(), types.end(), c.type);
-            if (event == types.end()) continue;
+            if (event == types.end() && !(starts && c.type == 31)) continue;
             std::string stream;
             if (const auto* w = attrib.find_collection(world_class, c.world_key))
                 if (const auto f = attrib.resolve_field(*w, stream_field); f && f->value && f->value->is_text()) stream = f->value->text();
             if (stream.empty()) continue; // a template
+            if (starts) {
+                std::string first = c.start_locator;
+                if (c.type == 32) try { if (const auto self = db.data(c)) if (const auto spots = self->field("StartLocationRotation"); spots && !spots->items.empty() && !spots->items[0].s.empty()) first = spots->items[0].s; } catch (const std::exception&) {}
+                auto at = located.find(lower(stream) + "/" + lower(first));
+                if (at == located.end()) at = located.find(lower(stream) + "/" + lower(c.start_locator));
+                if (at != located.end()) {
+                    char text[96];
+                    std::snprintf(text, sizeof text, "%.3f,%.3f,%.3f", at->second[0], at->second[1], at->second[2]);
+                    (*starts)[c.name] = {c.name, c.title_id, stream, text, at->second[3]};
+                }
+                if (event == types.end()) continue;
+            }
             std::string start;
             if (const auto it = located.find(lower(stream) + "/" + lower(c.start_locator)); it != located.end()) {
                 char text[96];
@@ -598,6 +613,7 @@ public:
         round_plan_ = tweaks::round_plan(*self_, static_cast<int>(players_.size()), round_choice); // ==== Better Party Play ====
         skip_serial_ = 0; countdown_skips_ = 0; // a new context counts its countdowns from 0
         ready_hold_ = false; ready_entry_ = ~0ull; // ==== Better Party Play ==== the 1-Up ready screen: none up in a new context
+        fast_reset_ = false; spawn_hold_pending_ = false; // nor a round reset still going on
         manuals_.fill(manuals_rule_.value_or(true)); // ==== manuals connect ==== the activity starts: every player's row takes the rule
         manual_in_.fill(false); // ==== manual boxes ==== the counts start at 0: a skater already inside enters on the next test
         sm::register_challenge_natives(*runtime_, *this, *context_);
@@ -638,6 +654,9 @@ public:
     // hall_of_meat / skate do, between turns), so the switch had nothing to switch there (user 2026-12-08: "the press a to start
     // toggle doesnt work in 1 up"). HOST: the host asks for the same ready screen itself.
     bool ready_1up = false;
+    // ... and for a run a round reset (LB + D-pad Up) starts again, as the other games' graphs ask there (user 2026-12-25: "the press a
+    // to start screen on 1ups is broken again"). false only for a played demo recorded before it: its resets have no ready events.
+    bool ready_1up_reset = true;
     // ==== Better Party Play ==== (set before start()) the mod page's Names: player i's name where it is not "" (else "Player N")
     std::array<std::string, 4> names;
     // GO! for main.cpp's countdown HUD: once per removed 3-2-1 (kept back while the 1-Up ready screen holds the run: it shows after A).
@@ -647,6 +666,9 @@ public:
     }
     // The host's own 1-Up ready screen is up: the graph is held (no timers, no messages) until A (post "hudcomplete").
     bool ready_held() const { return ready_hold_; }
+    // Whether the pad's A may answer the ready screen now (HOST, tweaks::kReadyGuardUpdates). The other games' screens: as ever. A
+    // played demo's and a TAS run's answers do not ask (post "hudcomplete").
+    bool ready_takes_a() const { return !ready_hold_ || ready_after_reset_ || ready_updates_ >= tweaks::kReadyGuardUpdates; }
     // The skater stays put while a turn is set up and counted in (TU3 pins him with AI.PinAI / the countdown; 1-Up pins only at the
     // game's start, so after a round reset the port's skater could roll during setup_run): with the mod on, held through setup_run
     // and countdown in every event, as through the graph's own pin.
@@ -856,9 +878,9 @@ public:
             if (!playing) fast_reset_left_play_ = true; // the graph has left the run (its restart / setup_run took effect)
             // the skipped countdown's spawn hold runs its full time, and so does a 3-2-1 the mod keeps ("3-2-1 Countdown" on)
             if (fast_reset_left_play_) tweaks::fast_forward(*runtime_, tweaks::fast_forward_keep(*context_, skip_serial_, countdown));
-            if ((fast_reset_left_play_ && playing) || ++fast_reset_frames_ > 900) { fast_reset_ = false; log.push_back("PARTY_PLAY round reset: playing again after " + std::to_string(fast_reset_frames_) + " updates (Better Party Play)"); }
+            if ((fast_reset_left_play_ && playing) || (!ready_hold_ && ++fast_reset_frames_ > 900)) { fast_reset_ = false; log.push_back("PARTY_PLAY round reset: playing again after " + std::to_string(fast_reset_frames_) + " updates (Better Party Play)"); }
         }
-        if (ready_hold_) { drain(); return; } // ==== Better Party Play ==== the 1-Up ready screen is up: the run waits (its timers too)
+        if (ready_hold_) { ++ready_updates_; drain(); return; } // ==== Better Party Play ==== the 1-Up ready screen is up: the run waits (its timers too)
         update_nis();
         gameplay(t);
         runtime_->tick();
@@ -883,13 +905,16 @@ public:
                           std::to_string(round_plan_.rounds_done) + " (Better Party Play)");
         // ==== Better Party Play ==== "Press A to Start" in 1-Up (ready_1up): the ready screen as the other games' graphs ask for it
         // between turns ("Round N / Player N ready!"), here at each run's countdown (the player on show is the one to run, already at
-        // the round's start), every player count, not after a round reset (LB + D-pad Up answers the others' screens too). Asked in
+        // the round's start), every player count, after a round reset too (ready_1up_reset). Asked in
         // the update the countdown starts, after the 3-2-1's removal, so a screen answered at once (TAS) leaves every update as it
         // was; while it is up the graph is not updated (tick's top), so the 3-2-1 or GO!'s hold starts after A.
-        if (ready_1up && better && tweaks::is_1up(*context_) && !fast_reset_ && !runtime_->failed() && runtime_->state() == "countdown" &&
-            runtime_->state_entries() != ready_entry_) {
-            ready_entry_ = runtime_->state_entries();
+        // One question per countdown entry, on or off (the switch turned on in the middle of a countdown: from the next run on).
+        const bool run_starts = !runtime_->failed() && runtime_->state() == "countdown" && runtime_->state_entries() != ready_entry_;
+        if (run_starts) ready_entry_ = runtime_->state_entries();
+        if (run_starts && ready_1up && better && tweaks::is_1up(*context_) && (ready_1up_reset || !fast_reset_)) {
             ready_hold_ = true;
+            ready_updates_ = 0;
+            ready_after_reset_ = fast_reset_;
             context_->results.dialog = "press_a";
             context_->results.press_a_player = std::max(0, shown_) + 1;
             context_->results.press_a_round = round_plan_.rounds_done + 1;
@@ -1340,6 +1365,7 @@ private:
     tweaks::RoundPlan round_plan_; // ==== Better Party Play ==== solo 1-Up / a chosen round (tweaks::follow_rounds)
     bool endless_ = false, end_pending_ = false, end_taken_ = false; // ==== Better Party Play ==== Infinite Rounds (a Spot Battle)
     int skip_serial_ = 0, countdown_skips_ = 0; // the 3-2-1 removed in tick (StartCountdown serial), GO! still to show
+    bool ready_after_reset_ = false; int ready_updates_ = 0; // that screen: after a round reset; the updates it has been up
     bool ready_hold_ = false; std::uint64_t ready_entry_ = ~0ull; // ==== Better Party Play ==== the 1-Up ready screen up; the countdown entry it was asked for
     // ==== Better Party Play ==== one spawn per turn setup. RECOVERED (the graphs, headless lab): a turn's setup moves the players in
     // steps: every player to the waiting spot, then the active one to the start (AI.RepositionAI), and Spot Battle / Hall of Meat's

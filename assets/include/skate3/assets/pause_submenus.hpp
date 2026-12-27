@@ -11,6 +11,7 @@
 #include "skate3/assets/native_challenge_status_save.hpp"
 #include <array>
 #include <functional>
+#include <map>
 #include <optional>
 #include <span>
 #include <vector>
@@ -108,6 +109,11 @@ public:
     // ==== online ==== HOST: Spectate (the Skate 2 Rust port's Player List > Spectate; code 20, "#Spectate"), listed for a player this
     // returns true for (the game can show his view: he is not in a round of this game, his frames are arriving). Unset: not offered.
     std::function<bool(const Player&)> can_spectate;
+    // ==== custom textures ==== HOST (user 2026-12-27: "a way online in the player list to disable custom textures, cause people have so many
+    // and it lags there game"): whether a player's are drawn (id 0: everyone's), and the switch, which A, left and right turn on their row (the
+    // list's last one for everyone, one in a player's sub-menu for that player) with the menu left open. Unset: no such rows.
+    std::function<bool(std::uint64_t)> custom_textures;
+    std::function<void(std::uint64_t, bool)> set_custom_textures;
     // What the player chose to do to someone (TU3's action codes: 5 Kick, 9 Make Host; HOST: 20 Spectate, 21 Spawn on Player, listed with Spectate). The host takes it and closes the menu.
     struct Action { int code = 0; std::uint64_t id = 0; std::string name; };
     std::optional<Action> take_action() { return std::exchange(action_, std::nullopt); }
@@ -119,9 +125,15 @@ protected:
     bool on_input(FeInput) override;
     std::optional<AptValue> native(std::string_view object, std::string_view method, std::span<const AptValue> args) override;
 private:
+    static constexpr int kTextures = 22; // HOST action code: the Custom Textures row of a player's sub-menu
+    std::uint64_t textures_of() const; // whose switch the open list's row is (0: everyone's)
+    int textures_row() const;          // that row's place in the open list (-1: none)
+    std::string textures_text() const;
+    void switch_textures();
     std::vector<Player> rows_;
     std::vector<int> actions_;
     int level_ = 0, selected_ = 0;
+    bool textures_chosen_ = false; // A on that row: switched once the movie's frame is over (update)
     // HOST: the movie shows the sub-menu (GoToSubMenu sent, no GoToRootMenu since). An action (Kick, Make Host, Spectate) closes the
     // pause menu from the sub-menu, so the next open sends GoToRootMenu before InitList (else both lists draw over each other).
     bool movie_sub_ = false;
@@ -252,58 +264,9 @@ public:
     OptionsScreen(std::shared_ptr<const AptMovieContext>, const CrossbarTables&, GameSettings&,
                   std::string name = "GameSettings", std::string initial_host_screen = {});
     void set_video_calibration(VideoCalibrationScreen* screen) { calibration_ = screen; }
-    void set_fps_counter(bool enabled, std::function<void(bool)> save) {
-        fps_counter_ = enabled;
-        save_fps_counter_ = std::move(save);
-    }
+    // HOST: the FPS counter is on (Video Settings > Frame Rate > FPS Counter): the pause menu's host draws it
+    void set_fps_counter(bool enabled) { fps_counter_ = enabled; }
     bool fps_counter() const { return fps_counter_; }
-    // ==== colour grade toggle ==== HOST: Video Settings > Colour Grade (the map's colour cube), after FPS Counter
-    void set_colour_grade(bool enabled, std::function<void(bool)> save) {
-        colour_grade_ = enabled;
-        save_colour_grade_ = std::move(save);
-    }
-    bool colour_grade() const { return colour_grade_; }
-    // ==== performance mode ==== the Performance Mode row after Colour Grade (render/host_sky.hpp host_performance_mode): `apply`
-    // runs on each change (it switches the renderer and saves the choice).
-    void set_performance_mode(bool enabled, std::function<void(bool)> apply) {
-        performance_mode_ = enabled;
-        save_performance_mode_ = std::move(apply);
-    }
-    bool performance_mode() const { return performance_mode_; }
-    // ==== field of view ==== HOST: Video Settings > Field of View after Performance Mode, a percent of the game's camera FOV
-    // (min..max in `step`s, shown "100%"); `apply` runs on each change (the host sets the camera and saves it). No setter: no row.
-    void set_fov_percent(int percent, int min, int max, int step, std::function<void(int)> apply) {
-        fov_min_ = min; fov_max_ = max; fov_step_ = step;
-        fov_percent_ = std::clamp(percent, min, max);
-        save_fov_percent_ = std::move(apply);
-    }
-    int fov_percent() const { return fov_percent_; }
-    // ==== resolution ==== HOST: Video Settings > Resolution and Resolution Scale after Performance Mode. Resolution: `labels` (the
-    // host's list, "Native" first) and the one picked; Resolution Scale: a percent min..max in `step`s, shown "100%". `apply` runs on
-    // each change (the host sets the renderer and saves it). No setter: no row.
-    void set_resolution(std::vector<std::string> labels, int index, std::function<void(int)> apply) {
-        resolution_labels_ = std::move(labels);
-        resolution_index_ = resolution_labels_.empty() ? 0 : std::clamp(index, 0, static_cast<int>(resolution_labels_.size()) - 1);
-        save_resolution_ = std::move(apply);
-    }
-    int resolution_index() const { return resolution_index_; }
-    void set_resolution_scale(int percent, int min, int max, int step, std::function<void(int)> apply) {
-        scale_min_ = min; scale_max_ = max; scale_step_ = step;
-        scale_percent_ = std::clamp(percent, min, max);
-        save_resolution_scale_ = std::move(apply);
-    }
-    int resolution_scale() const { return scale_percent_; }
-    // ==== anti-aliasing ==== HOST: Video Settings > Anti-Aliasing after Resolution Scale (moved from Mods > Other, user 2026-12-11):
-    // `labels` (Off, 2x, 4x, 8x: the levels the GPU takes), the one picked and the one this map's renderer runs: a pick that differs
-    // shows "(next map)" (the renderer is built with it). `apply` runs on each change (the host keeps and saves it). No setter: no row.
-    void set_anti_aliasing(std::vector<std::string> labels, int index, int running, std::function<void(int)> apply) {
-        aa_labels_ = std::move(labels);
-        const int last = aa_labels_.empty() ? 0 : static_cast<int>(aa_labels_.size()) - 1;
-        aa_index_ = std::clamp(index, 0, last);
-        aa_running_ = std::clamp(running, 0, last);
-        save_anti_aliasing_ = std::move(apply);
-    }
-    int anti_aliasing_index() const { return aa_index_; }
     bool free_play = false;     // Video Settings picks screen 6 (free skate) instead of 4 (career)
     bool a_held = false;        // HOST: A is down this frame (the host sets it): a host row's `held` (host_settings.hpp)
     bool input(FeInput) override;
@@ -322,6 +285,7 @@ public:
     using GridCell = SettingsGridCell; // settings_grid.hpp (the Party Play setup page draws the same way)
     using Grid = SettingsGrid;
     std::optional<Grid> grid() const;
+    std::optional<SettingsTabs> tabs() const; // ==== settings tabs ==== what the host draws while such a page is current (a popup over it or not), else nothing
     bool side_bar_open() const; // ==== side bar ==== the current host screen is a side bar (a popup over it or not)
     // ==== mods list ==== A host screen with `mod_list` (host_settings.hpp, Game Settings > Mods) is drawn by the HOST as cards or an icon
     // grid: what it draws while that screen is current (nothing over it), else nullopt. Up / down (and left / right in the grid) move the
@@ -346,6 +310,13 @@ private:
     const HostSettingsScreen* grid_screen() const; // the current host screen when it is a grid and nothing is over it
     bool grid_input(FeInput);
     int grid_selection_ = 0;
+    // ==== settings tabs ==== the current host screen when it is a page of such a menu, its tabs (host_settings().screens indices), the row the
+    // cursor is on (-1: none can be lit) and each page's last one, by its key (the pause menu's columns keep theirs too)
+    const HostSettingsScreen* tabs_screen() const;
+    std::vector<int> tab_pages(const HostSettingsScreen&) const;
+    int tab_cursor(const HostSettingsScreen&) const;
+    bool tabs_input(FeInput);
+    std::map<std::string, int> tab_cursors_;
     const HostSettingsScreen* mod_list_screen() const; // ==== mods list ==== the current host screen when it is the Mods list and nothing is over it
     bool mod_list_input(FeInput);
     bool mod_list_move(int next, bool sound);  // to entry `next` if it can be highlighted
@@ -369,21 +340,6 @@ private:
     std::string initial_host_screen_;
     VideoCalibrationScreen* calibration_ = nullptr;
     bool fps_counter_ = false;
-    std::function<void(bool)> save_fps_counter_;
-    bool colour_grade_ = true;
-    std::function<void(bool)> save_colour_grade_;
-    bool performance_mode_ = false;
-    std::function<void(bool)> save_performance_mode_;
-    int fov_percent_ = 100, fov_min_ = 70, fov_max_ = 130, fov_step_ = 5;
-    std::function<void(int)> save_fov_percent_;
-    std::vector<std::string> resolution_labels_; // ==== resolution ====
-    int resolution_index_ = 0;
-    std::function<void(int)> save_resolution_;
-    int scale_percent_ = 100, scale_min_ = 50, scale_max_ = 200, scale_step_ = 5;
-    std::function<void(int)> save_resolution_scale_;
-    std::vector<std::string> aa_labels_; // ==== anti-aliasing ====
-    int aa_index_ = 0, aa_running_ = 0;
-    std::function<void(int)> save_anti_aliasing_;
     int screen_ = 0, selection_ = -1; // Options +68 / +72
     std::vector<int> host_stack_; // HOST: the screens a mod system screen was opened from (B returns to the last)
     bool direct_ = false; // HOST: opened on a host screen (open_on): B there closes the screen

@@ -469,6 +469,9 @@ Labels: R recovered from the game's data (tests: cas_dlc_tests), V seen in the g
   most pants have none and cover the legs), so removing the pants outright would leave no lower body; the entry puts on the white
   retro shorts (a0e50e9ccc8ba75b / 00000c7f03e38817 male, ddc34edd2879190d / 000023ad03e38817 female), which is what TU3 shows for the
   lower-body tattoo view (sub_825FB8C8, `toggle_pants`). Shoes have none.
+- Fixed 2026-12-25: that view lost the colour picked for the pants, for good. The shorts start in their own colours (HOST, `wear` clears the
+  colour of an item tinted whole, since 7cb391f3), and only the pants themselves were kept; `FeState::saved_pants_colour` keeps the colour
+  too. Every way out goes through `toggle_pants` (B, A, X, pulled out, a screen opened anew: ink_menu). The top's colour was never lost.
 - Not done: tinting the undershirt (the Colour rows still tint the top only); a long-sleeve T-shirt's picture lands on the short-sleeve
   mesh, so its sleeve part is not shown (the sleeves under a long-sleeve jacket are covered anyway).
 
@@ -487,7 +490,7 @@ Labels: R recovered from the game's data (tests: cas_dlc_tests), V seen in the g
   the necklaces: colour slots 18 / 19). `CasLiveSkater` keeps a part's geometry per model and slot name (its material is named after the
   slot). Online looks take the lines as they are (names allow `_`). `corrected_record` drops the extras of a slot Correct emptied (a top with
   IsNecklaceRemoved takes every necklace off). `CasSession::built` wears a previewed ring / necklace with the others.
-- H (UI): the Rings and Necklaces lists keep their order and the list stays open: A turns the highlighted item on (check mark) or off, the
+- H (UI): the Rings and Necklaces lists stay open and in order ("What is on comes first" below): A turns the highlighted item on (check mark) or off, the
   Remove Item entry takes off every one, the skater previews a highlighted item that is not worn (not the one just turned off), X opens
   Edit Clothing (the colour rows of the slot) and A there returns to the list with its camera / body; the button strip shows
   X Colour / A Toggle / B Back (`update_logo_footer`, as Custom Logos' X / Y).
@@ -577,8 +580,8 @@ other game's `createacharacter.big` is read in place (an extracted folder or the
   (out alpha = the diffuse alpha, its "transparency" map is the same texture); Skate 3 masks them with an alpha map: the cut x2.5 as the mask, the colour turned
   grey (the Color row tints it, user: "just modify the texture at runtime so its desaturated"), and the cut is in the masked list, so a card's shadow is cut out
   (they cast solid shadows before).
-- H (fit). `fit_skate1_headwear`: Skate 3's skull is taller and wider than Skate 1's (top y 1.758 vs 1.744, x +-0.084 vs +-0.077), so Skate 1 hair and hats are
-  widened x1.09 and stretched up from the brow (y 1.60) to Skate 3's crown. A Skate 2 / Skate 1 top is fitted over Skate 3's body (`fit_garment`; a first
+- H (fit). `fit_skate1_headwear`: Skate 3's skull is taller and wider than Skate 1's (top y 1.758 vs 1.744, x +-0.084 vs +-0.077), so Skate 1 hair (and, until
+  2026-12-25, hats: "Skate 1's hats on Skate 3's head" below) is widened x1.09 and stretched up from the brow (y 1.60) to Skate 3's crown. A Skate 2 / Skate 1 top is fitted over Skate 3's body (`fit_garment`; a first
   version, one push 6 mm outside the undershirt at its fattest after the user's "pad through shape key ... at the fattest", made a normal skater's tops
   balloon: "the shapekeys expand thing it doesnt work it looks goofy asf find a better way", and the arms were not part of the body: "clipping on the
   arms"). The body is Skate 3's undershirt, the arms the top's ArmModelRequired asks for and a pair of its jeans; the top is kept 3 mm outside them at the
@@ -631,8 +634,8 @@ other game's `createacharacter.big` is read in place (an extracted folder or the
   both UV sets on one texel of solid strands in the cut's own map (`skate1_scalp_uv`: the middle of its largest opaque patch, the grey nearest the
   strands' mean; Skate 3's hair programs read the cut-out through TEXCOORD_1, so the second UVs must move too): the layer Skate 1 had painted (user
   picked it: "1 if it's closer to the game"). Earlier versions: a corner of the map painted solid (the cards that use that corner showed as dark
-  squares around an afro); the cards lying on the head copied onto it (the front, where the cards stand off the head, stayed bare). A Skate 1 belt sits at Skate 1's waist and Skate 3's jeans can hide it (user: fine,
-  "I believe that's how it would be in skate 1").
+  squares around an afro); the cards lying on the head copied onto it (the front, where the cards stand off the head, stayed bare). A Skate 1 belt sits at Skate 1's waist (it is laid on the
+  trousers worn since 2026-12-25: "Waists" below).
 - H (pictures of Skate 1's items; user 2026-12-01: "render the icons for the skate 1 items using the existing render thing for cosmetics, make sure the graphics
   overhaul is off", then "I'm ok with packing these icons directly into the exe ... we're not distributeding actual skate 1 IP just a image of what it looks like
   in-game, so ye put it in the repo"). Skate 1's disc has no pictures for its clothes. Its tops, pants, hats, glasses, shoes and decks (1,620 pictures) were
@@ -646,8 +649,8 @@ other game's `createacharacter.big` is read in place (an extracted folder or the
   part table has the Belt slot (PARTSLOT 19) and no menu for it, so the list is a HOST option (kOptions 121 "#Belts", filter `f_belts`, the legs' camera), the slot
   nullable (a Remove Item entry), recolourable (colour slot 21, `belt_colour_slot`: the colour rows, hex tint) and saved with the skater (SKATER.P holds the slot).
   Everything else Skate 2 / Skate 1 have maps onto an existing Skate 3 list; their hair and body skins are the ones not offered. Checked in a hidden run: the list
-  (title, the six belts by their texture, Remove Item, Y Filter) and a belt built into the skater (CAS_PARTS built 9 parts); a Skate 1 belt sits at Skate 1's waist,
-  so Skate 3's thicker jeans can hide it (not seen on the skater in that run).
+  (title, the six belts by their texture, Remove Item, Y Filter) and a belt built into the skater (CAS_PARTS built 9 parts); a Skate 1 belt sits at Skate 1's waist
+  (Skate 3's thicker jeans hid parts of it until "Waists" below).
 - H (men's legs): Skate 3's male legs are "knee" / "thigh" and the "... down" ones the women's; a man's short pants of Skate 2 / Skate 1 name the male ones
   (`add_foreign_parts`), else the legs vanish below the shorts.
 - Checked (hidden runs, `--hidden --mute-audio`, scratch profile): the Y popup (rows, A / left-right, live lists, last source stays on), Skate 2 tee, cap, shoes,
@@ -846,6 +849,43 @@ the Props row (create_skater.cpp option 123). Test: `skate3_foreign_cosmetics_te
 - Not done / known: marquee hair has no hat-hair twin (it is pressed in under the hat instead: "A marquee cut under a hat" below); LEFT_PROP has no item; a man's prop on a woman sits in her hand by her bind
   (not pictured); the props do not animate (no TU3 clip holds them on the riding skater).
 
+## Skate 1's shirts: torn collars, bulges at the waist (HOST, 2026-12-25; user, with a picture: "can u fix the collar on the skate 1 shirts asap", "at the waist on a lot of the skate1 shirts it kinda bulges out under the arms")
+The picture's shirt: `shirt_buttonup_slvl_fc`, `volcom_lb02`: light blue, brown stripes. Edit Skater's orange light makes it cream; the "blue" patches are its own colour in shadow.
+- Proof that our fit did it, not the asset: with `SKATE3_NO_FIT=1` the collar is whole and sharp (Skate 1's mesh, map and UVs are fine; no cut-out), with
+  `SKATE3_NO_REWEIGHT=1` it stays torn. All Skate 1 tops and most of Skate 2's had it.
+- Collars. Cause: `fit_garment` pushes each point along its OWN normal and spreads the amount, not the direction. A collar is folded: its
+  outside, edge and underside went different ways, and the shirt came up through the leaf. Fix: `fit_garment_collar`, from the chest up (y 1.20, in
+  full at 1.32) each point moves by the average move within about 2 cm (as `fit_garment_layered` does for marquee tops), at the base shape and
+  at both ends of Body Shape. Tried and left out: pushing again what still came short (wrinkles), leaving moves the other way out of the
+  average (tears at the cut-off).
+- What a Skate 1 top is fitted over is now what is there (`CasLiveSkater::skate1_top_body`): the head's own neck and chest skin, the arms, and the hips of
+  every pair of Skate 3's trousers. Before, Skate 3's undershirt, which no Skate 1 top is worn over: below the chest a loose tee, its hem 206 mm out
+  each side where trousers are 174 to 192, so the long button-up's hem went from 183 to 206 mm, the polo's from 197 to 218: the bulge. Now 187 and
+  198. One pair of jeans alone let others through the back.
+- The bulge's other cause, worse, on a heavy or thin Body Shape: a Skate 1 top has no targets of its own and took those of the nearest body point, chest,
+  arm or trousers, which swell by very different amounts: ledges at the waist under the arms. Now all from Skate 3's long-sleeve tee.
+- What is left of the neck's skin in front of the cloth is put behind it (`tuck_neck_flap`), also at both ends of Body Shape: on a heavy skater 45 to 110 cm2 of
+  it lay over the back of every shirt. Not cut away as under marquee tops: one looked through between the neck and the collar (three fresh checkers
+  found that), and a triangle with a corner in the opening stayed as a sliver.
+- Bent, it takes that tee's skin weights too, not the undershirt's: in a crouch the back of its hem swung up with the thighs, stood out like a skirt and the
+  jeans came through it (seen in a filmed ride; 14 tops in a deep crouch, trousers in front of the shirt: 909 cm2 before, 51 now; Skate 3's own 1 to 26 each).
+- A joint a top takes from the tee must keep its name AS SPELLED (the game poses joints by it): in capitals five tops brought LEFTUPLEG / RIGHTUPLEG, hidden in a
+  full outfit, where another part brings the right name first. `transfer_skin_weights` keeps it now, the same lines as on the waists' branch (412089cc).
+- Numbers (ctest `collar_fit`, tools/deck_viewer/collar_fit_tests.cpp, 20 tops; it needs SKATE1_DATA, else skipped), worst top before -> after: cloth
+  of the collar and chest folded over 57 -> 0.2 cm2, hem wider than its own or the trousers' 20 -> 2.5 mm, ledges on a heavy skater 102 -> 11 cm2, back hem
+  tied to the thighs 23 -> 8 %. All 20 failed before. Standing, trousers in front of a shirt, 13 tops by 13 pairs of Skate 3's: 100 -> 2 cm2 in all.
+- With "Waists" below (merged 2026-12-25): under Skate 1's 20 tops no pair of Skate 1's, Skate 2's or Skate 3's own trousers comes through (waist_fit --tops "S1 ", 2940
+  outfits). It still says FAILED for 32 of 84 pairs, 33 with main's shirts: gaps under the two short leather jackets and the tank, and their open necks from above. Skate 3's
+  marquee skaters' wide trousers did come through (6730 cm2 over their outfits on main, 8463 with the narrower hems): under a Skate 1 top they are pressed in
+  as Skate 2's / Skate 1's are (`press_under`), 391. Not Big Black's (`measure_garment_excess` 10 cm): pressed, they bulged.
+- PROVISIONAL: the heights, the 2 cm and the test's limits, by eye and by those numbers.
+- Skate 2's tops take the collar step and the tuck (same fault, same functions), not the rest: they have targets of their own and some are worn over the
+  undershirt. Skate 3 tops of the other gender (Both Genders) keep `fit_garment`.
+- Saved skaters in Skate 1 / Skate 2 clothes are built once again ("shirts 1" in the stamp, custom_cosmetics.cpp).
+- Open: in a deep crouch a 3 cm notch in the middle of the back hem of the long button-up and the sweater (Skate 3's tee is tied half to each thigh there); a fleck of skin at the back neckline of `tshirt_loose_slvl_nko` and a small notch behind the track jacket's stand-up collar (their edge ends inside Skate 3's
+  thicker neck). Older: open jackets and the short-sleeve button-ups show the background at the bottom of a deep V, the tank top behind the neck: Skate 3's
+  head has no skin that low, and nothing is worn under them.
+
 ## Marquee items of Skate 2 and Skate 1 (HOST, 2026-12-24; user: "with the skate 2 skate 2 dlc and the skate 1 stuff could u also port there marquee items into the game pls")
 What is in the files, the counts and the per-character names: `research/MARQUEE_SKATE2_SKATE1.md`. The Skate 2 DLC packs hold no
 characters or models. Built on the Skate 3 marquee code (`open_marquee_cas(..., source, game_big)`), from each game's own
@@ -885,6 +925,58 @@ characters or models. Built on the Skate 3 marquee code (`open_marquee_cas(..., 
 - Not done: Skate 3's own marquee haircuts show the scalp the same way (Chris Cole, Coach Frank); Skate 3's own marquee clothes still do not move (their cloth effects are in `miscload.big`; the flag is off for source
   marquee); the Skate 1 haircuts left out could come back with a painted-scalp layer (`add_scalp_layer`, not solved).
 
+## Waists: Skate 2's and Skate 1's trousers on the skater (HOST, 2026-12-25; user: "make sure all the skate 1 and 2 pants dont do that thing where they like clip on the skaters waist and u can see where the bottom of the torso is", "make sure the belts also move so that they fit on the skate 1 jeans", "i dont want the pants to spike out by the waist")
+
+- The fault, measured on all 94 pairs (`tools/deck_viewer/waist_fit_tests.cpp`): Skate 3's trousers have a tall waistband (y 1.03 m, a boxers' band) its bare torso
+  ends inside. Skate 2's are as high but up to 1 cm INSIDE that torso, whose lower edge hung over them; Skate 1's end 2 - 3 cm lower at the
+  sides, so one looked into the body (no back faces are drawn). On Skate 1's own body they fit. Under a top the fault was wide trousers coming out through it.
+- The steps (assets/src/foreign_cosmetics.cpp from "==== waists ====" on). Every distance in them is PROVISIONAL: by eye and by the tool, none is the games'.
+  What of the body meets the trousers is a bare torso, or the belly that comes with the arms under a short top (`has_belly`), or, under a pack's crop top (`covers_waist` false), the bare torso the game puts under it (`Request::skins`).
+  - On skin: `waist_weights` as_waistband (their waistband bends as Skate 3's waistband; taken at the same height they bent as its lap and sank in at the
+    fly), `widen_waist` (only where the body stands over 2 mm out of the waistband's upper 3 cm; squeezed in instead, the belly looked pinched; widened
+    by any more than that the hips came out boxy), `tuck_torso` (the skin's lower edge split finer, lengthened
+    10 cm, kept inside them, by them over the first centimetre and further in the further down: straight in from their edge, one looked past the belly into them from
+    above; ALL of it below their edge on their weights: left partly on the spine it came out at the fly in every crouch; above it less and less over 4.5 cm:
+    over 15 cm the belly caved in over the waistband in a crouch, Skate 3's own hangs over it), `line_waist` (an
+    inside, and a floor of their own cloth 8 cm down: a floor of skin showed as a shelf and as hairlines through the seat).
+    The added skin repeats the picture of the belly's last 12 mm to and fro; its second picture, the tattoos', goes straight on (mirrored, a tattoo over the
+    belly's edge came again upside down; that part of the chart is empty for 28 mm).
+  - Under a top: `waist_weights` (as Skate 3's jeans at that height, whose shirts are made for it), `press_under`: 5 mm inside the top; from 8 cm over its hem up no
+    wider than Skate 3's jeans; nowhere narrower than those or than the leg in them (a shirt drawn in at its hem crushed them to a tube, thighs came through
+    shorts); below the hem 2 in 10 wider at most, down to the knees. `close_hem`: a hem open over 36 degrees or more above the waist (Coach Frank's
+    polo, a beater) goes on down into them with a strip of its cloth; less than that is an open jacket's front edge, not when an undershirt is worn.
+  - `belt_on`: up or down and tilted as ONE flat ring to the trousers' own waistband (boxers that are a piece of the mesh of their own left out; Cardiel's are not:
+    never up), outside the cloth that is over 3 cm wide there (loops are less), in where it hung free, bending with them. Within 1 cm it stays as made.
+  - Plain shorts, women's too, are kept outside Skate 3's legs (`fit_garment_layered`, `most`: a single far push stood out as a wing between the legs), Skate 1's
+    with 1 cm of room more (`swollen`), each leg bending with its own thigh (`leg_weights`); men's on Skate 2's / Skate 1's body outside that body's legs.
+  - A pack's trousers with their own mesh are left as their maker shaped them (only the belly is tucked in); its stiff belts go with the others, its
+    chains (cloth, or `over_clothes`) do not.
+  - Trousers without body-shape targets (Skate 2's pros') take Skate 3's jeans': on a fat skater the belly hung over them like a hat.
+  All at the base shape and at both ends of Body Shape. They run when the skater is put together (`CasLiveSkater::build`, on the worker, kept for the last outfits);
+  Skate 3's trousers with Skate 3's clothes on Skate 3's body go through none of them. Saved skaters in such clothes are built once again
+  (`foreign_cosmetics_build_version` 7).
+- A joint one part takes from another (`transfer_skin_weights`) must keep its name AS SPELLED: the game poses joints by the exact name. In capitals, a belt (first
+  in the skater's order) left the trousers' thighs in the bind pose; the tool, which compared without case, could not see it.
+- The tool: it builds each outfit as the game does and draws its waist by itself from 60 sides; `hole` = cm2 seen through, `poke` = cm2 of one thing through another,
+  `spike` = mm the outline bulges under a hem; the worst of Skate 3's own trousers under the same top, view by view, is the measure. ctest `waist_fit` (needs
+  SKATE1_DATA / SKATE2_DATA, else skipped; about 60 s on every core). `--sheet` draws outfits, `--lines` says what was done to each, `--save` writes them to
+  ride (`--character FILE --script-input ... --demo-record`, then `--demo-play ... --render`), `--list` gives the codes for real pictures:
+  `--cosmetic-thumbnail-retail "<code>+<code or bare>@<turn>/<height>/<clip or crouch>"` (SKATE3_HIDDEN_UNCAPPED=1 is ten times faster; not for simulated tops, they
+  have not settled). What it does NOT see: leg skin through shorts, trousers crushed too narrow, stretched pictures, names. Pictures decide.
+- How it was checked (2026-12-25): every pair photographed before and after, 28 pictures each (bare, crouched, tees, belt, its own game's body), looked at by 16 + 3
+  helpers who had built none of it; the first round found every item marked above as wrong, which the numbers had passed.
+  Round 2 (8 + 1 others): squashed or widened waistbands, boxy hips, smeared skin on Skate 1's / Skate 2's bodies, thighs through shorts, fixed. Four code reviewers after that:
+  the tattoos, pack crop tops, trousers and belts, shorts on the other bodies. The last pass over all pairs was by the one who built it (the user stopped the
+  helpers), every pair in 28 pictures, before and after: 0 of 94 open in the tool and in the pictures.
+- Known and left: a coin-sized spot of skin at the knee of Skate 1's cargo shorts in the deepest crouch; two belts where a pair has one of its own; the hems of Skate 2's pros'
+  cargo shorts (Cuz) come out pointed at the knee in a crouch; a dark crease on the women's retro shorts in it.
+- Skate 1's body (user, same day: "Clean it up"): its torso ends up to 6 cm over six of its pros' low jeans (Alex Chalmers, Pat Duffy, PJ Ladd, Rhyan Gallant, Rob Dyrdek, Terry
+  Kennedy); `raise_waist` was left out there and the lengthened skin showed streaks: it runs on every body now. Skate 3's OWN trousers got the tucked belly there but no inside
+  (`line_waist`), a thin gap at the sides on all 65 pairs: they get it now. Every pro's pair photographed on that body, before and after, five views.
+- Open: Skate 2's open women's jackets and MQ3 ai_skater_03's shirt are see-through at the chest with ANY trousers. For the jackets the cause is known: they ask for the
+  undershirt "under open long sleeve", which only the men have; the women's is "under shortsleeve" (InnerCutType), so none is worn.
+  Skate 1's leather and denim tops and its short-sleeve button-ups show the background low in the open neck too (seen by the shirt collars' session, 2026-12-25).
+
 ## A marquee cut under a hat (HOST, 2026-12-21; user: "is it possible to use the same deforming target the backpack uses to stick the mesh
 to the body to get like the skate 1/2 MQ hair to always go under the hat", then "build it")
 
@@ -897,7 +989,7 @@ to the body to get like the skate 1/2 MQ hair to always go under the hat", then 
   rides the head's joints and targets, so only its shape changes. Directions from the skull's middle (9 cm under its crown) in 5 degree
   bins; in each the hat's inside radius (its triangles sampled every 1.5 mm, the nearest; a snapback's opening filled from the crown
   above and the strap below) and the skull's outside. Where the hat covers, the hair between the skull (2 mm off) and its furthest point
-  is squeezed along the direction into the room under the hat less 4 mm, so its layers keep their order. Over the hat's lowest three
+  is squeezed along the direction into the room under the hat less 4 mm, so its layers keep their order. (`edge` 3, until 2026-12-25:) Over the hat's lowest three
   bins (15 degrees: its band) the squeeze fades in from none at the edge, and under the band the cut is as it is (user, of a fringe
   pressed flat under a beanie's band with skin bare under it: "by the edge smooth it through it doesn't matter if it clips a little
   just along as it's clipping on the underside"; an ease UNDER the band, tried first, pulled the fringe up and left the skin bare).
@@ -921,7 +1013,7 @@ to the body to get like the skate 1/2 MQ hair to always go under the hat", then 
   either side of straight back and up to 40 degrees over level. That is a turned cap's too, and not a helmet's gaps at the ears, the forehead in
   a cap worn backwards or a dent in a felt hat's crown.
 - A pro's cut: within three bins of the opening it keeps 2 mm off the skull, under the crown's outside less 3 mm. Elsewhere the fit is as it was.
-- Skate 1's hat cut (`hat_cut`) is not pressed: in each column of the opening its top four bins (20 degrees) are drawn up along the skull until
+- Skate 1's hat cut (`hat_cut`) is not pressed (since 2026-12-25 only where a cut has no whole twin: "The hair behind a hat"): in each column of the opening its top four bins (20 degrees) are drawn up along the skull until
   its edge is two bins past the opening's, as far off the skull as it was but 3 mm inside the crown. The columns next to the opening go with it and
   fade out over three more. Under a hat without an opening nothing moves.
 - The painted scalp (create_skater.cpp CorrectRostral): under a hat that asks for hat hair a Skate 1 or a pro's cut takes the head with the hairline
@@ -930,6 +1022,53 @@ to the body to get like the skate 1/2 MQ hair to always go under the hat", then 
 - `foreign_cosmetics_build_version` 6: a saved skater, setup or teammate wearing another game's item is built once more.
 - Known: on some pros' caps (Koston, Kalis, Marc Johnson, Ryan Smith), Skate 1's billed beanie and the corners of its adjustable cap the head itself
   pokes through the cloth. Those spots are now hair-coloured instead of skin, not gone.
+
+### Skate 1's hats on Skate 3's head (HOST, 2026-12-25; user: "The skate one hats don't sit properly on the head, and the hair clips through, the hat clips through. They need to be fixed and sit properly on the head.")
+
+- Three causes, for all eight models (99 hats) alike:
+  - They stood too high. Skate 1's hats leave about 3 cm over its own skull; stretched with the hair (`fit_skate1_headwear`) they kept all of it. Its
+    skull ends 1.4 cm lower than Skate 3's, so unstretched they leave 1.5 - 2.5 cm, as Skate 3's own caps do (1.0 - 3.0).
+  - Skate 3's skull is fuller behind (at y 1.72 it ends at z -8.3 cm, Skate 1's at -6.4): its back came out through the caps' corners and the beanie.
+  - Hair was pressed in under the marquee hats only. Skate 3's hat hair is cut for its own caps, which reach 3 cm further down behind.
+- Now `fit_skate1_hat` (cas_live_skater.hpp geometry(); not the pros' hats, which are fitted from their own heads): widened x1.09, moved as one piece (1 cm at
+  most) and pushed out until 5 mm clear (`fit_marquee_headwear` from Skate 3's head onto itself), then its faces kept clear of the skull too
+  (`push_outside`: the caps are so coarse that the skull came through between points that were clear; over the ears only, else the helmet's rim and the flat
+  cap bent round them). And any hair under any Skate 1 hat is pressed in (`fit_hair_under_hat`); Skate 1's own hat cuts are drawn up over
+  the opening first, as before, and then pressed.
+- P: the 5 mm (the marquee hats' room) and the x1.09 (the hair's). On Skate 1's own body its hats stay as made, only the hair under them is pressed.
+- Tried and left out: fitting them from Skate 1's head as the pros' hats are (`fit_marquee_headwear`, crowns met): they stood 1.4 cm higher still, a bare strip
+  over the ears.
+- Measured with the game's own builder (`CasLiveSkater`), drawn from 25 sides by a small z-buffer, hair cut out by its map: the worst view's cm2
+  of skull and of hair in front of the hat's outside, before -> after.
+  | hat | cm over the crown | skull through | Skate 1 hair through, 10 cuts, the worst | Skate 3 hair through, 18 cuts, the worst |
+  |---|---|---|---|---|
+  | cap_adjustable_LOD | 4.1 -> 2.4 | 18.0 -> 0.1 | 15.3 -> 1.3 | 11.8 -> 0.4 |
+  | cap_newera_LOD | 3.2 -> 1.7 | 15.6 -> 0.0 | 6.5 -> 2.1 | 3.7 -> 0.0 |
+  | hat_military_LOD | 3.9 -> 2.2 | 0.0 -> 0.0 | 1.0 -> 0.8 | 0.0 -> 0.0 |
+  | hat_fedora_LOD | 3.9 -> 2.3 | 0.0 -> 0.0 | 0.1 -> 0.0 | 0.0 -> 0.0 |
+  | hats_beanie_billed | 1.5 -> 1.3 | 67.5 -> 0.0 | 133.5 -> 3.6 | 73.5 -> 1.7 |
+  | hats_bucker | 5.5 -> 3.6 | 0.0 -> 0.0 | 0.0 -> 0.0 | 0.0 -> 0.0 |
+  | hats_diver | 1.0 -> 0.7 | 0.0 -> 0.0 | 2.8 -> 0.0 | 0.0 -> 0.0 |
+  | helmet_generic | 4.8 -> 3.0 | 0.0 -> 0.0 | 18.6 -> 5.4 | 4.1 -> 2.5 |
+- `foreign_cosmetics_build_version` 10: a saved skater in another game's items is built once more.
+
+### The hair behind a hat (HOST, 2026-12-25; user: "the hats sit on the head better but its still messing up the hair in the back on the head", with the new skater's own hair under every Skate 1 hat; "some of the MQ2 hats also dont sit well and mess up the hair")
+
+- The bare strip. Skate 3's hat cuts have nothing over y 1.70 and nothing at the front (z over 4 - 10 cm): its own caps cover the rest, down to y 1.64 behind.
+  Skate 1's end at 1.67, the marquee ones are tilted: the cut's upper edge and the scalp over it showed as a dark line round the back. Now, under such a
+  hat, the live skater takes the whole cut of the same style, game, gender and colour and presses that in (cas_live_skater.hpp; the record and Correct
+  keep the hat cut, so nothing changes online). Skate 1's cuts are done so under every hat: their hat cuts stood up to 35 cm2 out over Skate 3's bands.
+- The press (`fit_hair_under_hat`). Its directions went out from the skull's middle at any height: a lock hanging 10 cm behind the neck lay "over" the
+  beanie's back and was pulled in under it (thin strips, bare neck). Under the middle they are level now, bins of 9 mm: what hangs under a hat's edge is
+  under it, and every point keeps its height. With `edge` 0, what the skater is built with, the hair is pressed all the way to the hat's edge and comes out
+  to its own shape over the four bins under it; before, a fringe of it stood out over the band. And a hat's lining or inner brim that runs into the
+  head no longer takes the hair in with it (that was done round a cap's opening only).
+- The back of the head. `fit_marquee_headwear` keeps a hat's points clear of the skull's top 10 cm; caps reach 12 - 20 cm down behind, and there the scalp came
+  through (Skate 2's Gallant, Dyrdek; Skate 1's Ladd, Rattray, Gallant; Skate 3's Koston, Kalis, Marc Johnson, worst 31 cm2). `hat_off_skull` keeps the faces 5 mm out
+  over the ears and down the back. Not for the headband (it is worn over the hair and tore) and, for Skate 1's own eight hats, over the ears only: they end above
+  the nape and their rims bent. Skate 3's pros themselves are built elsewhere (marquee_skater.hpp): unchanged.
+- A marquee cut is no longer lifted off the scalp once it is pressed in under a hat (`lift_hair_off_scalp`): it came out through a tight cap's crown again.
+- P: the 3.5 cm, the 9 mm, where the back of the head begins (4 cm behind the skull's middle).
 
 ## The Hair colour on a marquee cut (HOST, 2026-12-21; user: "make it so the hair on marquee can be recoloured")
 
@@ -964,8 +1103,8 @@ to the body to get like the skate 1/2 MQ hair to always go under the hat", then 
 
 - Record: retail keeps ONE tattoo per zone (stamp key 3 / 4, `locations` / `placements` [1] / [2]; SKATER.P holds only that). The port
   keeps that one as the zone's own (the one the adjust screen moves live through FrameParams::cas_graphics) and the others in
-  `Record::tattoos` {zone, location, placement, path, material}, saved as record.txt `tattoo` lines (kept on load while the txt's
-  stamp of that zone is the save's). Swap Skater setups carry the SKATER.P record only (no other tattoos, as no ring extras).
+  `Record::tattoos` {zone, location, placement, path, material} (zones 5 / 6, face and hands: next section), saved as record.txt `tattoo` lines (kept on load while the txt's
+  stamp of that zone is the save's). Swap Skater setups carry them in their host text (SKATER_SETUPS.md).
 - Flow: the region menu no longer asks ID_CAC_*_TATTOO_CHANGE_CONFIRMATION and no longer moves the zone's tattoo there: the region is
   remembered (FeState::tattoo_location). The tattoo list toggles like the ring lists: A on one not worn at that region puts it on (the
   zone's own joins the others; the new one takes the zone's slot) and opens its adjust screen; A on one worn there takes it off (a
@@ -973,8 +1112,8 @@ to the body to get like the skate 1/2 MQ hair to always go under the hat", then 
   (Adjust) brings a worn one back into the slot and opens its adjust screen. The tattoo grid's tiles have no status icon (the movie
   asks CAC_GetInfoPanelType for the highlighted entry only), so a worn one is not ticked. A in the adjust screen returns to the list;
   Tattoo Categories now has B Back (retail: none, a tattoo had to be picked or removed to leave), which puts the shirt / pants back.
-- Custom Tattoos: the last tattoo category (option 124) lists the player's pictures (the Custom Logos folder, `custom-graphics/`; no
-  videos). A PNG / JPG dropped on the window while the tattoo screens are open is imported as for Custom Logos and the Custom Tattoos
+- Custom Tattoos: the last tattoo category (option 124) lists the player's pictures (the Custom Logos folder, `custom-graphics/`; a GIF or MP4
+  plays as a zone's own tattoo). A PNG / JPG dropped on the window while the tattoo screens are open is imported as for Custom Logos and the Custom Tattoos
   list opens on it ("Added X to Custom Tattoos."). Test aid: `--menu-input "F:drop=<file>"`.
 - Scale: the tattoo adjust screens skip retail's max-15 scale and the StampUVConstraint fit (Custom Logos' Unlimited path).
 - Drawing: the profile text gives the zone's other tattoos as stamp lines of the same part BEFORE the zone's own (a reader takes the
@@ -984,6 +1123,170 @@ to the body to get like the skate 1/2 MQ hair to always go under the hat", then 
   and map.frag's i_decal fetch (s3_decal_grad / _lod, bridged by tools/generate_character_shader.py) returns the stamp's multiplier
   times the chart's. The player's own pictures among them also get the colour fix the zone's own picture gets (word 13 path): their
   colours over one another (map kind 17 -> bank word 19), laid over the lit result at its brightness.
+
+## Face and hand tattoos (HOST, 2026-12-25; user: "add face and hand tattooos pls")
+
+Retail has none: its stamp zones are shirt, upper, lower, board and hat. Code: assets/cas_surface_tattoo.{hpp,cpp} (places, painter),
+create_skater.cpp (menus, record, profile text), cas_live_skater.hpp (parts, live moving), main.cpp `cas_ink_camera`, map.frag.
+
+**Why not the stamps' path (MEASURED on the meshes of Skate 3, 2 and 1).** A stamp is placed on the second UV:
+- Hands: every hand vertex of Skate 3's wrist-down arms has UV1 = (0, 1); the other arms and the bare torsos have 4 to 28 hand vertices
+  elsewhere. Skate 2's wrist-down arms and all of Skate 1's have no UV1.
+- Heads: Skate 3's woman mirrored and mostly without area, Skate 2's no better; Skate 3's man mostly UV0 again, with triangles across charts.
+- cac_face's i_decal is the live facial hair and s3_with_tattoos forces alpha 1: the body's tattoo chart on a head would hide the face.
+
+The diffuse chart (UV0) can be painted: left and right are apart and not mirrored on every head and hand; the largest island of a head (face
+and neck) overlaps nothing (0 texels of a 1024 grid, five heads). But a placement cannot be kept in UV0:
+- It differs per gender, body and sleeve cut. The back of the left hand: (.677, .365) on the man's wrist-down arm, (.677, .903) on his bare
+  torso, (.745, .091) on Skate 2's man, (.899, .390) on Skate 1's.
+- It is stretched: median 1.3 to 1.75 on faces (Skate 1's right cheek 3.2), 2 to 3.5 on hands (up to 6.5), and turned by up to 31 degrees on
+  faces, 180 on Skate 3's hands.
+- Hands are small in it: 3.8 to 7.6 texels a cm (a head 10.7); 5 cm of hand on a bare torso is 24 rows of 1024.
+
+**Places** (`Record::Tattoo` zone / location; bind pose, metres, y up, face +z, the skater's left = +x). The left one of a pair; the right one is
+its mirror image, its left and right limits too:
+
+| zone | location | spot | faces | width | limits: left, right, up, down |
+|---|---|---|---|---|---|
+| 5 face | 0 Forehead | 0, 1.690, .1 | 0, .34, .94 | 4.5 cm | 6.5, 6.5, 4.5, 4 cm |
+| 5 | 1 / 2 Left / Right cheek | .0472, 1.6017, .0762 | .73, -.19, .66 | 3.5 cm | 4.5, 5, 4.5, 5 |
+| 5 | 3 / 4 Under left / right eye | .0325, 1.6262, .0890 | .30, .13, .945 | 2 cm | 3, 4.5, .5, 4.5 |
+| 6 hand | 0 / 1 Left / Right hand | .5625, 1.033, .108 | .53, .83, -.17 | 5 cm | 5.5, 3.6, 4.8, 7.5 |
+| 6 | 2 / 3 Left / Right knuckles | .5901, 1.0172, .1181 | .73, .665, -.147 | 5 cm | 4.2, 4.2, 4.2, 4.5 |
+
+One spot serves every mesh: the nearest skin facing its way is taken, none past 2 cm (on the game's own heads and arms the test holds it to
+12 mm). Up is +y on a face and towards the wrist on a hand, as the arm tattoos' top is towards the shoulder.
+
+**Placement** {rotate, scale, x, y}: radians; width = 10 cm / scale (larger = smaller, as every stamp's), height by the sheet's shape;
+x / y = metres walked along the skin from the spot, to the tattoo's right and up as seen from outside. `checked_ink_placement` (record, menu,
+reader and painter) holds it: finite, scale .5 to 25 (20 cm to 4 mm), (x, y) inside the ellipse of the four limits. These are where a push that
+way first comes to something (hairline, ear, lashes, thumb, sleeve, the middle of a finger's back) on the five heads and every sleeve cut. At most
+16 a skater (`cas_ink_most`).
+
+**Painting** (`cas_ink_chart`). Where a tattoo is is told by the unshaped skin, its size and form are measured on the skater's own shape (face
+sliders, Body Shape): the same skin whatever the shape, and a circle stays round on a wide face.
+- The spot is walked by (x, y) in 3 mm steps. On a hand over joined skin, never across to another finger; past the knuckles it goes over to the
+  nearest finger's line and along the middle of its back (fingers by the part's skeleton), and it stops where the skin turns 66 degrees from the
+  back. On a face it goes over the gap of the lips or an eye.
+- On a face the spot looks the way of the skin smoothed over 20 mm, so a lip or an eyelid does not tip it into the fold; none stands inside the
+  mouth or a nostril (skin that looks at other skin within 3 cm).
+- The picture lies across the mean way of the skin under it (one point's, on a brow or a knuckle, would lean it), and a point's offset there is
+  lengthened to the arc along the way the skin bends: exact on planes, spheres and cylinders, so it wraps instead of stretching.
+- Inked: skin within 75 degrees of that way (fading out from 65). On a hand also joined to the spot by a way at most 1.25 x the straight one
+  + 4 mm, and within 75 degrees of the back's (from 60): no ink on the palm. A tattoo that has come onto a finger is that finger's alone.
+- Heads: only the largest UV0 island (no eyeballs, teeth, mouth, ears), and none on lids and lashes: an ellipse round each eye's opening seen
+  from the front, 5 mm past it at the sides, 6.5 above, 3 below, and 2 mm more until the ink is whole. Skate 1's lids go on behind the
+  eyeball: that fan is left out.
+- Joined by position, not UV: a picture crosses a UV seam whole. A player's picture is used at most 512 a side (`cas_ink_sheet`).
+
+**Chart.** One window of UV0 a part round everything inked, as fine as its sharpest picture needs: 35 to 100 texels a cm of skin on both axes,
+at most 768 K texels and 2048 a side (coarser past that). Its margin repeats the edge texels (4 to 8, for the mips), then 8 clear ones. `ink` =
+multiplier, white = none; `colour` = the player's own pictures, straight alpha, as CasTattooChart.
+No ink on the beard and brows the game paints into the head's map (`FaceHairBuilder::apply`'s `painted`: a black haired head against the bare
+one; Skate 1's brows by a box on its map, PROVISIONAL, by eye; a beard's edge softened over about 4 mm). The live facial hair is drawn over the
+ink by cac_face, so only `colour` keeps off it.
+
+| map kind | bank word | |
+|---|---|---|
+| 18 | 26 | ink chart (0 = none) |
+| 19 | 27 | colour chart (0 = none) |
+| | 28 .. 31 | the window, floats: chart = (uv0 - w28..29) x w30..31 |
+
+A part without them has no chart and the bank it had: 1,034 materials (maps, banks, attached textures) and 184 facial hair cases of Skate 3's
+and Skate 1's hash the same before and at 196b762b (with Skate 2's, 1,523 and 248, at 219841ff). Of 407 pictures of skaters without them (at
+355a5536) 373 are the old build's within 2 of 255; the other 34 differ in under .03 % of their pixels, nearly all long sleeves, as two runs of
+one build do.
+
+**Shader** (map.frag, native characters). `s3_skin_ink` reads either chart at the pixel's place in the window, nothing outside it, where it is
+wanted: its result kept across the program switch slowed every skater down (up to 1.7 x a pixel's time with lamps and sun on).
+- Before the program: the ink's square root goes into the diffuse's tint (s3_host_diffuse_tint), as every program squares its diffuse. So it
+  needs no i_decal (Skate 1's cac_cloth skin has none) and no generator change.
+- The skin's shine (HOST, a look choice; arm tattoos keep the game's): the programs add gloss^2 x highlight after the ink, which on a dark, sunlit
+  face turned black ink grey (57 % of the ink's light on the darkest tint tried, 14 % on a light one). The highlight's colour row (m_params,
+  s3_native_lamp_registers) is taken x 1 - .6 (1 - the ink's brightest channel): 39 % less over the game's black (90 of 255), 60 % over a
+  picture's full black.
+- That row and the sun colour's (the Overhaul's Sun Temperature) are asked for in s3_native_constant only at the registers they can be (6, 7, 10, 11, 15, 16,
+  17): the number is a literal in the programs, so all the other rows' tests are gone. MEASURED against f89f7352 without ink (RTX 3070, full-screen
+  layers, fastest of many): skin and clothes 7 to 37 % faster in the slim sets, 2 to 8 % in the whole pipelines, hair 5 to 10 % slower
+  (.04 ms for a screen full of hair: the driver's register allocation). 1,408 off-screen pairs over 11 sets: no pixel differs without ink
+  from f89f7352, nor with ink from the version before the gate; SPIR-V: no implicit read or derivative inside the switch, 3 new reads, all
+  with explicit gradients, spirv-val clean. Not run on an RTX 50, AMD or Intel card.
+- After the program: `colour` over the result at its brightness, as word 19's.
+- Subsurface Skin squares the raw albedo: its colour is multiplied by the same ink.
+- The charts' gradients are the diffuse's, taken outside the program switch (a fetch finding its own mip in there loses an RTX 50).
+
+**Profile text** (wire, online, demos, replays), after every other stamp line, nothing when there are none:
+`stamp|stamp_png TattooFace|TattooHand <material> <rotate> <scale> <x> <y> <location> [<picture> <revision>]`
+- The slots belong to no part, so an older build accepts and ignores the lines. RUN: v.0.4.1's, v.0.5.0's and v.0.5.1's own text check, parser
+  and puppet builder with 1 and 16 lines: the same skater. The last number is the LOCATION, one digit.
+- A new line kind makes old builds refuse the whole look; a new zone digit on `Arm` / `Rostral` passes their check, then changes the arm (run
+  as a control).
+- 16 lines are 1.2 KB, with own pictures 2.3 to 3.9 KB, of the 16,384 a look may have. A look too long with them goes out without them
+  (`online_local_look`), not as the stock skater.
+- Own pictures go to others as any `stamp_png` line's, in the lines' order up to 24 items / 32 MiB, so the clothes' and the board's first. A
+  GIF or MP4 worn on the face or hands only goes as a still in full size (`WornPicture::still`). A Skate 2 player's game gets none.
+
+**Record.** Only `Record::tattoos`, record.txt's `tattoo` lines: never `stamps` / `locations` / `placements`, so SKATER.P is unchanged.
+apply_host_overlay always applies them (the save has no own one to match), in the text's order: Swap Skater knows a kept skater by that text, and
+another order kept him twice. Its setups carry them; teammates (cac_slot 1 to 4) have no host lines, so they do not get the two rows.
+Playing in an older build loses nothing, Finish there drops them.
+
+**Edit Skater.** Body Mods options 136 / 137 -> menus 42 (138..142) / 43 (143..146) -> the body tattoos' categories and list -> adjust menu 44.
+- Per tick: LB / RB .01 rad, left stick size x e^.016, right stick .6 mm. Y = upright on the spot in its default size. A and B go
+  back to the list (B says Back: the tattoo stays on, the next pick is another one).
+- Clothes: a face place takes off hat, glasses and a mask over the whole head (a prop); a hand place the top (a long sleeve covers the wrist;
+  `toggle_shirt`, as for the arms) and the pack wrist items with a mesh of their own (gloves: the hand is cut away under them; the game's
+  watches stay). X puts all of it on or off together; `dress_again` puts it back at every way out.
+- Camera (`cas_ink_camera`): no cac_camera is near enough, so the host looks straight at the place: 38 cm from a face, 40 from a hand, the head
+  camera's lens, right of the menu's panel. The skater is turned so the place faces the set's cameras; the camera follows the bone .15 s
+  behind, so the loop's sway does not shake it. LT / RT turn him under it, at a right-hand place
+  only .9 rad to one side (from 1.1 on the leg beside the hand comes before the camera) and 3 to the other. The board, held in the right hand,
+  is not drawn for the hands.
+- Deleting a picture in Custom Logos takes off every tattoo of it, on the body too (before: only a zone's own one).
+
+**Moving one** changes charts only: at most every 2nd tick the worker paints the moved part again, mips included (`CasLiveSkater::repainted`), and
+`patch_character_maps` swaps kinds 18 / 19 and words 28..31 in one frame without a wait for the GPU (`stream_together`: once up to 16 MB instead of
+2 a frame; more than 15, or behind other textures in the queue, waits). The face and body sliders move the skin at once and the ink is painted
+after them the same way. A first or last tattoo of a zone, or its first or last own picture, is a whole build.
+
+**Parts.** Rostral takes the face's; Arm, OuterTorso and the skin under a shaped top (`...Skin`) the hands', if cas_db says IsSkinned. Never
+a marquee character's or a pack's part.
+
+**Limits.** GIFs / MP4s show their first frame (painted). Performance Mode's plain path draws no tattoos, these included. None on a pack
+character (Body Mods > Characters).
+
+**Traps.**
+- World materials use bank words 26 to 29 for other things (WORLD_MATERIALS.md, UV scroll): these are ink only for a native character.
+- An older build cannot read a .native.s3matx with kinds 18 / 19 (it throws), yet calls the file current. A cached skater needs a name an older
+  build does not make: the saved skater and setups go by their text (theirs has no such lines), a demo's is `demo-ink-<id>`.
+- A stamp line that names a real part is that part's stamp: TattooFace / TattooHand are caught before the stamp branch.
+- The material cache key has the part's model and shape, since the paint depends on both.
+- A built skater is kept by its look's text, which has no painter version: after a change to the painter delete `local/cache/skaters/demo-*`,
+  `local/skater-setup-models` and `private/cas/custom.*`, or tests show the old ink.
+- A new row in s3_native_lamp_registers has to go into s3_native_constant's list of registers too.
+
+Tests: cas_surface_tattoo (the painter on made-up meshes and the game's heads and arms, the bank), ink_menu (the screens button by button) and
+ink_live (moved in place = a whole build, on Skate 3's parts), both with the game files, and checks in custom_cosmetics, cas_dlc_tests (setups),
+online_net (the exact lines) and online_play_pose (a GIF as a still).
+
+Seen in hidden runs (build 355a5536, the painter before the finer charts, the shaped face and the shine):
+- Two clients on a local server: the other player sees them, and a change made during the session; the build before this (f89f7352) shows the
+  normal skater. Not v.0.5.1's own exe, no real network.
+- Finish, restart, card photo, Swap Skater, Party Play (his turn and standing by), Replay Editor, demos and saved replays in both editors,
+  `--demo-play`, `--demo-verify` (exit 0). Demos and replays do not carry own pictures, as before.
+- Riding, him and her: day and night, Overhaul off and on, a Skate 2 map, pushes, grabs, bails: no flicker. Performance Mode draws none,
+  cleanly. The port does not animate the face, so no expressions.
+- The final painter and shader (build 7e725a28): him and her, four skins with the arm beside them, small / large face, the three bodies, sleeves,
+  watch, beard, moustache, glasses, cap, a small one on a finger, Overhaul off / on. Black ink in the sun on the darkest skin: .44 of the skin's
+  brightness on the forehead (.60 before the shine was dimmed), .35 on the arm. Without tattoos him, her and Skate 1 are f89f7352's to the pixel.
+- Not seen: gloves (ink_menu only), riding / saving / online on that last build, a real controller.
+
+Open: a 1.4 cm tattoo on a Skate 1 finger is a smudge (sharp on Skate 3). A 12 cm one moved across the nose leaves a scrap of colour at the eye's
+inner corner. Square own pictures in their default size overlap between the back and the knuckles of one hand.
+
+Open, older than this: The Skate 1 body shows no upper / lower body tattoos (its skin runs cac_cloth,
+no i_decal). A demo whose picture was missing stays without it until its cached skater (`local/cache/skaters`) is deleted. Many own pictures
+online arrive slowly, or not all.
 
 ## Eyebrow colour and more facial hair (HOST, 2026-12-07; user: "make it so eyebrows have there own colour picker for and make more extensive facial hair types port the ones from skate 1 and 2 and also add goatees")
 
@@ -1334,7 +1637,7 @@ nothing waits for it any more. The swap itself
 ## Item textures (HOST, 2026-12-23; user: "make it so i can drop any custom texture on any item just use the UV map for placement")
 
 - `cac::item_texture_slot` (27, one of the host colour slots, so it is saved, undone and swapped as they are) lists item = picture
-  (`item_texture.hpp`, 64 at most): `model:material=picture` over the whole UV square (as builds up to
+  (`item_texture.hpp`, 200 at most, several per item since 2026-12-26): `model:material=picture` over the whole UV square (as builds up to
   playtest 148180 wrote) or `model:material:turn,size,right,up=picture` placed. An entry holds for every wear style of the item (`same_item`) and for a T-shirt worn as an undershirt.
   It stays with the item through a gender switch (`keep_board`). It also holds for the part the game wears in the item's place
   (`same_textured_item`): the worn twin of a shoe or wheel (`game_twin`, going into the game) and a haircut's cut under a hat.
@@ -1361,15 +1664,50 @@ nothing waits for it any more. The swap itself
 - On top of the item's texture, not instead of it (2026-12-24; user: "why does it just swap the texture ... move it around the exisiting
   texture"). A drop or a pick starts it on the item's front at half the item's size and opens Adjust Graphic at once (a list item not
   worn is put on first; no popup): right stick moves, left stick up / down sizes, LB / RB turn, A keeps, B Change Graphic (Custom Logos),
-  Y Reset, X whole item / placed. Edit Clothing and Hair: Custom Texture, or Adjust + Remove Custom Texture; with more than nine rows
+  Y Reset, X whole item / placed. Edit Clothing and Hair: Custom Texture, or Custom Textures + Remove Custom Textures; with more than nine rows
   Colour Code goes first, then the colour presets row.
 - `item_texture_frame` finds the front middle on the UV map from the item's mesh (the surface seen from the front; a deck from below; one
   leg / one shoe) and which way right and up run there, so the sticks move the picture as seen; `place_item_texture` paints it (mip chain
   from `grip_picture`). The map is enlarged to 2048 (1024 for the board, for a moving picture and while the sticks move it,
   `FeState::grip_still`); a move repaints the shown map in place (`CasLiveSkater::retinted`), no rebuild.
-- A move is one step a tick and paints the picture alone: `placed_under` keeps the item's map without it (one per map size), and
+- A move is one step a tick and paints the picture alone: `under` keeps the item's map without it (one per map size), and
   `patch_character_maps` knows where every part's base map is (`character_maps`; before 2026-12-24 the deck's only, so each step on any
   other item rebuilt the skater, user: "why does it stutter when moving it"). Intel UHD 770, 1280x720, a tee: a frame with a step
   35.6 -> 16.4 ms, one without 15.4; the painting itself about 0.6 ms (7 ms for the first step and for the sharp map after it).
 - Limits: it lies on the UV map, so a seam cuts it and it goes on wherever the map goes on; one leg / one shoe gets it,
   both where they share the map.
+
+## Several graphics on everything (HOST, 2026-12-26; user: "make it so you can put multi logo on everything like you can with tatoos")
+
+- R: an item holds one graphic: a new pick replaces it (SetStampInformation), and SKATER.P has one stamp per key and one placement per zone.
+- H: the graphic lists (Brand, Team, Custom Logos) work as the tattoo lists: A on / off, X Adjust, what is on first, A in Adjust Graphic goes
+  back to the list. X in Custom Logos adjusts a picture that is on and deletes one that is off. 16 on an item at most, one picture once.
+- The game's graphics on a top, deck or hat (stamp keys 1, 2, 0): the zone's own stamp is the last one put on or adjusted, the only one
+  SKATER.P holds. The others are `Record::tattoos` of zones 0 / 3 / 4 ("tattoo" lines of the readable record), and the profile text writes them
+  before the own one as stamp lines of the same part, so an older build online shows the own one alone. They stay in the record while the
+  item cannot carry them (another hat, the top off for a tattoo) and come back with it. A shirt's location is only remembered when it is
+  picked, as a tattoo's: what is on the shirt stays where it is.
+- Drawing: the tattoos' chart (`cas_tattoo_chart`, bank words 15 / 19). A cloth, deck or hat program lays its graphic over the item
+  (lerp(base, decal.rgb, decal.a)), it does not multiply as skin does, so there the chart is the others over one another, premultiplied
+  with alpha, and `s3_with_tattoos` returns the own one over it. Bank word 13 bit 1 says so (`native_bank_cloth_graphics`; bit 0 stays "the
+  own one is the player's picture"). The colour chart's correction is held back by the own one's cover (`s3_host_own_cover`).
+- Item textures: several entries of one item in the list (slot 27), the last on top and the one the Adjust screen moves; a line each. The map
+  below the top one is kept (`pictures_under_`), so a move still paints one picture. Rows: Custom Texture, or Custom Textures (the list) and
+  Remove Custom Textures.
+- Griptape: `grip_graphics_text`, the entries with "||" between; one entry is written as before. A line each, painted in order.
+- Limits: of several moving pictures the top one plays and the rest show their first frame (one map plays one picture); a peer is sent 24
+  pictures of a player at most.
+
+## What is on comes first (HOST, 2026-12-25; user: "make it so the edit skater selection thats picked always shows first if its multiselection like props show em all that are selected at the top")
+
+- R: SetScreenState 0x82600AF8 moves the worn part to the front of its grid, then puts the remove entry before it, but only where the grid
+  lists that very part. A grid lists one entry per wear-style group (PruneWearStyles), so a hat or top worn in another style stays where it
+  is (skate 3 cpp keeps this). The host's multi-select grids (props, rings, necklaces, wrist items, piercings) and the grids of tattoos,
+  graphics, Custom Logos and characters kept their order.
+- H: `picked_first` in `set_screen_state`: what is on when a grid is opened leads it, after its remove entry, in the grid's own order; what is on
+  is what its tick says (`same_item`), a tattoo at the place picked (`tattoo_worn`), the graphic on the item the grid was opened for.
+  `FeState::Menu::first` holds them while the grid is open, so A on an entry does not move it from under the highlight; `push`, the Y filter
+  and a change to the player's pictures sort the grid anew. What the Y filter or a search hides stays hidden.
+- H: the tops and pants grids open on the item worn also when it is worn in another style (they opened on Remove, whose preview took it off).
+- Checked: ctest `picked_first` (tests/rendering/picked_first_tests.cpp): props, rings, a top and a hat in another style, a brand graphic, a
+  custom logo and a tattoo, pressed through on the real movie.

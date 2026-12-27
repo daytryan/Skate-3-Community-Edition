@@ -809,7 +809,7 @@ A look that is empty, of another format or fails a check is the stock skater her
 
 **Sending.** `online_local_look(character_model)` (main.cpp): the scene's character is a pro when its folder is
 `pros_f` / `pros` / `cas/marquee` (name = the file's stem), the created skater when it is `private/cas/custom.s3skater`
-(text = `private/cas/custom.profile.txt`, the text it was built from), else the stock skater. `Session::set_local_look`
+(text = `private/cas/custom.profile.txt`, the text it was built from, without its face and hand tattoo lines when it is too long with them), else the stock skater. `Session::set_local_look`
 keeps the bytes; the first recipe of a game goes with the first frames, a changed one (back from Edit Skater, another
 character) goes on its own from `update()`, never within 2 s of the last.
 
@@ -2064,8 +2064,12 @@ the host told its lobby code, the second client's listing decoded and joined (HA
 - The server gives every game a six-digit code (100000 to 999999), told to its host only. `JoinByCode` joins private games too; five
   tries, then one per 5 s per address.
 - HOST: Host Actions' second line "Lobby Code: NNNNNN" (only there: a line on screen would give a private game away on a stream).
+- HOST: a Discord invite's secret is `s3ce:<game number>:<lobby code or 0>` (2026-12-26): the host's holds the code and joins by it, a guest's of a public
+  session holds the number only, a guest of a private one has no invite. tools/deck_viewer/README.md, `discord_presence.hpp`.
 - HOST: Sessions tab > Join By Code opens the search's `TextEntryPopup` over the map (`PauseMenuHost::open_lobby_code`). Keyboard, or
   pad: up / down change the last digit, right adds one, left erases, A joins once there are six, B goes back.
+- HOST (2026-12-26, branch `online-records`; user: "repurpose online team join by code"): the pause menu's dead Online Team row is the
+  same entry over the crossbar (`online_action` "OnlineTeam"; signed out it signs in first, `code_after_sign_in`). docs/rendering/PAUSE_MENU.md.
 - A session's description names its players and says when a Spot Battle or 1-Up takes joiners in.
 - The Sessions tab used to be filled only as the map opened, so a list that came in later showed at the next opening. Now the open map
   swaps in its new Sessions tab (`Session::sessions_heard`), the cursor kept on its row; not under details, a search or a typed entry.
@@ -2110,16 +2114,27 @@ this game plays as before.
 - **The container (S3CI v1, `online/ce_items.hpp`).** The pack entry's fields and its files already decoded: BC1 / BC3 blocks
   (mip 0, power-of-two sides 4..1024), plain vertex / UV / skin / index arrays. Every count is checked against the bytes left before
   anything is allocated, every float for range, every index for bounds, every string for its characters; one failure refuses the
-  item whole. The receiver runs no PNG, JPEG, glTF or decompression code on received bytes: it writes the item out as a pack of one
-  item from the checked values (PNGs it encodes from the decoded blocks, a glTF binary it writes from the arrays, an info.json of
-  checked strings), and the pack reader takes that as an installed pack (`tools/deck_viewer/online_items.hpp`).
+  item whole. The receiver runs no PNG, JPEG, glTF or decompression code on received bytes: it makes the item into a pack of
+  one item from the checked values (PNGs it encodes from the decoded blocks, a glTF binary it writes from the arrays, an info.json of
+  checked strings; all in memory, see "The cache on disk"), and the pack reader takes that as an installed pack (`tools/deck_viewer/online_items.hpp`).
+- **The cache on disk** (HOST, user 2026-12-25: "make it so the only cached items get like encrypted by the users like id or summit so
+  people cant steal other peoples cosmetics from the cache folder ... on next boot with this it clears all non encrypted cache"). Before,
+  `online_items\` held each received container as sent and, beside it, a folder with its pictures and meshes: a pack ready to copy. Now:
+  - The one file kept is `<sha256>.s3cx`: "S3CX", version 1, a 12-byte random nonce, the container sealed with ChaCha20-Poly1305 (tag last;
+    magic, version and the item's hash authenticated). Key = HKDF-SHA256(secret of official builds, salt = this PC's first machine ID
+    (`hardware::local`), "skate3 online item cache 1"): `items::cache_key` / `seal_cached` / `open_cached`. A file of another PC, of another
+    build kind, changed or cut short does not open: it is deleted and the item asked for again. No machine ID: nothing is kept.
+  - The pack's pictures and meshes never touch the disk: `skate3::io::add_memory_file` puts them under a path that `skate3::io` answers from
+    memory (`MemoryFiles`, virtual_files.hpp), for the life of the game. `decode_image_file` reads through `skate3::io` for this.
+  - Every start removes `<64 hex>.s3ci` files and `<64 hex>\` folders there (`clear_open_cache`), nothing else.
+  - Limit: the game has to open an item to draw it, so someone who takes the running game's memory apart on their own PC can still get at it.
 - **Sending** (`online_items_wear` / `online_items_frame`, main.cpp): the created skater's select lines name its pack items;
   each is made once on a worker (`make_item`: its images scaled to at most 1024, the maps 512, BC-compressed; its meshes as
   `read_custom_cosmetic_mesh` reads them; smaller pictures until it fits 8 MiB) and announced after the look (`Session`, never within
   2 s of the last manifest). Uploads are paced at 1 MiB/s and only while under 96 reliable fragments are in flight
   (`ClientCore::send_uploads`), so the game's own messages never wait behind item data. Only this game's installed packs go.
 - **Receiving.** A manifest's item this game lacks (`known`: its database, own packs or received) is read from `<gamedata or
-  local>\online_items\<sha256>.s3ci` (checked again) or asked for; the chunks are assembled in order up to the announced size,
+  local>\online_items\<sha256>.s3cx` (opened and checked again) or asked for; the chunks are assembled in order up to the announced size,
   the SHA-256 compared, `decode_item` run, the file kept. Then, on a worker, a copy of the part database gets the items
   (`assets::apply_streamed_custom_cosmetics`: a registry of their own, never Edit Skater's lists, never replacing an id this game
   has), each item must come out as the id it was worn as (`key_is_item`), and the wearers' skaters are built again from that copy
@@ -2163,6 +2178,35 @@ moderation panel (Rust port branch `item-shadowban`; `custom-items-shadowbans.js
   player's skater (`Session::item_message`). An item of this game's own packs still shows on them: this player installed it.
 - **An older build of this game** against such a server: a joiner and anyone who had not received the items never gets them, pictures and
   characters go at once; pack items it had already received stay until it is restarted.
+
+### Custom textures off, in the Player List (2026-12-27, branch custom-textures-off)
+
+User: "can you add a way online in the player list to disable custom textures, cause people have so many and it lags there game". DESIGN, this
+port's own (the retail Player List has no such row):
+- **The rows.** The list's last row is "All Custom Textures: On / Off", a player's sub-menu ends with "Custom Textures: On / Off" (action
+  code 22, for guests too). A, left and right switch it with the menu left open: `PlayerListScreen` changes the row's text in the movie
+  (`SetItemText` + `Update` on its menu_picker) after the movie's own call has returned.
+- **What off means** (`online_custom_textures`, main.cpp): of that player nothing custom is asked for (`Exchange::set_known` is told whose item it
+  is), received or drawn: pictures, pack items (from this game's own packs too), full characters. A pack item shows as its model's retail
+  variant; one with a mesh of its own as the slot's default item (`CasSession::profile_text_here`): before, it was left off, and a skater in
+  such a top had no torso (a shadowbanned player's too). A full character shows as the stock skater, whose file an online game now builds when it
+  is not there (`build_default_skater`): with a saved skater nothing had built it, and anyone shown as the stock skater stayed a copy of this
+  game's own, pictures included. On again, `online_look_again` runs the player's manifest once more, so what was skipped is asked for, and
+  builds the skater again.
+- **Kept.** Everyone's switch in config.ini `online_custom_textures`; one player's by the server's user id, until the game closes, and it goes when
+  everyone's is switched.
+
+### Custom Logos off (2026-12-27, same branch)
+
+User: "make custom logos mod toggle actually work if you turn that shi off disable all custom logos on all players along with yours". The mod
+only hid the picker in Edit Skater. Now `assets::custom_logos_shown()` follows its switch, apart from the picker's flag, which every scene's end
+takes down with the mods:
+- Every look this game makes from a record goes without its `stamp_png` lines (`record_profile_text`, so the caches, the look sent online and the
+  Skate 2 form follow by themselves); the record keeps the pictures. A demo's skater and the PB ghost go without them too, and other players' pictures
+  are neither asked for nor drawn.
+- Set in `deck_viewer_main` before the first skater is built (`custom_logos_on`: config.ini `[mods]`, `--mod`, `--mods`, else `local\mods.txt`). Switched in
+  play, the frame loop builds the player's skater again on a worker and swaps it in place, or loads the map again on the spot where a scene keeps no
+  live data (online off in config.ini), then sends the look again. shortcut: called teammates change at the next map.
 
 ## Protocol 20: the Skate 2 Rust port's 0.3.8, hardware IDs (2026-12-16, branch online-038)
 
@@ -2683,7 +2727,7 @@ modifyibg wispps server".
   A picture goes as an ordinary S3CI version 1 item that check_item takes (DESIGN, this port's own; `tools/deck_viewer/online_items.hpp`
   "custom pictures"): slot `CustomPicture`, model = its key `0xCE63...` (FNV-1a of the line's reference + tab + revision, low 48
   bits), pack `custom-pictures`, key = the file's name, location `still` / `moving`. A still: one image texture, the sheet as this
-  game fits the picture (clear border), 1024 a side (BC3 with that border: 1 MiB). A moving one: its frames sampled at one interval
+  game fits the picture (clear border), 1024 a side (BC3 with that border: 1 MiB). A moving one worn only on the face or hands goes as a still too: only its first frame is drawn there. A moving one: its frames sampled at one interval
   (512 px at 24 fps for up to 1 s; 256 px at 12+ fps up to 8 s; else 128 px at 8+ fps, cut at 384 frames), laid out in rows on up
   to six 1024 x 1024 pages, the six texture roles in turn (the server only checks that roles are distinct and below 6);
   material = the frame count, base_under_material = frame_ms | side << 16 | pages << 32. At most 6 MiB an item. The manifest's
@@ -2692,10 +2736,10 @@ modifyibg wispps server".
   the make job builds each picture once (`make_picture_item`: `load_local_cas_graphic` at 1024, or `local_cas_movie_ms` +
   `sample_local_cas_movie`), `set_local` announces them after the look.
 - **The look.** `checked_profile_text` keeps a `stamp_png` line when every field reads: 10 fields, the slot's name, a hex material,
-  four numbers, a zone digit, `local-png:` + a picture name (letters, digits, `. _ - space`, 5..120, a PNG / JPEG / GIF / MP4
+  four numbers, a zone digit (on the slots TattooFace / TattooHand: the place), `local-png:` + a picture name (letters, digits, `. _ - space`, 5..120, a PNG / JPEG / GIF / MP4
   extension: no path) and a revision (letters, digits, `: . -`); a line that does not read is dropped, never a refusal. An older
   receiver still drops them all.
-- **Receiving.** A picture key is always asked for (by hash: once; the cache `online_items\<sha256>.s3ci` as for pack items).
+- **Receiving.** A picture key is always asked for (by hash: once; the cache `online_items\<sha256>.s3cx` as for pack items).
   `picture_frames` checks the item (its slot, model = the key it was worn as, still: one image; moving: interval 20..1000 ms, side
   128 / 256 / 512, 1..6 pages of 1024 square with roles 0..pages-1, a frame count that fits exactly those pages) and cuts the
   frames on a worker; `assets::set_streamed_cas_graphic` keeps them in memory under `<first 24 hex of the hash>.png` / `.gif`.
@@ -2727,7 +2771,7 @@ GIFs and AV1 (assets/local_cas_graphics.cpp, local_cas_video.cpp):
   entry names av01 / hvc1 / hev1 / vp09).
 - **Everywhere a picture goes** (user: "on all custom like logos tattoos n all that"): the custom tattoo list no longer leaves
   moving pictures out, and a picture dropped in the tattoo screens becomes a tattoo whatever it is; a zone's tattoo is the part's
-  `i_decal` and plays. A zone's other tattoos (the multi-tattoo chart, `cas_tattoo_chart`) and the grip (painted into the deck's
+  `i_decal` and plays. A zone's other tattoos (the multi-tattoo chart, `cas_tattoo_chart`), face and hand tattoos (`cas_ink_chart`) and the grip (painted into the deck's
   map, `paint_griptape`) show the first frame: animating those means re-painting a whole map each frame (not done).
 - **Checked** (two hidden clients on the local 0.3.7 server, its own release: `ce-online-sync-tools\pictures_e2e.ps1`, A sends a
   look of `pictures_look.py` naming pictures in the worktree's custom-graphics, B spectates A: SKATE3_ONLINE_TEST_SPECTATE):
@@ -2876,6 +2920,9 @@ manual zones have it set the same".
   dlc_dw_megacompund), so travel (`world_of` through the DLC free skates) and the session's map match. Keys as the base game's
   (`challenge_wire_key`). The Versus rows come from the catalogue like the base game's, in the type's list by title. Here 15 (Danny
   Way's park has no map here). Log: "ONLINE Skate 3 DLC games: <name> [<stem>] ...". The join prompt names the world.
+- **Black Box 1-Up (2026-12-26, branch `online-records`; user: "blackbox 1up is just not showing up online").** The Black Box park's
+  1up_bbpk_01 is AvailableOnline and in db.big itself, not in its pack (source 0), and the list took a base-game challenge only in the
+  three districts. Any online challenge whose world this install has a map of is listed now. Of all 493 it is the only one this adds.
 - **Manual boxes online.** online_challenge.hpp loads the challenge's manual boxes (sm::ChallengeDatabase::manual_boxes; research/
   PARTY_PLAY.md section 35) and tests the local player's tester base against them each tick: inside one, manuals keep the combo
   going, outside, the record's rule (off). Not Rock Blocks' two rows, not custom maps / Skate 1 / Skate 2 games. Log:

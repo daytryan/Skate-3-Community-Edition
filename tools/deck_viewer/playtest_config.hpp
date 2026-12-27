@@ -31,8 +31,8 @@
 //                        banks its own points, like the 1-Ups, Spot Battles and Own the Spot in the real game).
 //   world_dmos = on      off: the open-world maps without their streamed DMOs (world_dmos::enabled, the same switch as
 //                        --no-world-dmos; research/WORLD_DMOS.md). User, 2026-11-09: "in the config file should have a toggle for dmos"
-//   msaa = 4             ==== Game Settings > Mods > Other ==== anti-aliasing of the scene: off, 2, 4, 8 (the samples a pixel; the
-//                        GPU's own best below a level it lacks). Read when a renderer starts: Other > Anti-Aliasing saves it here and
+//   msaa = 4             ==== anti-aliasing ==== of the scene: 1 (or off), 2, 4, 8 (the samples a pixel; the
+//                        GPU's own best below a level it lacks). Read when a renderer starts: Video Settings > Graphics saves it here and
 //                        the next map (or launch) builds its renderer with it. Unset = 4 (--msaa N / --no-aa still win over the file).
 //   exposure_ev = 0      HOST picture brightness in EV stops (2^EV on the game's frame exposure; render::FrameParams::user_exposure),
 //                        -3..+3, 0 = the retail image. Up / Down arrow in play step it by 0.25 and write it back here
@@ -50,7 +50,8 @@
 //                        really fast down a road and it like tilts the camera ... turn it off by default and expose it as a
 //                        option only in the config ini".
 //   discord_status = on  ==== discord ==== off: no Discord status (discord_presence.hpp: "Playing Skate 3", the icon, and in a
-//                        playtest the build number and the playtest Discord button). Unset = on.
+//                        playtest the build number and the playtest Discord button; online or in Party Play the challenge, and an
+//                        online session's invites). Unset = on.
 //   [mods] (==== mods ==== the Community Edition mods built into the game, skate3/modding/mod_manager.hpp)
 //   graphics_overhaul = on   Graphics Overhaul (lighting, skies, street lamps, fog, the debug camera row)
 //   hud_colours = on         HUD Colours (the HUD / menu recolour)
@@ -171,7 +172,7 @@ inline std::optional<std::pair<int, int>> parse_resolution(std::string_view text
 
 // ==== anti-aliasing ==== the scene's MSAA samples a pixel when config.ini has no `msaa` key (1 = off), and how a value is written.
 inline constexpr int default_msaa = 4;
-inline std::string format_msaa(int samples) { return samples <= 1 ? "off" : std::to_string(samples); }
+inline std::string format_msaa(int samples) { return std::to_string(std::max(samples, 1)); } // (off = 1: the launcher makes a switch of "off", and its "on" is no level)
 
 struct Config {
     std::optional<float> max_fps;
@@ -199,6 +200,7 @@ struct Config {
     std::optional<std::string> ps3_files;          // [controls] ==== button prompts ==== the PS3 game's folder; empty = found by the game
     std::optional<bool> v10_bounce_pop;            // ==== v10 bounce pop ====
     std::optional<bool> online_custom_meshes;      // ==== full characters ==== other players' characters / mesh items drawn (Mods > Other)
+    std::optional<bool> online_custom_textures;    // ==== custom textures ==== other players' custom things drawn (the online Player List's last row)
     std::optional<bool> online_physics;            // ==== online physics ==== TU3's network-game physics in an online game or Party Play (Mods > Other)
     std::optional<bool> mods_view_icons;           // ==== mods list ==== mods_view = list | icons (Game Settings > Mods, Y switches)
     std::optional<bool> clean_landings_retail;     // ==== score parity ==== clean_landings = retail (true) / strict (false)
@@ -287,7 +289,7 @@ inline constexpr const char* fullscreen_description =
     "Fullscreen (on / off): on = the game starts in windowed borderless fullscreen (its window covers the whole monitor, no "
     "border); off = a normal window. Alt+Enter switches between them while playing.";
 
-// ==== vsync switch ==== the comment save_setting writes above vsync in a file that lacks it (and the Mods > Other row's).
+// ==== vsync switch ==== the comment save_setting writes above vsync in a file that lacks it (and the Video Settings row's).
 // ==== verbose log ==== (user 2026-12-20: "add verbose logging option in the settings") the key's comment, as the game writes it into an older file
 inline constexpr const char* verbose_log_description =
     "Verbose logging (on / off): on = more in gamedata\\last_run.log for a bug report: every shader as it compiles, the frame times and the memory. Turn it on, play until the problem shows, then send the log.";
@@ -306,9 +308,25 @@ inline constexpr const char* hdr_peak_description =
 inline constexpr const char* hdr_hud_description =
     "HDR HUD brightness (percent, 25 to 100): the HUD and the menus next to the picture's white, with HDR on.";
 inline std::string format_hdr(int mode) { return mode == 0 ? "off" : mode == 1 ? "on" : "auto"; } // (render::HdrMode)
+// ==== video settings ==== (video_settings.hpp) the comments of the other picture keys, written above one in a file that lacks it.
+inline constexpr const char* max_fps_description =
+    "Frame-rate cap (frames per second). 0 = uncapped. F3 turns the cap off and on while playing. Also in Game Settings > Video Settings.";
+inline constexpr const char* background_fps_description =
+    "Frame-rate cap while another program has the focus (alt-tabbed), so the PC stays responsive. 0 = off. Also in Game Settings > Video Settings.";
+inline constexpr const char* gpu_limit_description =
+    "GPU limit (percent, 10 to 100): the most of the graphics card's time the game uses, the rest stays free for the PC. 100 = no limit. Also in Game Settings > Video Settings.";
+inline constexpr const char* gpu_limit_on_description =
+    "GPU limit (on / off): on = the game uses at most gpu_limit percent of the graphics card; off = no limit, whatever gpu_limit says.";
+inline constexpr const char* fps_counter_description = "Show the FPS counter. Also available in Game Settings > Video Settings.";
+inline constexpr const char* colour_grade_description =
+    "Colour grade (on / off): the map's colour correction (its colour cube). Also in Game Settings > Video Settings.";
+inline constexpr const char* msaa_description =
+    "Anti-aliasing (MSAA samples, 1 to 8): 1 = off, else 2, 4 or 8 samples a pixel. It takes effect when the next map loads. Also in Game Settings > Video Settings.";
+inline constexpr const char* exposure_ev_description =
+    "Brightness (exposure) in stops, -3 to 3: 0 = the game's own picture. The Up and Down arrow keys change it in play. Also in Game Settings > Video Settings.";
 inline constexpr const char* vsync_description =
     "VSync (on / off): on = frames wait for the monitor's refresh, so the game never runs faster than the screen shows (a 240 Hz "
-    "monitor caps it at 240); off = no wait, only max_fps caps it. Also in Game Settings > Mods > Other.";
+    "monitor caps it at 240); off = no wait, only max_fps caps it. Also in Game Settings > Video Settings.";
 
 inline const char* default_text =
     "# Skate 3 Native playtest settings. Save this file and restart the game to apply them.\n"
@@ -317,7 +335,7 @@ inline const char* default_text =
     "# Lower = less load on the graphics card (60 is smooth; a cap above what your card can draw keeps it at 100%).\n"
     "max_fps = 60\n"
     "# VSync (on / off): on = frames wait for the monitor's refresh, so the game never runs faster than the screen shows (a 240 Hz\n"
-    "# monitor caps it at 240, whatever max_fps or F3 say); off = no wait, only max_fps caps it. Also in Game Settings > Mods > Other.\n"
+    "# monitor caps it at 240, whatever max_fps or F3 say); off = no wait, only max_fps caps it. Also in Game Settings > Video Settings.\n"
     "vsync = on\n"
     "# Frame-rate cap while another program has the focus (alt-tabbed), so the PC stays responsive. 0 = off.\n"
     "background_fps = 30\n"
@@ -333,11 +351,6 @@ inline const char* default_text =
     "# anti-aliasing (from the next start) or the Graphics Overhaul (it waits until this is off); the world's detail is drawn\n"
     "# only 300 m around you. Off = the normal look. Also in Game Settings > Video Settings.\n"
     "performance_mode = off\n"
-    "\n"
-    "# DLC challenges (on / off): every career challenge of your DLC packs (Maloof NYC, Art Gallery, After Dark, Danny Way's\n"
-    "# Mega Compound: photos, films, contests, demos, Dominations, Own the Lots, Own the Spots) is open from the start of the\n"
-    "# career. Off = the real game: each pack opens its challenges one at a time as you complete them. The DLC 1-Ups, Spot\n"
-    "# Battles and S.K.A.T.E. are played in Party Play.\n"
     "\n"
     "# Field of view (percent of the game's camera, 70 to 130): 100 = the real game's view, higher = wider. Also in Game\n"
     "# Settings > Video Settings.\n"
@@ -413,12 +426,12 @@ inline const char* default_text =
     "# The Up and Down arrow keys change it while you play (a quarter stop, 0.25, a press) and save it here.\n"
     "exposure_ev = 0\n"
     "\n"
-    "# Anti-aliasing (MSAA): off, 2, 4 or 8 samples a pixel; a GPU that lacks a level uses its best one below it. Game Settings >\n"
-    "# Mods > Other > Anti-Aliasing changes it while you play (it takes effect when the next map loads).\n"
+    "# Anti-aliasing (MSAA samples, 1 to 8): 1 = off, else 2, 4 or 8 samples a pixel; a GPU that lacks a level uses its best one\n"
+    "# below it. Game Settings > Video Settings > Graphics changes it while you play (it takes effect when the next map loads).\n"
     "msaa = 4\n"
     "\n"
     "# Discord status (on / off): while you play, your Discord profile shows Skate 3, this build's number and a button\n"
-    "# to join the playtest Discord.\n"
+    "# to join the playtest Discord. Online or in Party Play it names the challenge, and friends can join your online session.\n"
     "discord_status = on\n"
     "\n"
     "# Mods (on / off). The Community Edition mods are part of the game; off = that part of the game is as the\n"
@@ -428,7 +441,7 @@ inline const char* default_text =
     "graphics_overhaul = on\n"
     "# HUD Colours: recolour the HUD and the menus.\n"
     "hud_colours = on\n"
-    "# Custom Logos: your own pictures and videos on shirts, decks and hats in Edit Skater.\n"
+    "# Custom Logos: your own pictures and videos on shirts, decks and hats. Off: nobody's show, yours included.\n"
     "custom_logos = on\n"
     "# Hide the Show LS prompt while the replay controls are hidden.\n"
     "clean_replays = on\n"
@@ -755,6 +768,9 @@ inline Config load(const std::filesystem::path& path) {
         } else if (key == "online_custom_meshes") { // ==== full characters ====
             config.online_custom_meshes = parse_bool(value);
             if (!config.online_custom_meshes) std::cout << "CONFIG line " << number << ": online_custom_meshes needs on or off, got \"" << value << "\"\n";
+        } else if (key == "online_custom_textures") { // ==== custom textures ====
+            config.online_custom_textures = parse_bool(value);
+            if (!config.online_custom_textures) std::cout << "CONFIG line " << number << ": online_custom_textures needs on or off, got \"" << value << "\"\n";
         } else if (key == "online") { // ==== online ====
             config.online = parse_bool(value);
             if (!config.online) std::cout << "CONFIG line " << number << ": online needs on or off, got \"" << value << "\"\n";
@@ -1053,6 +1069,17 @@ inline bool remove_retired_keys(const std::filesystem::path& path) {
     bool in_mods = false, in_top = true;
     const auto retired = [](const auto& list, const std::string& key) { return std::find(list.begin(), list.end(), std::string_view(key)) != list.end(); };
     for (const auto& line : lines) {
+        // ==== video settings ==== the comment dlc_challenges_all left behind in the files written since: the launcher took it for the next
+        // key's, so Field of View was an On / Off switch named "DLC challenges" there
+        if (in_top && trim(line).empty() && !kept.empty()) {
+            std::size_t first = kept.size();
+            while (first > 0 && kept[first - 1].starts_with("#")) --first;
+            if (first < kept.size() && kept[first].starts_with("# DLC challenges (on / off): ")) {
+                kept.resize(first);
+                removed += std::string(removed.empty() ? "" : ", ") + "the comment of dlc_challenges_all";
+                continue;
+            }
+        }
         const std::string active = trim(line.substr(0, line.find_first_of("#;")));
         if (!active.empty() && active.front() == '[') { in_mods = lower(active) == "[mods]"; in_top = false; }
         else if ((in_mods || in_top) && !active.empty()) {
@@ -1219,8 +1246,8 @@ inline bool upgrade_legacy_online_speed(const std::filesystem::path& path) {
 }
 
 inline bool save_exposure_ev(const std::filesystem::path& path, float ev) {
-    return save_setting(path, "exposure_ev", format_exposure_ev(ev),
-        "Brightness (exposure) in stops, -3 to 3: 0 = the game's own picture. The Up and Down arrow keys change it in play.");
+    const std::string text = format_exposure_ev(ev);
+    return save_setting(path, "exposure_ev", text.starts_with('+') ? text.substr(1) : text, exposure_ev_description); // (the launcher reads "+0.25" as a text, not a number)
 }
 
 // ==== field of view ==== the vertical FOV (radians) the gameplay camera shows for the rig's own and a percent: the lens's view height

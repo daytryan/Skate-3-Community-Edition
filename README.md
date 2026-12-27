@@ -49,7 +49,8 @@ launcher, a Replay Editor with video export, and a long list of quality-of-life 
 - Public and private free skates, whole-map "All of" free skates, Skate School and Skate 1 San Van free skates.
 - 1-Up, S.K.A.T.E., Spot Battle and Hall of Meat, shared with Skate 2 PC port players when you have Skate 2 set up.
 - Lobby codes: the host gets a 6-digit code and friends use **Join By Code**.
-- Custom maps, custom challenges, custom pictures and custom items work between CE players.
+- Custom maps, custom challenges, custom pictures and custom items work between CE players. The **Player List** switches
+  other players' custom textures off, for everyone or for one player.
 - Name colour boxes.
 
 ### Party Play and challenges
@@ -66,8 +67,8 @@ launcher, a Replay Editor with video export, and a long list of quality-of-life 
   colour, 24 more facial hair styles.
 - Switching gender keeps the other gender's outfit.
 - **Custom Logos**: your own PNG, JPEG, GIF or MP4 pictures (GIFs and MP4s play) on your clothes, deck and grip, and
-  as tattoos. Other CE players online see them, and see you riding your own board. Drop a picture on an item in Edit Skater
-  and it becomes that item's whole texture.
+  as tattoos, on the face and hands too. Other CE players online see them, and see you riding your own board. Drop a
+  picture on an item in Edit Skater and it goes on that item. Switch the mod off and nobody wears any, you included.
 - **Custom cosmetics packs** (`.sce`) with full PBR materials, made with the Blender add-on and the launcher's Cosmetic
   Builder. See [docs/COSMETIC_KIT.md](docs/COSMETIC_KIT.md).
 
@@ -75,7 +76,7 @@ launcher, a Replay Editor with video export, and a long list of quality-of-life 
 - **Graphics Overhaul**: dynamic lighting and shadows, live reflections, a new sea shader, skin shading, neon signs and
   Neon Indicators, custom HDR skies, street lamps (with a Lamp Editor and Glow Painter), fog, bloom, seasonal foliage
   and presets.
-- **Weather**: Clear, Sunny, Cloudy, After Rain, Rain, Thunderstorm and Snow, with intensity and Random Weather.
+- **Weather**: Clear, Sunny, Cloudy, After Rain, Rain, Thunderstorm, Light Snow and Snow, with intensity and Random Weather.
 - **Christmas** decorations across the city.
 - **HUD Style** (Skate 3, Skate 2 or Skate 1), **HUD Colours**, **Movable HUD** (Retail, Minimal, Streamer and three
   custom layouts, plus a 16:9 HUD area for wide screens) and **Custom Font**.

@@ -54,6 +54,14 @@ void text() {
     const float nan = std::numeric_limits<float>::quiet_NaN();
     check(checked_item_texture_placement({nan, 1e9f, nan, -1e9f}) == ItemTexturePlacement{0.f, 50.f, 0.f, -50.f}, "a placement is brought into its limits");
 }
+void hidden() {
+    const std::string look = "select\tHat\t1\t2\nstamp\tHat\t3\t0\t1\t0\t0\t4\nstamp_png\tHat\t0\t0\t1\t0\t0\t4\tlocal-png:a.png\tr\nmale\t1\ncorrected\n";
+    check(without_hidden_logos(look) == look, "Custom Logos on: a look's text as it is");
+    set_custom_logos_shown(false);
+    check(without_hidden_logos(look) == "select\tHat\t1\t2\nstamp\tHat\t3\t0\t1\t0\t0\t4\nmale\t1\ncorrected\n", "Custom Logos off: only the player's picture is left out, the game's graphic stays");
+    check(without_hidden_logos("male\t1") == "male\t1" && without_hidden_logos("").empty() && without_hidden_logos("a\nstamp_png\tHat").compare("a\n") == 0, "a text without a last line break");
+    set_custom_logos_shown(true);
+}
 void paint() {
     const auto map = make(32, 32, [](std::uint32_t x, std::uint32_t) { return Rgba{200, 100, 50, std::uint8_t(x < 16 ? 40 : 90)}; });
     // a 128 x 64 picture (red | blue over green | clear) in its 64 sheet: 60 x 30, two clear columns at the sides and 17 rows above and below
@@ -108,10 +116,34 @@ void session(const fs::path& game) {
     s.record.colours[cac::item_texture_slot] = item_textures_text({{tee.model, tee.material, "local-png:wide.png"}, {"1", "2", "local-png:wide.png"}});
     const auto text = s.profile_text(true);
     check(text.find(line) != std::string::npos && text.find("Texture_") == text.rfind("Texture_"), "the worn item's picture and its size, only the worn one's");
+    auto without = text;
+    if (const auto at_line = text.find(line); at_line != std::string::npos) without.erase(at_line, text.find('\n', at_line) + 1 - at_line);
+    set_custom_logos_shown(false);
+    const auto off = s.profile_text(true);
+    set_custom_logos_shown(true);
+    check(off == without && off != text && s.profile_text(true) == text, "Custom Logos off: the same skater without the picture, and with it again once on");
     const ItemTexturePlacement moved{.5f, 2.f, -.25f, 1.f};
     s.record.colours[cac::item_texture_slot] = item_textures_text({{tee.model, tee.material, "local-png:wide.png", moved}});
     check(s.profile_text(true).find("stamp_png\tTexture_OuterTorso\t" + tee.material + "\t0.5000\t2.0000\t-0.2500\t1.0000\t1\tlocal-png:wide.png\t") != std::string::npos,
           "a placed picture: its placement in the line");
+    // several on an item: a line each, the top one last
+    s.record.colours[cac::item_texture_slot] = item_textures_text({{tee.model, tee.material, "local-png:wide.png", moved}, {"1", "2", "local-png:wide.png"}, {tee.model, tee.material, "local-png:wide.png"}});
+    const auto several = s.profile_text(true);
+    check(several.find("Texture_OuterTorso\t" + tee.material + "\t0.5000") < several.find("Texture_OuterTorso\t" + tee.material + "\t96") && several.find("Texture_OuterTorso\t" + tee.material + "\t96") != std::string::npos,
+          "several pictures on an item, in their order");
+    // the game's own graphics: a deck's others before its own one, kept by the readable record and by the text beside a save
+    s.record.set_stamp(2, "own_graphic", "00000c4c03e38817");
+    s.record.locations[3] = 0;
+    s.record.tattoos.push_back({3, 0, {.5f, 1.f, 0.f, 0.f}, "other_graphic", "00000c4c03e38818"});
+    s.record.tattoos.push_back({4, 0, {.5f, 1.f, 0.f, 0.f}, "hat_graphic", "00000c4c03e38819"});
+    const auto board = s.profile_text(true);
+    check(board.find("stamp\tSkateBoard\t00000c4c03e38818\t") < board.find("stamp\tSkateBoard\t00000c4c03e38817\t") && board.find("stamp\tSkateBoard\t00000c4c03e38817\t") != std::string::npos &&
+              board.find("00000c4c03e38819") == std::string::npos, "a deck's graphics, its own one last; none for a hat without its own");
+    s.record.save(s.record_path, s.parts);
+    cac::Record stamped;
+    check(stamped.load(s.record_path, s.parts) && stamped.tattoos == s.record.tattoos, "the readable record keeps an item's other graphics");
+    s.record.tattoos.clear();
+    s.record.remove_stamp(2);
     // the game itself wears other parts for some items (a worn shoe, deck and wheel, the cut under a hat): the picture goes with the item
     std::vector<ItemTexture> all;
     for (const int slot : {cac::hair, cac::feet, cac::skate_board, cac::skate_truck, cac::skate_wheel, cac::pants}) {
@@ -150,6 +182,7 @@ void session(const fs::path& game) {
 } // namespace
 int main(int argc, char** argv) {
     text();
+    hidden();
     paint();
     // custom-graphics/ is in the working folder: a folder of this test's own
     const fs::path game = argc > 1 ? fs::absolute(argv[1]) : fs::path();

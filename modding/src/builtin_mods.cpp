@@ -371,7 +371,7 @@ public:
 //  * PNG, JPEG, GIF or MP4 files dropped on the game window while Edit Skater is open are added to Custom Logos (a GIF or an MP4
 //    plays: on a logo, a deck, a hat, a tattoo; the grip shows its first frame). Over an item in a list, Edit Clothing or Hair, the
 //    picture is that item's whole texture (assets/item_texture.hpp).
-//  * Control Settings > Mouse Lock: click in the game to keep the cursor inside it (Alt+Tab releases it).
+//  * Control Settings > Mouse Lock: no cursor in gameplay; click in the game to keep it inside the window too (Alt+Tab releases it).
 class CustomLogos final : public Mod {
     bool mouse_lock_ = true;
     static void set_mouse_lock(bool on) {
@@ -382,7 +382,7 @@ class CustomLogos final : public Mod {
 
 public:
     void start() override {
-        assets::set_local_cas_graphics_enabled(true);
+        assets::set_local_cas_graphics_enabled(true); // (the picker; whether skaters wear the pictures: main.cpp, set_custom_logos_shown)
         mouse_lock_ = storage.flag("mouse_lock", true);
         set_mouse_lock(mouse_lock_);
         control_rows.push_back(toggle_row("Mouse Lock", [this] { return mouse_lock_; }, [this](bool on) {
@@ -2744,13 +2744,13 @@ public:
 class Weather final : public Mod {
 public:
     // the saved names in render::weather_kind_* order; the menu's order and names
-    static constexpr const char* kKinds[] = {"clear", "snow", "rain", "storm", "cloudy", "sunny", "after_rain"};
+    static constexpr const char* kKinds[] = {"clear", "snow", "rain", "storm", "cloudy", "sunny", "after_rain", "light_snow"};
     static constexpr int kMenuOrder[] = {render::weather_kind_clear, render::weather_kind_sunny, render::weather_kind_cloudy,
                                          render::weather_kind_after_rain, render::weather_kind_rain, render::weather_kind_storm,
-                                         render::weather_kind_snow};
-    static constexpr const char* kMenuNames[] = {"Clear", "Sunny", "Cloudy", "After Rain", "Rain", "Thunderstorm", "Snow"};
-    // Random Weather's odds (out of 100, render::weather_kind_* order: clear, snow, rain, storm, cloudy, sunny, after rain): snow rarely
-    static constexpr int kOdds[] = {21, 5, 15, 8, 21, 20, 10};
+                                         render::weather_kind_light_snow, render::weather_kind_snow};
+    static constexpr const char* kMenuNames[] = {"Clear", "Sunny", "Cloudy", "After Rain", "Rain", "Thunderstorm", "Light Snow", "Snow"};
+    // Random Weather's odds (out of 100, render::weather_kind_* order: clear, snow, rain, storm, cloudy, sunny, after rain, light snow): snow rarely
+    static constexpr int kOdds[] = {19, 5, 15, 8, 19, 19, 10, 5};
     static constexpr int kEveryMinutes[] = {2, 5, 10, 20};
     static_assert(std::size(kKinds) == render::weather_kinds && std::size(kOdds) == render::weather_kinds &&
                   std::size(kMenuOrder) == render::weather_kinds);
@@ -3741,7 +3741,8 @@ const std::vector<Entry>& entries() {
         add("custom-logos", "custom_logos", "Custom Logos", "1.1.0",
             "Your own PNG, JPEG, GIF and MP4 graphics on shirts, decks, hats and the grip: drop them on the game while Edit Skater is open, "
             "then pick them under Custom Logos, or drop one while an item is highlighted to make it that item's whole texture. GIFs and MP4s (H.264, or AV1 with Windows' AV1 Video Extension) play. The pictures are "
-            "tattoos too (Custom Tattoos), and other players online see them. Also adds Control Settings > Mouse Lock.",
+            "tattoos too (Custom Tattoos), and other players online see them. Also adds Control Settings > Mouse Lock. "
+            "Off: no custom logos on anyone, you included; your skater keeps them for when it is on again.",
             make_mod<CustomLogos>);
         add("graphics-overhaul", "graphics_overhaul", "Graphics Overhaul", "1.13.0",
             "Dynamic lighting and shadows, custom HDRI skies (drop an .hdr or .exr on the game), street lamps that light up at night, live "
@@ -3803,7 +3804,7 @@ const std::vector<Entry>& entries() {
             {"clean-replays", "Hides the Show LS prompt while the replay controls are hidden."},
             {"custom-challenges", "The challenge packs' games in Party Play (Smokey's Challenges: the comp menu's sessions as Spot Battles)."},
             {"custom-font", "Any font for the game's text, a title font, and the HUD and menu text sizes."},
-            {"custom-logos", "Your own pictures and videos on shirts, decks and hats in Edit Skater."},
+            {"custom-logos", "Your own pictures and videos on shirts, decks and hats. Off: nobody's show, yours included."},
             {"graphics-overhaul", "Dynamic lighting and shadows, your own HDRI skies, street lamps at night, fog and bloom."},
             {"hud-colours", "Recolour the HUD and the menus."},
             {"hud-style", "Skate 3's, Skate 2's or Skate 1's HUD while you skate; the menus stay Skate 3's."},
@@ -4058,7 +4059,7 @@ struct ModManager::Impl {
             entry.title = "Other";
             entry.opens = "core:mods/other";
             entry.card.name = "Other";
-            entry.card.description = "The game's own settings: frame rate cap, VSync, input delay, online speed, online physics and more.";
+            entry.card.description = "The game's own settings: input delay, online speed, online physics, skating out of bounds and more.";
             list.rows.push_back(std::move(entry));
             assets::HostSettingsScreen page;
             page.owner = "core:mods";

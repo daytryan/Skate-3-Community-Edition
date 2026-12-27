@@ -30,7 +30,7 @@
 //       viewer.publish(make_snapshot());                               // copies
 //       viewer.draw().arrow(contact, contact + normal, debug_colour::yellow);
 //   }
-namespace skate3::assets { class ParkModelLibrary; }
+namespace skate3::assets { class ParkModelLibrary; struct MissionSpatialIndex; class Skate1ColourLayer; }
 
 namespace skate3::viewer {
 
@@ -146,6 +146,9 @@ struct DebugViewerOptions {
     // textures still replaced by the stream's originals unless --no-world-textures; --no-texture-streaming: the Pres copies only.
     bool skate_package = false;
     bool world_textures = true;
+    // ==== mirrored world ==== the finished 3D picture is drawn flipped left to right, the player's skater and board mirrored so that
+    // they read the right way round in it (the host runs the mirrored stance and pad: mirror_world.hpp).
+    bool mirror_world = false;
     bool texture_streaming = true;
     // The focus for the first frame's blocking load (the host's spawn); default: the map's spawn.
     std::optional<std::array<float, 3>> stream_focus;
@@ -306,6 +309,8 @@ public:
     std::optional<float> character_bind_height() const;
     // HOST (map packs' picture camera, --picture-camera): the player's skater and board not drawn (the map alone in the picture).
     void set_player_hidden(bool hidden);
+    // ==== tattoos ==== (HOST) the player's board not drawn, he is (Edit Skater's hand tattoo screens: the set has it in his right hand).
+    void set_board_hidden(bool hidden);
     // ==== baked reflections ==== (tools/deck_viewer/main.cpp SKATE3_BAKE_REFLECTIONS) the bake's hooks: the map view drawn from the
     // next frame on; whether the world's textures round the stream focus have all streamed in; and, for play, the loaded world's
     // probe pack ("" none: render::VulkanRenderer::set_reflection_probes).
@@ -314,6 +319,7 @@ public:
     bool world_shaders_final() const; // render::VulkanRenderer::map_shaders_final
     void set_reflection_probes(const std::string& file);
     float shader_compile_progress() const; // ==== shader notice ==== render::VulkanRenderer::shader_compile_progress (-1: none)
+    bool map_picture_plain() const; // ==== right picture ==== render::VulkanRenderer::map_picture_plain
     // ==== colour grade toggle ==== the map's colour cube on / off at once (Video Settings > Colour Grade; the LUT stays loaded)
     void set_colour_grade(bool enabled);
 
@@ -412,6 +418,9 @@ public:
     // words go into the uploaded copy of that material's native bank (kind 4) or PBR strip (kind 11), which is streamed to the GPU
     // (VulkanRenderer::stream_map_texture: inside the next frames, nothing waits). False (nothing changed) when a material or map
     // is not on show or a word is outside its map.
+    // ==== tattoos ==== a face / hand tattoo's charts (images of kinds 18 / 19, their size as they come) and their window's words are shown
+    // from the same frame on (over 15 MB of them wait for the GPU's queued frames). An image's `original`: its copy for the GPU, made ahead
+    // (render::stream_image); without one it is made here.
     bool patch_character_maps(std::span<const assets::MaterialMapPatch> patches);
     // Create-A-Skater: the dynamic shadows take the active cac_camera's rendering collection (csm_cas_*, csm_freeskate);
     // an unknown name restores rendering/cascade_shadowmap.
@@ -471,6 +480,13 @@ public:
         std::uint32_t material_base = 0;
     };
     const MissionHull* mission_hull(std::string_view group) const;
+    // ==== walk-in doors ==== the trigger boxes (by instance id) and the locators (by lower-case name) of a loaded Skate 1 / Skate 2
+    // world's own arenas, from the read that loaded it; nullptr for any other world.
+    std::shared_ptr<const assets::MissionSpatialIndex> old_city_places() const;
+    // ==== old city ambience ==== the painter's ambience layer of a loaded Skate 1 / Skate 2 world, from the same read; nullptr for any
+    // other world. Which zone and bed a place has: viewer/src/world_ambience_assets.hpp load_old_city_ambience.
+    std::shared_ptr<const assets::Skate1ColourLayer> old_city_ambience() const;
+    std::shared_ptr<const assets::Skate1ColourLayer> old_city_emitters() const; // ==== old city emitters ==== the layer of its now-and-then sounds, likewise
     // ==== christmas ==== the world's material id of the decoration shell's material 0 (its material k is base + k); nullopt when the
     // shell was not merged (no pack, or no world). set_decorations replaces the decorations drawn (render::VulkanRenderer::upload_decorations).
     std::optional<std::uint32_t> decoration_material_base() const;
@@ -617,7 +633,11 @@ public:
     // `frame_seconds` long whatever the clock says (no frame cap, no hidden-run cap: a slow PC just takes longer), the world's
     // textures are waited for instead of arriving over the next frames, and each presented frame's internal image goes to `sink`
     // (without_ui: the scene alone). frame_seconds <= 0 ends it.
-    void set_offline_render(double frame_seconds, std::function<void(const render::Capture&)> sink, bool without_ui = false);
+    // ==== render layers ==== `layer` hud, skater or world: `sink` gets that part of each frame alone, and `masks` then gets the same
+    // frame's black and white masks, the player and his board white in the first, the UI white in the second.
+    void set_offline_render(double frame_seconds, std::function<void(const render::Capture&)> sink, bool without_ui = false,
+                            render::Layer layer = render::Layer::all,
+                            std::function<void(const render::Capture& skater, const render::Capture& hud)> masks = {});
     // ==== skater photo ==== (research/CAS_SKATER_PHOTO.md) the next frame also draws TU3's photo OFF SCREEN (its own target at the
     // internal image's size, VulkanRenderer::draw_offscreen; TU3: RenderMan +664): the skater and board only (no map, UI, ribbons,
     // shadows or post effects), cleared to `clear_colour` with `backdrop` (world-space UI-textured triangles) drawn first, with the
@@ -673,6 +693,9 @@ public:
     // ==== replay studio ==== (HOST) the reworked Replay Editor's look for the NEXT frame only (render::FrameParams::replay_fx: the
     // editor's colour, lens and film pass), and its LUT / overlay picture (kept until replaced; nullptr = none).
     void set_replay_fx(std::optional<render::FrameParams::ReplayFx>);
+    // ==== map bend ==== (HOST) the bent map for the NEXT frame only (render/map_bend.hpp); off without a call
+    void set_map_bend(const render::MapBend&);
+    bool map_bend_ready() const; // a live one shows on this map (VulkanRenderer::map_bend_ready)
     // ==== Realistic Mod ==== HOST: x the bloom's medium / fine contributions (post_fx/bloom 0.1 / 0.5: Krinsher's "Bloom", "Lens Flare"),
     // every frame until changed. 1 / 1 = the game's.
     void set_host_bloom(float medium, float fine);
@@ -683,6 +706,7 @@ public:
     // While held, frames update as usual but draw and present nothing (the window keeps its last presented frame). The photo host
     // holds it while the photo's camera and pose stand in for the scene's, so they are never shown.
     void set_presentation_held(bool);
+    bool world_mirrored() const; // ==== mirrored world ==== DebugViewerOptions::mirror_world
     float render_aspect() const; // internal image width / height (the projection's aspect)
     // Replace the pixels of an uploaded UI texture slot (zero-based, same dimensions).
     void update_ui_texture(std::uint32_t slot, const assets::SkateTexture&);
