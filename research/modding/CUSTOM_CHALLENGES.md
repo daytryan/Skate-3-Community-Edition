@@ -173,6 +173,15 @@ pressing escape do the same thing ... allow you to pack your challenges into a S
   least 4 UI units, so a grab near the centre does not jump); the bottom stays. Hover
   order: ball, square, arrow. The gizmo's lines are three lines side by side across the screen, .6 UI units apart (render's debug
   lines are 1 px; about 3 px at 1080 / 1440 p).
+- **The boundary's striped walls** (2026-12-27, user: "make the challenge makers bounding box render the like a hatched wall like striped
+  that gets properly depthed so you know where the bounds is sitting yk"): ChallengeEditor::boundary: the box's edges (they were drawn over
+  everything while it is picked) and its four walls, a faint fill with diagonal stripes (hatch_wall), all hidden behind the world, so the
+  ground and the ledges cut them where the bounds sit. The stripes are triangles (LampEditorPanel::walls) that main.cpp adds to the
+  decoration cards (DebugViewer::set_decoration_cards: see-through, depth-tested, no depth write): no shader or pipeline of their own.
+  Pitch: sqrt(the way round the box) / 4, rounded to a whole number of stripes, so they run on over the corners: 2 m on a 16 m box, 4 m
+  on 64 m, 10 m on 400 m (the size of most of the user's own). Picked: stripes .2, fill .03 (.45 / .1 hid the world behind a small box: the
+  scene is HDR, so a see-through colour comes out strong), else .6 of that; round the start while it is not placed:
+  .35; the white ghost before a click has them too. The gizmo stays over everything. Only the editor draws them, not a played game.
 - **Time Limit typed** (2026-12-20, user: "have it so i can type the in there alongside the arrows"): the box between < > takes
   digits and ":" ("90" or "1:30"; nothing typed keeps the time, 0 = the game's own, at most an hour); Enter or a click elsewhere takes
   it, Esc drops it. < > go to the listed time under / over the current one, so a typed time steps on from where it is.

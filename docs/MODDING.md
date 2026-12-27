@@ -990,7 +990,8 @@ Open Editor is the mouse and keyboard editor. Your skater is hidden and the came
   saves. Click an action's row, click the box in the popup and press the new key or mouse button (with Ctrl / Shift / Alt if you like):
   that makes it Custom (kept for next time). Esc keeps the old key.
 - Right: what the type needs: the Start, Waiting Spot 1 to 4 (each player's own spot while he waits; the ones you leave out stand
-  beside the first) and the Scoring Boundary (not for a 1 Up). Click one to pick it. One not placed yet follows the mouse in white;
+  beside the first) and the Scoring Boundary (not for a 1 Up): see-through striped walls that the ground and buildings cut, so you see
+  where its edges are. Click one to pick it. One not placed yet follows the mouse in white;
   click the world to put it there. A placed one carries a gizmo: drag an arrow to move it along that axis, a square between two arrows
   to move it across both, the ball in the middle to drag it onto whatever is under the mouse (the ground, a ledge, a roof: Blender's
   Snap to Face; over the sky it stays put), the ring to turn it, and (the boundary only, with the scale tool) an end handle to size
