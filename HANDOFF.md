@@ -47,8 +47,9 @@ LEADERBOARDS: A 1-UP'S ROUNDS ON Y, OVERALL'S RUNS FROM OTHER BOARDS (2026-12-27
 - Files: viewer/examples/records_page.hpp, records_page_tests.cpp. docs/rendering/PAUSE_MENU.md "Leaderboards".
 - Checked: full build, no warning; ctest 293 of 295, collar_fit + waist_fit skipped (no discs). The real pause menu drawn without the game at 16:9
   and 4:3: Y and mouse clicks, in the list and on a board. The site's live list: all 354 Skate 3 boards start at 1st and are the site's own, read
-  with V.0.5.3's code too; the 47 "From" lines as well.
-- NOT checked: the running game (the user was playing).
+  with V.0.5.3's code too; the 47 "From" lines as well. In the running game (hidden, on the real site): the pad's Y in the list, a board's rounds,
+  Wunderland; 0 validation messages.
+- NOT checked: V.0.5.3's own exe on the new list (only its code).
 REPLAYS SHOW THE CURLED CITY AS IT WAS WHILE PLAYING (2026-12-27, branch `claude/replay-bend-the-map-eb9e8d`, side session; user: "i want it to
   bend the same way it did outside of replay"). research/MAP_BEND.md 6.
 - With the switch `bend-map` on, both Replay Editors and Render Video bend the city round the recorded skater with its settings. Off: nothing changes.
