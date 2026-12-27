@@ -38,7 +38,9 @@ BLENDER MAP ADD-ON 0.5.0: MALE SKATER FOR SCALE, SPAWN ARROWS, PLAY IN GAME (202
   `--map` reloads the custom map and the game ends ("CAS scene has no character bounds or set floor"). So this add-on needs a game built with this change.
 - A map opened from outside `gamedata\maps` was in no challenge list ("when i hit play ingame it doesnt show the challenges to test in party play?"). `find_custom_maps`
   lists the maps this run has loaded too (`opened_custom_maps`), so Party Play, online and New Park have them. Game code: needs the next build. Until then the
-  .blend has to be saved inside `gamedata\maps`. (Branch `blender-map-skater` after the merge 1f5826c0; NOT merged yet.)
+  .blend has to be saved inside `gamedata\maps`. Hidden runs with a map of two
+  Session Spots: 226 Party Play challenges before, 228 with this, and 228 in 373976 with the .blend inside `gamedata\maps`.
+  (Branch `blender-map-skater` after the merge 1f5826c0; NOT merged yet.)
 - Checked: tests_headless.py 20 of 20 in Blender 4.2 and in 5.2 (the exported map is the same with him in the scene). Arrows in a real 5.2 window, two maps.
   playtest_layout tests pass with two new ones. main.cpp compiled and linked with playtest 373976's other objects: hidden, with a copy of the user's settings, `--map` loads
   the map with their config, mods and saved skater, the skater picker opens and goes back to the map. NOT run: the full build and the whole ctest suite. The zip installed in throwaway Blender 4.2 and 5.2 profiles and the button pressed there; a picture in the
