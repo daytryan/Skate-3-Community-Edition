@@ -22,7 +22,7 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
-BLENDER MAP ADD-ON 0.5.0: MALE SKATER FOR SCALE, SPAWN ARROWS, PLAY IN GAME (2026-12-27, branch `blender-map-skater` on CE main 577405ba, worktree `.CLAUDE WORKSPACES\skate3-ce-blender-plugin`;
+BLENDER MAP ADD-ON 0.5.0: MALE SKATER FOR SCALE, SPAWN ARROWS, PLAY IN GAME (2026-12-27, MERGED into CE main, not pushed; branch `blender-map-skater` on CE main 577405ba, worktree `.CLAUDE WORKSPACES\skate3-ce-blender-plugin`;
   user: "we need a base character, so people get a idea of scale add a button that returns the male player, just pack it into the addon its chill")
 - Add panel > Male Skater (for scale): the game's default male, 1.77 m, one still mesh, at the 3D cursor. Role Ignore and off for rendering: not in the
   exported map, no grind lines, no shadow in Bake Lighting. docs/CUSTOM_MAPS.md "Building the map".
@@ -40,6 +40,37 @@ BLENDER MAP ADD-ON 0.5.0: MALE SKATER FOR SCALE, SPAWN ARROWS, PLAY IN GAME (202
   playtest_layout tests pass with two new ones. main.cpp compiled and linked with playtest 373976's other objects: hidden, with a copy of the user's settings, `--map` loads
   the map with their config, mods and saved skater, the skater picker opens and goes back to the map. NOT run: the full build and the whole ctest suite. The zip installed in throwaway Blender 4.2 and 5.2 profiles and the button pressed there; a picture in the
   example map. NOT checked: build_cosmetic_kit.ps1 from start to end (only its new step, on the kit's shipped skaters.blend), a click in Blender's window.
+LEGS OFF WHILE HE MOVES AN OBJECT: RIDES, AND THE MARKER RETURN (2026-12-27, branch `object-legs` on CE main 577405ba, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-object-legs`, session s12-skate2; user, asked if Skate 3 shall switch his legs off too: "Yes, like retail")
+- The change itself is in main since d27291ad: Skate 3's own Update 82D44A10 switches off eleven parts in every tick he moves an object, CE had only the
+  hands. Addresses, port and the rides: research/OBJECT_DROPPER.md. Demos carry `object_legs 1`; without it they play as recorded.
+- New here, adfce3fe: after a marker return out of a moved object his legs came back 3 ticks late. Now at once, as the game does it.
+- What a player sees: his legs no longer drag or stop his own dropped board (every ride before), and no longer kick a low object he moves (the traffic
+  drum). Of 12 kinds of object that he took hold of in the old rule's shape rides, the drum is the only one his legs reached.
+- Checked: 295 tests, 0 failed, 2 skipped (collar_fit, waist_fit); the stock gate 21 of 21; hidden rides in both stances; demos on the final exe: one from
+  before `object_legs`, a new one, and two of playtest 373976's rule with a marker return out of a moved object all verify bit for bit.
+- NOT checked: by a player, online, in Party Play. NOT changed, seen on the way: the game's Exit 82D449B8 also switches off the root part and the extra
+  volumes (0, 24, 25), CE does not; what that does in play is unknown.
+- State: merged into CE main 2026-12-27 (user: "Merge it"), two lines in tools/deck_viewer/main.cpp. Main had gained `custom-textures-off` since those tests. NOT pushed.
+CUSTOM TEXTURES OFF IN THE PLAYER LIST, CUSTOM LOGOS OFF FOR EVERYONE (2026-12-27, branch `custom-textures-off` on CE main 577405ba, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "can you add a way online in the player list to disable custom textures, cause people have so
+  many and it lags there game", "make custom logos mod toggle actually work if you turn that shi off disable all custom logos on all players along with yours")
+- Player List: "All Custom Textures" is the last row, "Custom Textures" the last one in a player's own menu; A, left and right switch them in place. Off: that player's
+  pictures, pack items and full character are neither downloaded nor drawn, the game's own items show instead. Everyone's is kept in config.ini
+  (`online_custom_textures`), one player's lasts until the game closes. research/ONLINE.md "Custom textures off".
+- Custom Logos off: the mod only hid the picker in Edit Skater. Now nobody wears a player's picture (you, the other players, the PB ghost, a demo's skater), at once or
+  from the start of the game; the other players see you without yours. The saved skater keeps them. Called teammates and a demo being watched change at the next map load.
+- Fixed with it: an item with a mesh of its own that is not here (or a shadowbanned player's) left a skater without a torso; its slot shows the game's default item now.
+  And the stock skater's file (`local/cache/skaters/default.s3skater`) was only built for people without a saved skater: on other installs anyone who should show as the stock
+  skater stayed a copy of your own. An online game builds it when it is missing.
+- Checked: full tests 294 of 295; the other one (`mods_builtin`, its weather check draws real random numbers) passed three times in a row by itself. No build warnings. In hidden
+  games on a local server, from the pictures they took: everyone's and one player's switch, and config.ini after them; a skater in a top with a mesh of its own, pack items and
+  pictures, joined with it off, then on and off; Custom Logos off and on in play in both players' games (own shirt and deck, and as the other player sees them); off from the start by
+  `--mod`, config.ini and mods.txt; a demo's skater with the mod on and off; the stock skater built for a player with a saved one.
+- NOT checked: how much faster a full session gets, the PB ghost, called teammates, Party Play with the mod switched in play, a scene that keeps no live data (the map loads again on the spot).
+- FOUND, not changed: a full custom character never reaches other players. `checked_profile_text` (online/src/remote_look.cpp) knows no `character` line, so the look is refused before it is
+  sent and the stock skater goes out instead. Same in main. The switch covers full characters, but there are none to switch yet.
+- State: merged into CE main 2026-12-27 (user: "Merge it"). Main had not moved, so the tests above are of the merged code. Nothing pushed.
 PLAYTEST 373976 (2026-12-26, CE main a93b9983; user: "make sure everything in main and build build build that playtest", "the skate1/2 phys btw
   leave that out"). Replaces 463451 (entry below), which is release v.0.5.2.
 - Everything merged after 463451: the entries between this one and PLAYTEST 463451. Notes since V.0.5.2: build-dist\discord-373976.md.

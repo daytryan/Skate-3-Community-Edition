@@ -200,6 +200,7 @@ struct Config {
     std::optional<std::string> ps3_files;          // [controls] ==== button prompts ==== the PS3 game's folder; empty = found by the game
     std::optional<bool> v10_bounce_pop;            // ==== v10 bounce pop ====
     std::optional<bool> online_custom_meshes;      // ==== full characters ==== other players' characters / mesh items drawn (Mods > Other)
+    std::optional<bool> online_custom_textures;    // ==== custom textures ==== other players' custom things drawn (the online Player List's last row)
     std::optional<bool> online_physics;            // ==== online physics ==== TU3's network-game physics in an online game or Party Play (Mods > Other)
     std::optional<bool> mods_view_icons;           // ==== mods list ==== mods_view = list | icons (Game Settings > Mods, Y switches)
     std::optional<bool> clean_landings_retail;     // ==== score parity ==== clean_landings = retail (true) / strict (false)
@@ -440,7 +441,7 @@ inline const char* default_text =
     "graphics_overhaul = on\n"
     "# HUD Colours: recolour the HUD and the menus.\n"
     "hud_colours = on\n"
-    "# Custom Logos: your own pictures and videos on shirts, decks and hats in Edit Skater.\n"
+    "# Custom Logos: your own pictures and videos on shirts, decks and hats. Off: nobody's show, yours included.\n"
     "custom_logos = on\n"
     "# Hide the Show LS prompt while the replay controls are hidden.\n"
     "clean_replays = on\n"
@@ -767,6 +768,9 @@ inline Config load(const std::filesystem::path& path) {
         } else if (key == "online_custom_meshes") { // ==== full characters ====
             config.online_custom_meshes = parse_bool(value);
             if (!config.online_custom_meshes) std::cout << "CONFIG line " << number << ": online_custom_meshes needs on or off, got \"" << value << "\"\n";
+        } else if (key == "online_custom_textures") { // ==== custom textures ====
+            config.online_custom_textures = parse_bool(value);
+            if (!config.online_custom_textures) std::cout << "CONFIG line " << number << ": online_custom_textures needs on or off, got \"" << value << "\"\n";
         } else if (key == "online") { // ==== online ====
             config.online = parse_bool(value);
             if (!config.online) std::cout << "CONFIG line " << number << ": online needs on or off, got \"" << value << "\"\n";
