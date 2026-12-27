@@ -22,6 +22,21 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+AFK IN ONLINE LOBBIES, BY HAND OR AFTER 10 MINUTES (2026-12-27, MERGED into CE main (user: "Merge it"), not pushed; branch `online-afk`, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "add a way to set yourself to afk so when you set it you never join the challenge, and if you
+  sit still for like 10 mins it marks you as afk and leaves the challenge only").
+- Pause > Multiplayer > Player List > "Go AFK" / "Come Back from AFK". In a round it asks first, then leaves it. Ten minutes without pad, keyboard or mouse do
+  the same, with a line 30 seconds before; the next input ends that one. An AFK player stays in the session and every challenge starts without them.
+- Others see "(AFK)" in the lobby panel and the Player List, and "X is AFK." / "X is back." in the chat box. No server change: 0.3.8 and 0.3.9 both do it.
+- A host's Start Challenge does not count AFK players. An AFK host stays host: nobody else can start a challenge meanwhile.
+- Fixed with it: a round the game had made ready but gave up before it began (called off, the session left) stayed behind and hid the lobby panel until the next
+  one. `end_round` ends it for every way out.
+- Files: tools/deck_viewer/online_play.hpp (`Afk`), main.cpp, assets/src/pause_submenus.cpp. research/ONLINE.md "AFK". Test aid `SKATE3_ONLINE_TEST_AFK=<seconds>`.
+- Checked: full build (one warning, in main's old_city_emitters test); ctest 300 of 302, collar_fit + waist_fit skipped (no discs). Two hidden games on a local
+  server, 0 validation messages: AFK by hand in the lobby and in a round, by sitting still, back again both ways; a host refused with too few players left; an
+  older build as host; a challenge called off while it loads, and the session left while it loads. Test script: README in the online session's notes, `afk-test`.
+- NOT checked: the full ten minutes on the clock (the runs used 34 seconds), a real controller or keyboard, more than two players, a tournament.
+
 SMOKEY'S CHALLENGES: FOUR SESSIONS FACED THE WRONG WAY (2026-12-27, MERGED into CE main as 6a517735 (user: "Merge it"), not pushed; branch `smokey-spawn-direction`; worktree
   `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, session "bug shi"; user: "alot of smokey maps spawn you facing the wrong direction i think his code
   like turns you after you spawn in so look for that, to make em correct theres one in rob fatansy factory on the roof thats wrong").

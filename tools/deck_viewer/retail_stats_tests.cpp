@@ -181,6 +181,26 @@ void test_player_list(std::shared_ptr<AptMovieContext> movie) {
     press(FeInput::select);
     const auto action = list.take_action();
     check(action && action->code == 21 && action->id == 8, "Spawn on Player above it is not chosen any more");
+    // ==== AFK ==== this player's own row, between the others and the Custom Textures row; an AFK player is marked
+    list.close();
+    settle();
+    std::string own = "#Go AFK";
+    list.own_row = [&] { return own; };
+    list.players = [] { return std::vector<PlayerListScreen::Player>{{"Ann", 7, true}, {"Bo", 8}}; };
+    list.open();
+    settle();
+    check(shows(u"Ann (AFK)") && !shows(u"Bo (AFK)") && shows(u"Go AFK") && shows(u"All Custom Textures: On"), "the Player List lacks the AFK mark or its own row");
+    press(FeInput::down);
+    press(FeInput::down);
+    press(FeInput::select);
+    const auto own_action = list.take_action();
+    check(own_action && own_action->code == 23 && on.at(0), "A on the player's own row is not its action");
+    press(FeInput::down);
+    press(FeInput::left);
+    check(!on.at(0) && shows(u"All Custom Textures: Off") && !list.take_action(), "the Custom Textures row under it does not switch");
+    own = "#Come Back from AFK";
+    settle();
+    check(shows(u"Come Back from AFK") && !shows(u"Go AFK"), "the row's words do not follow");
 }
 
 void test_frontend(const RetailFrontendFiles& frontend, const std::filesystem::path& db_path, const StatsDefinitions& definitions) {

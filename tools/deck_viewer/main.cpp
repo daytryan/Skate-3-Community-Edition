@@ -8861,7 +8861,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         struct OnlineBrowser{std::vector<online_play::Session::Listing> games;std::size_t index=0;bool show=false,open=false,asked=false;std::optional<std::size_t> join;};
         const auto online_browser=std::make_shared<OnlineBrowser>();
         // the pause menu's online rows (Online Challenge Map / Player List / Quit Session), shown as the game's popups
-        struct OnlineMenu{int stage=-1; /* 2 alone in the Player List, 3 the kick confirmation */ bool show=false,open=false,quit=false;
+        struct OnlineMenu{int stage=-1; /* 2 alone in the Player List, 3 the kick confirmation, 4 Go AFK out of a challenge */ bool show=false,open=false,quit=false;
             std::uint64_t kick_id=0;std::string kick_name;bool kick=false; /* the Player List's Kick, once confirmed */
             bool map_listed=false; /* the Challenge Map screen's model holds the online listings */
             std::function<std::string(skate3::assets::ChallengeMapModel&)> map_fill; /* the online listings into a model; its counts for the log */
@@ -19360,6 +19360,21 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             // ==== mouse ==== a click on a screen that reads the pad itself (PauseMenuHost::menu_mouse: a challenge's start card, results ...)
             if(menu&&(found_slot>=0||!menu->replay_active()))if(const WORD mouse_pad=menu->take_mouse_pad();mouse_pad&&found_slot>=0){ // (no pad in the replay editor: replay_frame takes it)
                 pad_state.Gamepad.wButtons|=mouse_pad;if(frame_pads[static_cast<std::size_t>(found_slot)])frame_pads[static_cast<std::size_t>(found_slot)]->buttons|=mouse_pad;}
+            if(auto& afk_session=online_play::Session::instance();afk_session.in_game()){ // ==== AFK ==== did the player do anything? The pad against its last
+                // input (one that is held, or a stick that rests off centre, does nothing); the keyboard and mouse while this window is in front
+                static XINPUT_GAMEPAD afk_last{};static DWORD afk_keys_at=0;
+                XINPUT_GAMEPAD afk_pad=pad_state.Gamepad;
+                if(test_pad_frames>0)afk_pad.wButtons|=test_pad_buttons; // --menu-input padbtn=
+                const auto afk_far=[](int a,int b,int by){return std::abs(a-b)>by;};
+                bool afk_input=afk_pad.wButtons!=afk_last.wButtons||afk_far(afk_pad.bLeftTrigger,afk_last.bLeftTrigger,40)||afk_far(afk_pad.bRightTrigger,afk_last.bRightTrigger,40)
+                    ||afk_far(afk_pad.sThumbLX,afk_last.sThumbLX,8000)||afk_far(afk_pad.sThumbLY,afk_last.sThumbLY,8000)
+                    ||afk_far(afk_pad.sThumbRX,afk_last.sThumbRX,8000)||afk_far(afk_pad.sThumbRY,afk_last.sThumbRY,8000);
+                if(afk_input)afk_last=afk_pad;
+                DWORD afk_front=0;GetWindowThreadProcessId(GetForegroundWindow(),&afk_front);
+                LASTINPUTINFO afk_keys{sizeof(LASTINPUTINFO),0};
+                if(afk_front==GetCurrentProcessId()&&GetLastInputInfo(&afk_keys)&&std::exchange(afk_keys_at,afk_keys.dwTime)!=afk_keys.dwTime)afk_input=true;
+                if(afk_input)afk_session.input_seen();
+            }
             // ==== PB Leaderboard ==== (user, 2026-12-11: "when your in the leaderboard lock the player controls") while the overlay is up the
             // pad is the list's: kept here for it (the menu host gets it as its buttons and left stick) and taken from the frame's other readers
             // (the skater, Party Play's ready screen and end options, the mods), as the debug camera takes it
@@ -24879,8 +24894,10 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 if(!online_list_hooked){online_list_hooked=true; // the Player List screen (online/friends.swf): the session's other players, by slot
                     if(auto* online_pl=menu->player_list_screen()){
                         online_pl->players=[]{std::vector<assets::PlayerListScreen::Player> online_rows;
-                            for(const auto& online_p:online_play::Session::instance().lobby_players())if(!online_p.local)online_rows.push_back({online_p.name,online_p.user_id});
+                            for(const auto& online_p:online_play::Session::instance().lobby_players())if(!online_p.local)online_rows.push_back({online_p.name,online_p.user_id,online_p.afk});
                             return online_rows;};
+                        online_pl->own_row=[]{const auto& online_s=online_play::Session::instance(); // ==== AFK ====
+                            return std::string(online_s.tournament()?"":online_s.afk()?"#Come Back from AFK":"#Go AFK");};
                         online_pl->is_host=[]{return online_play::Session::instance().is_host();};
                         // ==== custom textures ==== everyone's switch is kept in config.ini, one player's until this game closes
                         online_pl->custom_textures=online_custom_textures;
@@ -26250,6 +26267,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             const auto online_ms=online_menu_state;
                             if(online_menu_state->stage==2){ // alone in the session: TU3's popup in place of the list (8262E3A0)
                                 menu->show_park_popup("ID_PLAYER_LIST_EMPTY_PLAYER_LIST",{"ID_COMMON_OK"},0,[online_ms](int){online_ms->open=false;},"ID_COMMON_WARNING_TITLE");
+                            }else if(online_menu_state->stage==4){ // ==== AFK ==== as Leave Challenge asks
+                                menu->show_park_popup("#Go AFK? You leave the challenge and wait in the lobby.",{"ID_COMMON_NO","ID_COMMON_YES"},0,[online_ms](int online_choice){
+                                    online_ms->open=false;if(online_choice==1)online_play::Session::instance().set_afk(true);},"ID_COMMON_WARNING_TITLE");
                             }else{ // the Player List's Kick: TU3's confirmation (8262CAD0 action 5)
                                 std::string online_text=menu->localize_utf8("ID_MESSENGER_KICK_CONFIRM");
                                 if(const auto online_at=online_text.find("{0:s}");online_at!=std::string::npos)online_text.replace(online_at,5,online_menu_state->kick_name);
@@ -26270,6 +26290,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             else if(online_act->code==20){online_free_watch=online_act->id;online_free_lost=0; // ==== online ==== Spectate (Player List): the view goes to him next frame
                                 if(spectate_notice)online_notices.push_back("Watching "+online_act->name+": B to stop, LB + B for the next, LB + X to spawn on them");std::cout<<"ONLINE spectate (free skate): watching "<<online_act->name<<'\n';}
                             else if(online_act->code==21)online_spawn_on=online_act->id; // ==== online ==== Spawn on Player: next frame (online_views)
+                            else if(online_act->code==23){ // ==== AFK ==== Go AFK / Come Back from AFK
+                                if(!online.afk()&&online.can_leave_challenge()){online_menu_state->stage=4;online_menu_state->show=true;}
+                                else online.set_afk(!online.afk());}
                         }
                         if(std::exchange(online_menu_state->kick,false)){if(online.kick(online_menu_state->kick_id))online_notices.push_back(online_menu_state->kick_name+" was kicked");}
                         // (user 2026-12-12: "when you leave a online session, have like 1/2 second fake loading screen ... will make online feel
@@ -26401,7 +26424,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             else if(const std::string online_free_title=online_play::free_skate_title(online_place);!online_free_title.empty())online_d.variant=online_free_title;
                             else if(mission_host&&!online_place.empty())online_d.variant=menu->localize_utf8(mission_host->challenge_title(online_place));
                             for(const auto& online_p:online.lobby_players()){
-                                assets::HudLeaderboardScreen::Row online_row;online_row.name="#"+online_p.name;online_row.rank=static_cast<int>(online_d.rows.size())+1;online_row.value=1;
+                                assets::HudLeaderboardScreen::Row online_row;online_row.name="#"+online_p.name+(online_p.afk?" (AFK)":"");online_row.rank=static_cast<int>(online_d.rows.size())+1;online_row.value=1;
                                 online_row.index=online_p.slot;online_row.highlight=online_p.local;online_row.turn=online_p.host;
                                 online_d.rows.push_back(std::move(online_row));}
                             online_d.count=static_cast<int>(online_d.rows.size());
