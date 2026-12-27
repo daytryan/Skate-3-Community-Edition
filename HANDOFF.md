@@ -22,6 +22,13 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+REPLAYS SHOW THE CURLED CITY AS IT WAS WHILE PLAYING (2026-12-27, branch `claude/replay-bend-the-map-eb9e8d`, side session; user: "i want it to
+  bend the same way it did outside of replay"). research/MAP_BEND.md 6.
+- With the switch `bend-map` on, both Replay Editors and Render Video bend the city round the recorded skater with its settings. Off: nothing changes.
+- Checked: all targets; ctest 295 (collar_fit, waist_fit skipped); hidden runs, 0 validation messages: both editors on, the normal one off, and a Render
+  Video of a real demo from the editor.
+- NOT checked: Quick Export of it, a real controller, HDR.
+
 CHALLENGE MAKER: THE SCORING BOUNDARY AS STRIPED WALLS (2026-12-27, MERGED into CE main, not pushed; branch `challenge-walls` on CE main 676e58d6, worktree
   `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session "CE New Mods"; user: "make the challenge makers bounding box render the like a hatched
   wall like striped that gets properly depthed so you know where the bounds is sitting yk").
