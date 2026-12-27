@@ -16,6 +16,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -164,6 +165,21 @@ void picture_tests() {
     check(two.size() == 3 && two[0].still && !two[1].still && !two[2].still, "each picture for itself; a PNG is a still anyway");
 }
 
+// ==== custom textures ==== a player whose custom things are switched off is not asked for them; switched on again, they are asked for.
+void textures_off_tests() {
+    online_items::Exchange exchange;
+    std::set<std::uint64_t> off{7};
+    exchange.set_known([&](std::uint64_t user, std::uint64_t) { return off.contains(user); });
+    const auto worn = [](std::uint8_t item) { online_items::items::ItemRef r; r.key = online_items::picture_tag | item; r.hash.fill(item); r.size = 10; return std::vector{r}; };
+    exchange.manifest(7, worn(1));
+    check(exchange.take_requests().empty() && exchange.wears(7, online_items::picture_tag | 1), "switched off: nothing asked for, what they wear is known");
+    exchange.manifest(8, worn(2));
+    check(exchange.take_requests().size() == 1, "another player's are asked for as ever");
+    off.clear();
+    exchange.manifest(7, std::vector(*exchange.worn_by(7)));
+    check(exchange.take_requests().size() == 1, "switched on again: asked for now");
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -175,6 +191,7 @@ int main(int argc, char** argv) {
         playout_tests();
         item_cache();
         picture_tests();
+        textures_off_tests();
         auto bank = std::make_shared<anim::abin::Bank>(anim::abin::Bank::load(argv[1]));
         bank->validate_positional_parts();
         const auto pres = anim::AnimationFrames::from_banks(anim::AnimationBanks{{bank}, {"SkaterPresentationDB"}});

@@ -382,7 +382,7 @@ class CustomLogos final : public Mod {
 
 public:
     void start() override {
-        assets::set_local_cas_graphics_enabled(true);
+        assets::set_local_cas_graphics_enabled(true); // (the picker; whether skaters wear the pictures: main.cpp, set_custom_logos_shown)
         mouse_lock_ = storage.flag("mouse_lock", true);
         set_mouse_lock(mouse_lock_);
         control_rows.push_back(toggle_row("Mouse Lock", [this] { return mouse_lock_; }, [this](bool on) {
@@ -3741,7 +3741,8 @@ const std::vector<Entry>& entries() {
         add("custom-logos", "custom_logos", "Custom Logos", "1.1.0",
             "Your own PNG, JPEG, GIF and MP4 graphics on shirts, decks, hats and the grip: drop them on the game while Edit Skater is open, "
             "then pick them under Custom Logos, or drop one while an item is highlighted to make it that item's whole texture. GIFs and MP4s (H.264, or AV1 with Windows' AV1 Video Extension) play. The pictures are "
-            "tattoos too (Custom Tattoos), and other players online see them. Also adds Control Settings > Mouse Lock.",
+            "tattoos too (Custom Tattoos), and other players online see them. Also adds Control Settings > Mouse Lock. "
+            "Off: no custom logos on anyone, you included; your skater keeps them for when it is on again.",
             make_mod<CustomLogos>);
         add("graphics-overhaul", "graphics_overhaul", "Graphics Overhaul", "1.13.0",
             "Dynamic lighting and shadows, custom HDRI skies (drop an .hdr or .exr on the game), street lamps that light up at night, live "
@@ -3803,7 +3804,7 @@ const std::vector<Entry>& entries() {
             {"clean-replays", "Hides the Show LS prompt while the replay controls are hidden."},
             {"custom-challenges", "The challenge packs' games in Party Play (Smokey's Challenges: the comp menu's sessions as Spot Battles)."},
             {"custom-font", "Any font for the game's text, a title font, and the HUD and menu text sizes."},
-            {"custom-logos", "Your own pictures and videos on shirts, decks and hats in Edit Skater."},
+            {"custom-logos", "Your own pictures and videos on shirts, decks and hats. Off: nobody's show, yours included."},
             {"graphics-overhaul", "Dynamic lighting and shadows, your own HDRI skies, street lamps at night, fog and bloom."},
             {"hud-colours", "Recolour the HUD and the menus."},
             {"hud-style", "Skate 3's, Skate 2's or Skate 1's HUD while you skate; the menus stay Skate 3's."},
