@@ -2208,6 +2208,27 @@ takes down with the mods:
   play, the frame loop builds the player's skater again on a worker and swaps it in place, or loads the map again on the spot where a scene keeps no
   live data (online off in config.ini), then sends the look again. shortcut: called teammates change at the next map.
 
+### AFK (2026-12-27, branch online-afk)
+
+User: "add a way to set yourself to afk so when you set it you never join the challenge, and if you sit still for like 10 mins it marks you as afk
+and leaves the challenge only". DESIGN, this port's own (`online_play::Afk`):
+- **By hand.** The Player List's row under the other players, "Go AFK" / "Come Back from AFK" (action code 23, `PlayerListScreen::own_row`). It closes
+  the menu; in a round it asks first, as Leave Challenge does. It stays, whatever the player does, until that row, Enter Challenge or another session
+  ends it (and Start Challenge when the player is alone, where the list does not open). Not a row of the Multiplayer column: a host's challenge lobby
+  fills the movie's eight.
+- **By itself.** Ten minutes without input, with a line 30 seconds before. Input is the pad against its last one (a held button or a stick that rests
+  off centre is none), and the keyboard and mouse while the game's window is in front. The next input ends it.
+- **What it does.** `Session::update` sends Leave Challenge for any challenge an AFK player is in or that loads with them in it, so nothing is loaded and
+  the server starts the round without them; they stay in the session. No server change: 0.3.8 does the same. A host's Start Challenge counts
+  the AFK players out ("Waiting for more skaters"), since the server would call a load off that too few finish.
+- **What the others see.** Bit 0x0400 of the frames' flags word (`Afk::FLAG`; 0x0800 beside it is the turn wait): "(AFK)" after the name in the lobby panel and
+  the Player List, "X is AFK." / "X is back." in the chat box. Older builds and the Rust port do not read the bit, and the server passes the
+  word on as it is.
+- **Never in a tournament**: its players wait long for their match, and the server starts it.
+- A load that is called off, or goes on without this game, before its round began now ends as a round does (`end_round`): the round made ready used
+  to stay, and hid the lobby panel until the next one.
+- Test aid: `SKATE3_ONLINE_TEST_AFK=<seconds>` in place of the ten minutes.
+
 ## Protocol 20: the Skate 2 Rust port's 0.3.8, hardware IDs (2026-12-16, branch online-038)
 
 User: Wispp's server update needs a new release so players keep playing online. The 0.3.8 code (skate6743/skate2-rust-port

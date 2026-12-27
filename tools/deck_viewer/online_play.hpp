@@ -1067,10 +1067,40 @@ struct Playout {
     }
 };
 
+// ==== AFK ==== (user 2026-12-27: "a way to set yourself to afk so when you set it you never join the challenge, and if you sit still
+// for like 10 mins it marks you as afk and leaves the challenge only") Whether this player sits the online challenges out: by hand (the
+// Player List's own row) until that row turns it off, or by itself after SECONDS without input, until the next one.
+struct Afk {
+    static constexpr double SECONDS = 600.0, WARNING = 30.0;
+    // HOST: a bit of the frames' flags word (header word 48) that says so to the other games; the ones that do not know it, the Rust
+    // port's too, leave it alone, and the server passes the word on as it is.
+    static constexpr std::uint32_t FLAG = 0x0400;
+    enum class Event { none, warning, away, back };
+    double last_input = 0.0;
+    bool by_hand = false, idle = false, warned = false;
+    bool on() const { return by_hand || idle; }
+    // Once a displayed frame; `input`: the player did something since the last one.
+    Event step(double now, bool input, double limit = SECONDS) {
+        if (input) {
+            last_input = now;
+            warned = false;
+            return std::exchange(idle, false) ? Event::back : Event::none;
+        }
+        if (on()) return Event::none;
+        const double still = now - last_input;
+        if (still >= limit) {
+            idle = true;
+            return Event::away;
+        }
+        return still >= limit - WARNING && !std::exchange(warned, true) ? Event::warning : Event::none;
+    }
+};
+
 struct Remote {
     std::uint64_t user_id = 0;
     std::uint8_t slot = 0;
     std::string name;
+    bool afk = false; // ==== AFK ==== its newest frame says so (Afk::FLAG)
     std::map<std::uint32_t, net::NetFrame> frames; // by tick (ticks of one stream never wrap in a session's lifetime here)
     std::optional<std::uint32_t> newest;
     Playout playout;           // when its frames are shown
@@ -1359,6 +1389,20 @@ public:
     // Leave Challenge is offered (the Rust port's can_leave_challenge): the local player plays the round and its script has
     // not finished.
     bool can_leave_challenge() const { return in_game_ && round_running_ && !round_complete_sent_; }
+    // ==== AFK ==== this player sits the challenges out (update takes this game out of any it is in). Never in a tournament: its players
+    // wait long for their match, and the server starts it.
+    bool afk() const { return in_game_ && afk_.on() && !tournament_; }
+    void set_afk(bool on) {
+        if (!in_game_ || on == afk()) return;
+        afk_.by_hand = on;
+        afk_.idle = false;
+        say(on ? "You are AFK: challenges start without you" : back_line());
+    }
+    std::string back_line() const { // (a battle this game left has no next one to wait for while it plays on)
+        return enter_challenge_offered() ? "You are back: Enter Challenge is in the pause menu" : "You are back: you join the next challenge";
+    }
+    // The player's pad, keyboard or mouse did something in this frame.
+    void input_seen() { input_seen_ = true; }
     // This game leaves the round (the pause menu's Leave Challenge, or the challenge did not load): the server takes it out
     // of the round, which goes on for the others as without a player who left the game; this game is back in the lobby.
     void leave_challenge() {
@@ -1367,8 +1411,8 @@ public:
             left_challenge_ = true; // ==== Enter Challenge ==== as the server has it (Game::left_challenge)
             entering_ = false;
         }
-        round_loading_ = false;
         end_round();
+        round_loading_ = false;
     }
 
     // The frame loop ended (another map loads, the same one loads again, or the game is closing): the game's thread is
@@ -1543,6 +1587,7 @@ public:
     // loads again with this game listed); until then this game waits in the lobby as before. The log's line is the Rust port's.
     bool enter_challenge() {
         if (!client_ || !enter_challenge_offered()) return false;
+        afk_.by_hand = afk_.idle = false; // ==== AFK ====
         entering_ = true;
         client_->send(net::client_message::enter_challenge());
         events_.push_back({"", "", "You will enter the challenge at its next turn."});
@@ -1576,8 +1621,14 @@ public:
             if (location_keys_[k] == location_) return location_names_[k];
         return {};
     }
+    // Who would play a challenge started now: the skaters in the game's world, not the AFK ones.
+    std::size_t ready_players() const {
+        std::size_t ready = local_started_ && !afk() ? 1 : 0;
+        for (const auto& [id, remote] : remotes_) ready += remote.newest && !remote.afk ? 1 : 0;
+        return ready;
+    }
     // Enough skaters are in for the host's Start Challenge.
-    bool enough_players() const { return in_game_ && players() >= challenge_min_players(game_type_); }
+    bool enough_players() const { return in_game_ && ready_players() >= challenge_min_players(game_type_); }
     // Once each: Coach Frank hints of the session's own events, as HAL ids (TU3: the session went public 826E8878, this
     // player became the host 8270D8C0).
     std::vector<std::string> take_hints() { return std::exchange(hints_, {}); }
@@ -1587,12 +1638,13 @@ public:
         std::uint8_t slot = 0;
         bool local = false, host = false;
         std::uint64_t user_id = 0;
+        bool afk = false;
     };
     std::vector<LobbyPlayer> lobby_players() const {
         std::vector<LobbyPlayer> players;
         if (!in_game_) return players;
-        players.push_back({nickname_, slot_, true, host_ == user_id_, user_id_});
-        for (const auto& [id, remote] : remotes_) players.push_back({remote.name, remote.slot, false, remote.user_id == host_, remote.user_id});
+        players.push_back({nickname_, slot_, true, host_ == user_id_, user_id_, afk()});
+        for (const auto& [id, remote] : remotes_) players.push_back({remote.name, remote.slot, false, remote.user_id == host_, remote.user_id, remote.afk});
         std::sort(players.begin(), players.end(), [](const LobbyPlayer& a, const LobbyPlayer& b) { return a.slot < b.slot; });
         return players;
     }
@@ -1826,8 +1878,8 @@ public:
     // Start Challenge: the host starts the round now. False (with a line for the player) when it cannot start yet.
     bool start_now() {
         if (!client_ || !in_game_ || host_ != user_id_ || game_type_ == net::challenge::ONLINE_FREE_SKATE || round_loading_ || round_running_ || tournament_) return false;
-        std::size_t ready = local_started_ ? 1 : 0;
-        for (const auto& [id, remote] : remotes_) ready += remote.newest ? 1 : 0;
+        if (remotes_.empty() && afk()) set_afk(false); // alone, it is for this player (whose Player List, with the switch, does not open then)
+        const std::size_t ready = ready_players();
         if (ready < challenge_min_players(game_type_)) {
             say("Waiting for more skaters: this challenge needs " + std::to_string(challenge_min_players(game_type_)));
             return false;
@@ -1900,6 +1952,18 @@ public:
         }
         if (!client_) return;
         send_round_tick(); // what the last displayed frame left (it had no round of its own to send it from)
+        if (in_game_) { // ==== AFK ==== (a tournament's wait is no idling)
+            switch (afk_.step(now, std::exchange(input_seen_, false) || tournament_, afk_seconds())) {
+            case Afk::Event::warning: say("Are you there? You go AFK in 30 seconds"); break;
+            case Afk::Event::away: say("You are AFK: challenges start without you"); break;
+            case Afk::Event::back: say(back_line()); break;
+            case Afk::Event::none: break;
+            }
+            if (afk() && (round_loading_ || can_leave_challenge())) { // out of the challenge only: the others play on, the session stays
+                if (round_loading_) say("A challenge started without you: you are AFK");
+                leave_challenge();
+            }
+        }
         // ==== online ==== custom items: what this game asks for, and its own manifest once its look is out (again when what it wears
         // changes, never within two seconds of the last: the server drops one that comes sooner)
         if (items_granted_) {
@@ -1945,7 +2009,7 @@ public:
                 frame.tick = ++wire_tick_;
                 run_tick_ = wire_tick_;
                 frame.header[net::SPEED_WORD] = float_bits(0.f);
-                frame.header[48] = 0xC000u; // local, collidable, not teleported
+                frame.header[48] = 0xC000u | (afk() ? Afk::FLAG : 0u); // local, collidable, not teleported
                 const bool ends = wire_tick_ % net::INTERVAL == 0 || run_.size() + 1 >= net::MAX_RUN;
                 if (!ends) {
                     frame.pose.reset();
@@ -2030,7 +2094,7 @@ public:
             frame.audio_words = std::move(words);
         }
         frame.header[47] = 0x0000FF00u;                                // player 0, opaque
-        frame.header[48] = 0xC000u | (teleported ? 0x1000u : 0u);      // local, collidable, teleported
+        frame.header[48] = 0xC000u | (teleported ? 0x1000u : 0u) | (afk() ? Afk::FLAG : 0u); // local, collidable, teleported
         // A run ends in a sample (the tick that carries the pose): every third tick (every second while this skater plays a round),
         // and a teleport and the tick after. While the others watch it, every tick is a sample.
         const std::uint32_t interval = local_plays_ ? net::PLAYING_INTERVAL : net::INTERVAL;
@@ -2149,6 +2213,12 @@ public:
     }
 
 private:
+    // Test aid (HOST): SKATE3_ONLINE_TEST_AFK=<seconds> without input until this player is AFK.
+    static double afk_seconds() {
+        static const double v = [] { char* e = nullptr; std::size_t n = 0; double s = Afk::SECONDS; if (_dupenv_s(&e, &n, "SKATE3_ONLINE_TEST_AFK") == 0 && e && *e) s = std::atof(e); std::free(e); return s; }();
+        return v;
+    }
+
     void say(std::string line) {
         std::cout << "ONLINE " << line << '\n';
         messages_.push_back(std::move(line));
@@ -2309,7 +2379,7 @@ private:
         return challenge_of(net_type, key) != nullptr;
     }
     void end_round() {
-        if (round_running_) {
+        if (round_running_ || (round_loading_ && !round_load_)) { // (or one the game has loaded, called off before it began)
             RoundEvent event;
             event.kind = RoundEvent::Kind::Ended;
             round_events_.push_back(std::move(event));
@@ -2340,7 +2410,7 @@ private:
         const std::size_t needed = settings_.start_alone ? challenge_min_players(game_type_) : std::max<std::size_t>(2, challenge_min_players(game_type_));
         // A countdown once announced runs on while someone's frames lapse (a skater loading, a moment's loss): it used to
         // start over and announce itself again each time, which flashed "The challenge starts in 15 seconds" over and over.
-        if (ready < needed || ready != remotes_.size() + 1) return;
+        if (ready_players() < needed || ready != remotes_.size() + 1) return;
         if (start_at_ == 0.0) {
             start_at_ = now_ + settings_.start_seconds;
             say("The challenge starts in " + std::to_string(static_cast<int>(settings_.start_seconds + 0.5)) + " seconds");
@@ -2655,7 +2725,11 @@ private:
                     from->hud_following = false;
                     from->audio_following = false;
                 }
-                if (!from->newest || *from->newest < tick) from->newest = tick;
+                if (!from->newest || *from->newest < tick) {
+                    from->newest = tick;
+                    if (const bool away = (event.frame.header[48] & Afk::FLAG) != 0; away != std::exchange(from->afk, away)) // ==== AFK ====
+                        events_.push_back({"", from->name, from->name + (away ? " is AFK." : " is back.")});
+                }
                 if (frame_log()) // diagnostic SKATE3_ONLINE_FRAME_LOG: every frame received, as it came
                     std::cout << "ONLINE_FRAME in " << from->name << " tick " << tick << " at " << playout_ticks() << " root "
                               << bits_float(event.frame.header[net::ROOT_WORD + 4]) << ' ' << bits_float(event.frame.header[net::ROOT_WORD + 5]) << ' '
@@ -2789,6 +2863,8 @@ private:
             chat_enabled_ = false; // the server says ChatEnabled once this player's skater is in the new game's world
             pending_join_.reset();
             joined_at_ = now_;
+            afk_ = {}; // ==== AFK ==== the player has just picked this game
+            afk_.last_input = now_;
             game_ = m.game;
             slot_ = m.slot;
             host_ = m.host;
@@ -3227,6 +3303,7 @@ private:
         case net::reset::CHALLENGE: {
             const ChallengeInfo* challenge = challenge_of(game_type_, location_);
             if (!round_loading_ || !listed || !challenge) { // dropped during the load, or never in it
+                end_round();
                 round_loading_ = false;
                 break;
             }
@@ -3251,8 +3328,8 @@ private:
         }
         default: // LobbySkate: the round is over (or was called off)
             if (round_running_ || round_loading_) std::cout << "ONLINE back to the lobby skate\n";
-            round_loading_ = false;
             end_round();
+            round_loading_ = false;
             break;
         }
     }
@@ -3490,6 +3567,8 @@ private:
     double sessions_asked_ = -10.0;
     std::optional<Listing> pending_join_;
     double joined_at_ = 0.0;
+    Afk afk_; // ==== AFK ====
+    bool input_seen_ = false;
     std::uint64_t user_id_ = 0, host_ = 0, location_ = 0;
     std::uint8_t game_type_ = net::challenge::ONLINE_FREE_SKATE;
     net::GameAttributes attributes_;
