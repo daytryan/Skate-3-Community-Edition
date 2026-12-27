@@ -17405,9 +17405,6 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 if(!(respawn&&wipeout&&graph&&lab.skater()))continue;
                 const auto mark=std::find_if(demo_file->notes.begin(),demo_file->notes.end(),[&](const auto& n){return n.kind=="start"&&n.tick==e.tick;}); // ==== demo start ====
                 teleport_clean=mark==demo_file->notes.end()?0:mark->value=="1"?1:2;
-#if defined(SKATE3_HAS_MISSIONS)
-                if(party&&party->running())continue; // ==== demo files v2: Party Play ==== the re-run party asks for its own teleports
-#endif
                 rsp::Candidate c{};for(unsigned col=0;col<4;++col)for(unsigned k=0;k<4;++k)c.transform[col][k]=e.transform[4*col+k];
                 c.stance=e.stance;c.offboard=e.offboard;c.score=e.score;
                 graph->request_checkpoint_stance(e.stance);respawn->reply=c;teleport_reply_pending=true;manual_on_board=e.on_board;
@@ -20242,7 +20239,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     // switch ride or a bail never carries into a turn. INFERRED: that spawn stance is the player's natural one (who sets
                     // PlayerUI+192 in a party was not traced; each TU3 player has his own skater with his pro's stance), HOST: one skater,
                     // so the pro's natural stance is set at the swap (show_player) before the teleport asks for its leading foot.
-                    party->teleport=[&](const party_play::Matrix& m,bool on_board){return location_teleport(m,on_board,graph?std::optional<std::uint32_t>(graph->natural_checkpoint_stance()):std::nullopt);};
+                    party->teleport=[&](const party_play::Matrix& m,bool on_board){
+                        if(demo_round_playing()&&!tas_run)return true; // ==== demo files v2: Party Play ==== the file's teleports are put in on their ticks (a pack's start can have been corrected since)
+                        return location_teleport(m,on_board,graph?std::optional<std::uint32_t>(graph->natural_checkpoint_stance()):std::nullopt);};
                     // ==== Better Party Play ==== the player's own stance: the one the skater has in free skate when the party starts (his saved
                     // Create-A-Skater record's, else the skater's own), not skater_setup's regular default (user, 2026-11-27: "party play
                     // spawns you in reg, it shouldnt": a skater without a saved record is goofy in free skate and was made regular here).
