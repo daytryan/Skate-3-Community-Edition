@@ -22,6 +22,25 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+CLASSIC LOOK (PULL REQUEST 8) AND CLASSIC EFFECTS IN VIDEO SETTINGS (2026-12-27, branch `classic-look` on CE main e1cd3950, NOT merged, not pushed; worktree
+  `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session "CE New Mods"; user: "remerge from main first so u get the new video settings thing / check this pr over and
+  add the effects as a toggle in video settings").
+- daytryan's pull request 8 (d8d253ad, one commit) merged into the branch: the built-in mod Classic Look, off by default: each map with the HUD, colours, screen
+  effects and camera of the game it comes from, all read from the player's discs. docs/MODDING.md "Classic Look".
+- Added: Video Settings > Display and Graphics > Graphics > Classic Effects (`classic_effects`, off by default, also in the launcher's Settings > Game > Display). It is the
+  one switch of the old games' screen effects. On: Skate 1's and Skate 2's maps get their own game's, also without the mod; with the mod its Screen Effects row picks the
+  game. Off: Skate 3's everywhere, and that row says "Off (Video Settings)". So the mod alone no longer switches the effects on.
+  Files: assets classic_look (resolve_look's `effects`), video_settings.hpp, playtest_config.hpp, main.cpp (set after the two disc paths: hud_game_available looks once and
+  remembers), ce_settings_icons.hpp, builtin_mods.cpp, launcher game_settings_panel.py.
+- Fixed: tests/camera_skate1_tests.cpp used sscanf, which Visual Studio 2022 takes for an error (the pull request did not build here).
+- Review, no defect found: no network, processes or binaries; its only file is Skate 2's camera in the game's cache; every pass falls back to the ordinary bloom when it fails.
+  What it changes with the mod off: Skate 1's sun is drawn on its map; see-through draws, particles and ribbons no longer write the scene picture's alpha (nothing else reads it).
+  Its camera is safe for demos: a tick that reads the camera's direction keeps it in the demo.
+- Checked: full build; ctest 302 of 302 with SKATE1_DATA and SKATE2_DATA set, none skipped (the pull request's joint_pass_candidate, game_volume and video_writer_tests
+  failures on the author's PC do not happen here); the launcher's test_game_settings.py 13 of 13. classic_look, other_settings, mods_builtin have the switch's own checks.
+- Not checked yet: the switch in the running game (on / off pictures on both old maps, the graphics card's time): hidden runs wait for the user's game to close. AMD /
+  Intel cards, online and Skate 2's DLC maps are not checked by anyone (the author says so too).
+- Open: the user's word to merge. GitHub's main has driifty's 9052739d (replays keep the curled city), which local main lacks; it conflicts only in this file.
 CHALLENGE MAKER: THE SCORING BOUNDARY AS STRIPED WALLS (2026-12-27, MERGED into CE main, not pushed; branch `challenge-walls` on CE main 676e58d6, worktree
   `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session "CE New Mods"; user: "make the challenge makers bounding box render the like a hatched
   wall like striped that gets properly depthed so you know where the bounds is sitting yk").

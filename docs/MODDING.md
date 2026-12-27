@@ -141,6 +141,7 @@ LB / RB go to another tab, up / down to another setting, left / right change it 
 | Graphics | Performance Mode | `performance_mode` | at once, but for the anti-aliasing it draws without: next start |
 | | Anti-Aliasing | `msaa` | next map; greyed out under Performance Mode |
 | | Colour Grade | `colour_grade` | at once |
+| | Classic Effects | `classic_effects` | at once: Skate 1's and Skate 2's maps with their own game's screen effects, see [Classic Look](#classic-look) |
 | | Vulkan Version | `vulkan` | next start |
 | Frame Rate | Frame Rate Cap | `max_fps` | at once (Off = no cap; F3 still switches a cap off and on) |
 | | VSync | `vsync` | at once |
@@ -813,6 +814,9 @@ Game Settings > Mods > Classic Look (`classic-look`, off by default; off, the ga
   and Skate 2's DLC worlds Skate 2's, every other map (custom maps and Skate It too) Skate 3's.
 - **HUD**, **Colours**, **Screen Effects**: Same as Look, or a game of their own; Screen Effects can also be Off. While the mod is on
   its HUD row decides the HUD, not HUD Style's; HUD Style's pick comes back when it is off.
+- The screen effects have their own switch: Game Settings > Video Settings > Display and Graphics > Graphics > **Classic Effects**
+  (`classic_effects`, off by default). On, each map gets its own game's effects, also without this mod; with the mod its Screen Effects
+  row picks the game. Off, every map keeps Skate 3's, and that row says so.
 - **Camera**: Same as Look, or a game of its own. Skate 2's follows Options > Camera Angle (Low / High), Skate 1 had one camera. They are
   the old games' own shots, settings and rules on Skate 3's camera, and their wider picture; on foot Skate 1's stays Skate 3's.
 - A part that needs a Skate 1 / Skate 2 game you have not set up stays Skate 3's, and the page says which files are missing.

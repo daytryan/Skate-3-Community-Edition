@@ -7,6 +7,8 @@
 //
 // The mod sets its rows, the game says which game the loaded map is from, HUD Style says its own pick; resolve_look puts them together.
 // A game whose files the player has not set up falls back to Skate 3's, each part by itself.
+// The screen effects have a switch of their own, Video Settings > Classic Effects (user, 2026-12-27: "add the effects as a toggle in video
+// settings"): on, each map gets its own game's, or with the mod the row's; off, Skate 3's everywhere.
 #include "skate3/assets/hud_style.hpp"
 
 #include <cstdint>
@@ -25,19 +27,21 @@ struct ClassicLook {
 struct LookNow {
     HudGame hud = HudGame::skate3;
     HudGame colours = HudGame::skate3; // the map's own game's while the mod is off (as the game does without it)
-    HudGame effects = HudGame::skate3; // skate3: the game's own bloom, as without the mod
+    HudGame effects = HudGame::skate3; // skate3: the game's own bloom, as with the switch off
     bool effects_off = false;          // no bloom, lens, grunge or blur
     HudGame camera = HudGame::skate3;  // whose gameplay camera
     bool operator==(const LookNow&) const = default;
 };
 
-// `hud_pick`: HUD Style's row, used while Classic Look is off. `has_skate1` / `has_skate2`: hud_game_available.
-LookNow resolve_look(const ClassicLook&, HudGame map, HudGame hud_pick, bool has_skate1, bool has_skate2);
+// `hud_pick`: HUD Style's row, used while Classic Look is off. `has_skate1` / `has_skate2`: hud_game_available. `effects`: the switch.
+LookNow resolve_look(const ClassicLook&, HudGame map, HudGame hud_pick, bool has_skate1, bool has_skate2, bool effects);
 
 void set_classic_look(const ClassicLook&); // the mod
+void set_classic_effects(bool);            // config.ini classic_effects, Video Settings
 void set_map_game(HudGame);                // the game, each time a world loads
 void set_hud_style_pick(HudGame);          // HUD Style
 const ClassicLook& classic_look();
+bool classic_effects();
 HudGame map_game();
 const LookNow& look_now();                 // resolved; also publishes `hud` through set_hud_style
 std::uint64_t look_revision();             // bumped when look_now changes
