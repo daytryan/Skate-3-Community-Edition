@@ -573,6 +573,7 @@ static std::optional<std::string> g_render_edit;
 static std::vector<std::filesystem::path> g_render_fx_dirs;
 // ==== replay studio ==== Render Video's quality (the Advanced Editor's Graphics tab; any demo render): each frame rendered this many
 // times wider and taller and averaged down (--render-supersample), and motion blur (--render-motion-blur EXPOSURES,SHUTTER)
+static std::optional<skate3::render::MapBendSettings> g_render_bend; // ==== map bend ==== --map-bend
 static int g_render_supersample=1;
 static bool g_render_other_fisheye=false; // HOST: the editor's Other Fisheye row (--render-other-fisheye: On)
 static bool g_render_fisheye_border=true; // HOST: the editor's Fisheye Border row (--render-fisheye-border-off: Off)
@@ -4210,6 +4211,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 std::cout<<"DEMO render edit "<<edit_file.string()<<(g_render_edit?"":" (not read)")<<'\n';continue;}
             if(arg=="--render-sound"&&i+1<argc){g_render_sound=argv[++i];viewer::audio::rwac::AudioEngine::voices_only=true;continue;} // ==== replay sound ====
             if(arg=="--render-fx-dir"&&i+1<argc){g_render_fx_dirs.emplace_back(argv[++i]);continue;}
+            if(arg=="--map-bend"&&i+1<argc){g_render_bend=viewer::map_bend_play::State::from_text(argv[++i]);continue;} // ==== map bend ====
             if(arg=="--render-supersample"&&i+1<argc){g_render_supersample=std::clamp(std::stoi(argv[++i]),1,4);continue;} // ==== replay studio ====
             if(arg=="--render-fisheye-border-off"){g_render_fisheye_border=false;continue;}
             if(arg=="--render-other-fisheye"){g_render_other_fisheye=true;continue;}
@@ -18123,7 +18125,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             for(std::size_t i=3;i<a.size();){const auto& x=a[i];
                 const bool value=x=="--demo-play"||x=="--demo-verify"||x=="--demo-record"||x=="--demo-start-at"||x=="--demo-buffer-at"||x=="--render"||x=="--fps"
                                  ||x=="--output"||x=="--quality"||x=="--bitrate"||x=="--encoder"||x=="--render-trim"||x=="--render-take"||x=="--render-controller"||x=="--audio-out"||x=="--frames"
-                                 ||x=="--render-edit"||x=="--render-fx-dir"||x=="--render-supersample"||x=="--render-motion-blur"||x=="--export-blend"||x=="--render-layer"
+                                 ||x=="--render-edit"||x=="--render-fx-dir"||x=="--render-supersample"||x=="--render-motion-blur"||x=="--export-blend"||x=="--render-layer"||x=="--map-bend"
                                  ||x=="--menu-input"||x=="--menu-open"||x=="--menu-screen"||x=="--script-input"||x=="--screenshot";
                 const bool flag=x=="--render-in-game"||x=="--no-hud"||x=="--no-sound"||x=="--startup-sequence"||x=="--hidden"||x=="--mute-audio"||x=="--demo-child"
                                 ||x=="--script-realtime"||x=="--script-live"||x=="--replay-trace"||x=="--render-fisheye-border-off";
@@ -18229,6 +18231,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 if(plan.supersample>1||plan.msaa!=0||q.anisotropy>=16||q.blur_samples>=2)
                     std::cout<<"DEMO render quality: "<<plan.supersample<<"x supersampling, MSAA "<<(plan.msaa?std::to_string(plan.msaa):std::string("the game's"))
                              <<", texture filtering "<<(q.anisotropy>=16?16:8)<<"x, motion blur "<<(q.blur_samples>=2?std::to_string(q.blur_samples)+" exposures in "+std::to_string(static_cast<int>(std::lround(q.shutter)))+" degrees":std::string("off"))<<'\n';}
+            if(const auto& bend=replay::studio_play::replay_bend()){extra.push_back("--map-bend");extra.push_back(viewer::map_bend_play::State::text(*bend));} // ==== map bend ====
             if(c.show==replay::demo::RenderShow::no_hud)extra.push_back("--no-hud");
             std::vector<std::filesystem::path> masks; // ==== render layers ====
             if(replay::demo::one_layer(c.show)){extra.push_back("--render-layer");extra.push_back(replay::demo::layer_name(c.show));
@@ -23428,12 +23431,15 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     std::cout<<"PLUGIN the player is "<<(possess?"the plugin's (skater held and hidden)":"back with his skater")<<'\n';
                 }
                 plugin_possess=possess;
-                if(!(menu&&(menu->replay_active()||menu->cas_open()))&&!demo_render&&!scene_picker){ // ==== map bend ====
+                replay::studio_play::replay_bend()=mod_manager.is_running(viewer::map_bend_play::switch_id)?std::optional(map_bend_play.picked()):std::nullopt; // ==== map bend ==== the Replay Editor's
+                if(!(menu&&(menu->replay_active()||menu->cas_open()))&&!demo_render&&!scene_picker){
                     const auto here=plugin_focus.value_or(at);
                     const auto bend=map_bend_play.frame(mod_manager.is_running(viewer::map_bend_play::switch_id),viewer.map_bend_ready(),{here[0],here[1],here[2]},static_cast<float>(frame_seconds));
                     if(bend.on())viewer.set_map_bend(bend);
                 }
             }
+            if(g_render_bend&&demo_render&&!scene_picker){const auto at=local_skater(lab).position; // ==== map bend ==== a video of a replay that shows it
+                viewer.set_map_bend(map_bend_play.rendered(*g_render_bend,{at[0],at[1],at[2]},static_cast<float>(frame_seconds)));}
             if(menu)menu->set_plugin_overlay(plugin_view&&!held?plugin_hud:std::string(),plugin_view&&!held&&plugin_crosshair);
             // ==== pause ==== the world sounds go quiet while the game is held (the MixMap Pause object's gate, AudioEngine::set_world_open);
             // the Replay Editor plays its own sound (TU3: IsInReplay keeps the Pause object off)
