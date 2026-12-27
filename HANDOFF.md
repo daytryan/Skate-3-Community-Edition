@@ -22,6 +22,13 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+PLAYTEST 373976 (2026-12-26, CE main a93b9983; user: "make sure everything in main and build build build that playtest", "the skate1/2 phys btw
+  leave that out"). Replaces 463451 (entry below), which is release v.0.5.2.
+- Everything merged after 463451: the entries between this one and PLAYTEST 463451. Notes since V.0.5.2: build-dist\discord-373976.md.
+- Not in it: `skate1-2-physics` with its s12 branches, and `object-legs` adfce3fe (a marker return while he moves an object; not tested yet).
+- Joins 0.3.9 and 0.3.8 servers, as 463451. build-dist\playtest refreshed in place, signed (build-dist\sce-release-373976.sig). Not zipped, nothing pushed.
+- Checked: full tests on the same code 295 of 295 (the clothing fit tests with both discs), launcher 344 of 344, no build warnings, the .sig against both exes. The packed game itself, hidden and offline, from a folder of its own: University loads and plays for 5,000 frames, 0 validation messages, the picture is right.
+- NOT checked: a real Discord invite between two accounts, a demo download from the live site, the new launcher.exe by hand on a real screen.
 DISCORD INVITES, LEADERBOARD DEMOS, COMPARE AGAINST (2026-12-26, branch `discord-invites` on CE main 087d108b, worktree `.CLAUDE WORKSPACES\skate3-ce-tournament`,
   online session; user: "in a online session have the invite through discord do we have to do anything like reaching out to discord or can we just do it", "have the
   rpcs show the challenge your doing if your online or in PP", "allow a user to download a demo if it exists, and then if it does let the user also do compare
@@ -36,11 +43,13 @@ DISCORD INVITES, LEADERBOARD DEMOS, COMPARE AGAINST (2026-12-26, branch `discord
 - Fixed with it: after Restart Challenge the ghost stayed away and a PB demo held the attempt given up as well.
 - Checked: built with main 087d108b, 295 tests, 0 failed, 2 skipped (collar_fit, waist_fit). In hidden runs with a stand-in for the site: download, Compare
   Against, a download that fails, the VS row in the PB list, Megapark's seven tabs at 16:9 and 4:3, and in Party Play at The Ditch the other player's ghost
-  from the run's first tick with its name and score, "Session Spot: The Ditch" in the status (a stand-in Discord). The board rule gives the same boards as the site's
+  from the run's first tick with its name and score, "Session Spot: The Ditch" in the status (a stand-in Discord). On a local server with stand-in Discords:
+  the host's invite taken in a running game (by the lobby code) and at the start through `--discord-join` (by the game's number), both arrive in the lobby and
+  the statuses count 2 of 8; the host gone, the one left becomes host and its invite holds the lobby code. The board rule gives the same boards as the site's
   `/api/maps` for all four games on all three physics. The run finder over the user's 43 PB demos: 40 starts as the book has them, the other three had a
   Restart Challenge.
-- NOT checked: a real invite between two Discord accounts (nobody sees their own Join button); a download from the live site by the game; the hidden run of a
-  join through a stand-in Discord was still queued at the merge.
+- NOT checked: a real invite between two Discord accounts (nobody sees their own Join button), Discord starting a closed game; a download from the live site by
+  the game.
 - State: merged into CE main (2026-12-26, user: "Merge it"), NOT pushed.
 ALL FINISHED BRANCHES JOINED (2026-12-26, CE Main Session; user: "go go go, get all the shi in main, now")
 - In: `prs-2-6` (pull requests 2 to 6 by daytryan), `pb-names`, `validate-score`, `neon-signs`, `loud-exports`, `object-legs`, `challenge-photos`; those without an entry of their own:
