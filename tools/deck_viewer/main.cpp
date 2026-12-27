@@ -27665,6 +27665,12 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         card_batches.push_back(batch);
                     }
                 }
+                if(const auto& walls=assets::lamp_editor_panel().walls;!walls.empty()){ // ==== challenge editor ==== the boundary's striped walls
+                    render::RibbonBatch batch;
+                    batch.first_vertex=static_cast<std::uint32_t>(cards.size());batch.vertex_count=static_cast<std::uint32_t>(walls.size());
+                    cards.insert(cards.end(),walls.begin(),walls.end());
+                    card_batches.push_back(batch);
+                }
                 viewer.set_decoration_cards(cards,card_batches);
             }
             viewer.set_neon_paths(std::exchange(neon_paths,{})); // ==== neon paths ==== this frame's (the follow trails')

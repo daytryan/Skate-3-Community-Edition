@@ -22,6 +22,20 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+CHALLENGE MAKER: THE SCORING BOUNDARY AS STRIPED WALLS (2026-12-27, MERGED into CE main, not pushed; branch `challenge-walls` on CE main 676e58d6, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session "CE New Mods"; user: "make the challenge makers bounding box render the like a hatched
+  wall like striped that gets properly depthed so you know where the bounds is sitting yk").
+- The box was 12 thin lines, over everything while picked. Now its four walls have diagonal stripes, and walls and edges are hidden behind the
+  world: the ground and the ledges cut them. Details: research/modding/CUSTOM_CHALLENGES.md "The boundary's striped walls".
+- Files: modding/src/challenge_editor.hpp (hatch_wall, boundary), assets host_graphics.hpp (LampEditorPanel::walls), tools/deck_viewer/main.cpp
+  (they join the decoration cards), challenge_packs_tests.cpp. No shader changed.
+- Checked: full build, no warning from these files; ctest 295 / 295 (collar_fit, waist_fit skipped); challenge_packs has the stripes' own test.
+  Hidden University runs, pictures: 8 m box from outside, 64 m box through the buildings, 400 m from inside, the white ghost; the first try
+  at .45 / .1 opacity hid the world, now .2 / .03.
+- Not checked: the walls in the user's own config (exposure, weather) and on their Zen Plaza / Grind maps (a dev exe can't open packs sealed by
+  the release build). How to run the editor hidden: --challenges-dir <scratch> --mod custom-challenges=on --menu-input
+  "600:host=core:mods/custom-challenges.maker,640:right,710:down,740:select,920:lamp-pointer=1119/204/1,926:lamp-pointer=1119/204/0" (right: the
+  next challenge; the last two click the Scoring Boundary row).
 BLENDER MAP ADD-ON 0.5.0: MALE SKATER FOR SCALE, SPAWN ARROWS, PLAY IN GAME (2026-12-27, MERGED into CE main, not pushed; branch `blender-map-skater` on CE main 577405ba, worktree `.CLAUDE WORKSPACES\skate3-ce-blender-plugin`;
   user: "we need a base character, so people get a idea of scale add a button that returns the male player, just pack it into the addon its chill")
 - Add panel > Male Skater (for scale): the game's default male, 1.77 m, one still mesh, at the 3D cursor. Role Ignore and off for rendering: not in the
