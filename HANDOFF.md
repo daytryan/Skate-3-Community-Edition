@@ -22,6 +22,21 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+LEADERBOARDS: A 1-UP'S ROUNDS ON Y, OVERALL'S RUNS FROM OTHER BOARDS (2026-12-27, MERGED into CE main, not pushed; branch `records-rounds` on CE main e1cd3950, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "ye show em and also list the 1ups how the website does where like pressing a
+  button will switch rounds").
+- A 1-Up is one row (19, were 61). Its rounds stand under the name; Y (or a click on its prompt) goes to the next one and keeps the board. In the
+  list Y picks the round whose records it shows, "No Round 4" where a 1-Up has fewer. Underneath each round stays a spot of its own: the demo files
+  and Compare Against go by its full name.
+- Since 2026-12-27 SKATE.RECORDS has a map's best run as the 1st in Overall whichever board it is from (42 maps, all Classic (3 tricking)). Its
+  list for the game names such a run only on its own board, so V.0.5.3 starts Wunderland, Scaffolding and Airball at 2nd place and shows 39 Overall
+  boards empty. The site has to name it a second time under Overall: the comp website session has that ready, not live (it waits for the user's
+  yes in its own chat). The game's part is the orange "From Classic (3 tricking)" after the name.
+- Files: viewer/examples/records_page.hpp, records_page_tests.cpp. docs/rendering/PAUSE_MENU.md "Leaderboards".
+- Checked: full build, no warning; ctest 293 of 295, collar_fit + waist_fit skipped (no discs). The real pause menu drawn without the game at 16:9
+  and 4:3, on the site's list with those runs named twice: Y and mouse clicks, in the list and on a board. All 372 boards and 54 "From" lines
+  are the site's own.
+- NOT checked: the running game (the user was playing), and the site's list with that change live.
 REPLAYS SHOW THE CURLED CITY AS IT WAS WHILE PLAYING (2026-12-27, branch `claude/replay-bend-the-map-eb9e8d`, side session; user: "i want it to
   bend the same way it did outside of replay"). research/MAP_BEND.md 6.
 - With the switch `bend-map` on, both Replay Editors and Render Video bend the city round the recorded skater with its settings. Off: nothing changes.
