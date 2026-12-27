@@ -22,6 +22,18 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+LEGS OFF WHILE HE MOVES AN OBJECT: RIDES, AND THE MARKER RETURN (2026-12-27, branch `object-legs` on CE main 577405ba, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-object-legs`, session s12-skate2; user, asked if Skate 3 shall switch his legs off too: "Yes, like retail")
+- The change itself is in main since d27291ad: Skate 3's own Update 82D44A10 switches off eleven parts in every tick he moves an object, CE had only the
+  hands. Addresses, port and the rides: research/OBJECT_DROPPER.md. Demos carry `object_legs 1`; without it they play as recorded.
+- New here, adfce3fe: after a marker return out of a moved object his legs came back 3 ticks late. Now at once, as the game does it.
+- What a player sees: his legs no longer drag or stop his own dropped board (every ride before), and no longer kick a low object he moves (the traffic
+  drum). Of 12 kinds of object that he took hold of in the old rule's shape rides, the drum is the only one his legs reached.
+- Checked: 295 tests, 0 failed, 2 skipped (collar_fit, waist_fit); the stock gate 21 of 21; hidden rides in both stances; demos on the final exe: one from
+  before `object_legs`, a new one, and two of playtest 373976's rule with a marker return out of a moved object all verify bit for bit.
+- NOT checked: by a player, online, in Party Play. NOT changed, seen on the way: the game's Exit 82D449B8 also switches off the root part and the extra
+  volumes (0, 24, 25), CE does not; what that does in play is unknown.
+- State: merged into CE main 2026-12-27 (user: "Merge it"), two lines in tools/deck_viewer/main.cpp. Main had gained `custom-textures-off` since those tests. NOT pushed.
 CUSTOM TEXTURES OFF IN THE PLAYER LIST, CUSTOM LOGOS OFF FOR EVERYONE (2026-12-27, branch `custom-textures-off` on CE main 577405ba, worktree
   `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "can you add a way online in the player list to disable custom textures, cause people have so
   many and it lags there game", "make custom logos mod toggle actually work if you turn that shi off disable all custom logos on all players along with yours")
