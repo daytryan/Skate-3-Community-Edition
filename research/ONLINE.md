@@ -2225,8 +2225,8 @@ and leaves the challenge only". DESIGN, this port's own (`online_play::Afk`):
   the Player List, "X is AFK." / "X is back." in the chat box. Older builds and the Rust port do not read the bit, and the server passes the
   word on as it is.
 - **Never in a tournament**: its players wait long for their match, and the server starts it.
-- A load that is called off, or goes on without this game, before its round began now ends as a round does (`end_round`): the round made ready used
-  to stay, and hid the lobby panel until the next one.
+- A load given up before its round began (called off, gone on without this game, the session left) now ends as a round does, in `end_round` for every
+  way out: the round made ready used to stay, and hid the lobby panel until the next one.
 - Test aid: `SKATE3_ONLINE_TEST_AFK=<seconds>` in place of the ten minutes.
 
 ## Protocol 20: the Skate 2 Rust port's 0.3.8, hardware IDs (2026-12-16, branch online-038)

@@ -1315,7 +1315,6 @@ public:
         // The frame loop that ran a round is gone: this game is out of it (the others go on).
         if (!keep_round) {
             if (in_game_ && (round_running_ || round_loading_)) leave_challenge();
-            round_loading_ = false;
             end_round();
             round_events_.clear();
         }
@@ -1412,7 +1411,6 @@ public:
             entering_ = false;
         }
         end_round();
-        round_loading_ = false;
     }
 
     // The frame loop ended (another map loads, the same one loads again, or the game is closing): the game's thread is
@@ -2313,7 +2311,6 @@ private:
         remotes_.clear();
         looks_.clear();
         reset_local();
-        round_loading_ = false;
         end_round();
     }
 
@@ -2340,7 +2337,6 @@ private:
         looks_.clear();
         reset_local();
         list_requested_ = joined_requested_ = false;
-        round_loading_ = false;
         end_round();
     }
 
@@ -2379,12 +2375,12 @@ private:
         return challenge_of(net_type, key) != nullptr;
     }
     void end_round() {
-        if (round_running_ || (round_loading_ && !round_load_)) { // (or one the game has loaded, called off before it began)
+        if (round_running_ || (round_loading_ && !round_load_)) { // (or one the game has made ready, given up before it began)
             RoundEvent event;
             event.kind = RoundEvent::Kind::Ended;
             round_events_.push_back(std::move(event));
         }
-        round_running_ = round_complete_sent_ = round_all_complete_ = round_results_sent_ = false;
+        round_loading_ = round_running_ = round_complete_sent_ = round_all_complete_ = round_results_sent_ = false;
         round_users_.clear();
         round_names_.clear();
         round_result_.reset();
@@ -2874,7 +2870,6 @@ private:
             remotes_.clear();
             looks_.clear();
             reset_local();
-            round_loading_ = false;
             end_round();
             for (const net::PlayerInfo& player : m.players) add_remote(player);
             std::cout << "ONLINE joined game " << m.game << " (type " << int(game_type_) << ", phase " << int(m.phase) << ") in slot " << int(m.slot) << " with " << remotes_.size() << " other player(s)" << (host_ == user_id_ ? ", as its host" : "") << '\n';
@@ -2931,7 +2926,6 @@ private:
             remotes_.clear();
             looks_.clear();
             reset_local();
-            round_loading_ = false;
             end_round();
             wish_ = Wish(); // not straight back in: offline until the player picks a game again
             pending_join_.reset();
@@ -3171,7 +3165,6 @@ private:
                     std::cout << "ONLINE removed from the challenge\n";
                     events_.push_back({"", nickname_, "You were removed from the challenge (out of sync)."});
                 }
-                round_loading_ = false;
                 end_round();
             } else if (round_running_ && std::find(round_users_.begin(), round_users_.end(), m.user_id) != round_users_.end()) {
                 std::cout << "ONLINE " << name_of(m.user_id) << " has left the challenge\n";
@@ -3281,7 +3274,6 @@ private:
         switch (m.code) {
         case net::reset::LOAD_CHALLENGE: {
             end_round();
-            round_loading_ = false;
             round_session_ = m.session;
             joining_wanted_ = false;
             if (!listed) {
@@ -3304,10 +3296,9 @@ private:
             const ChallengeInfo* challenge = challenge_of(game_type_, location_);
             if (!round_loading_ || !listed || !challenge) { // dropped during the load, or never in it
                 end_round();
-                round_loading_ = false;
                 break;
             }
-            round_loading_ = false;
+            round_loading_ = false; // (the round made ready is this one: it does not end)
             end_round();
             RoundStart start;
             start.challenge = challenge->name;
@@ -3329,7 +3320,6 @@ private:
         default: // LobbySkate: the round is over (or was called off)
             if (round_running_ || round_loading_) std::cout << "ONLINE back to the lobby skate\n";
             end_round();
-            round_loading_ = false;
             break;
         }
     }
