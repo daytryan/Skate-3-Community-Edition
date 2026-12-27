@@ -154,8 +154,9 @@ will start at. Seconds of .60 or more carry into the minutes (0.75 becomes 1.15)
 (`s3_time_limit`), so a box without one plays the retail game's own time.
 
 **Party Play:** Party Play opens on the Challenge Map: pick the type's tab; your maps' challenges are listed under each map's
-name, by their titles (a map shows up once it has been loaded in the game; Session Spots are in the Spot Battle tab, as the
-game's own are). Choosing one opens the Party Play settings page; Start there takes the party to your map.
+name, by their titles (a map shows up once it has been loaded in the game, also one opened with the
+add-on's Play in Game; Session Spots are in the Spot Battle tab, as the game's own are). Choosing one opens the Party Play
+settings page; Start there takes the party to your map.
 
 **Online:** pause > Online Challenge Map > the **Custom Maps** tab lists your maps' challenges by type and map (Session
 Spots under their own heading, after the Spot Battles). Join Public

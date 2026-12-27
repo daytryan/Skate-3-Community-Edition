@@ -4864,7 +4864,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         if(viewer::is_custom_map(options.map)){
             viewer::CustomMapSettings map_settings;map_settings.blender=blender_path;
             map_settings.log=[](const std::string& line){std::cout<<line<<std::endl;};
-            try{custom_map=viewer::load_custom_map(options.map,map_settings);g_custom_map_error.clear();}
+            try{custom_map=viewer::load_custom_map(options.map,map_settings);g_custom_map_error.clear();viewer::opened_custom_maps().insert(custom_map->blend);}
             catch(const viewer::CustomMapError& e){
                 std::cout<<"CUSTOM_MAP failed: "<<e.what()<<std::endl;
                 g_custom_map_error=e.what();
