@@ -35,6 +35,7 @@ AFK IN ONLINE LOBBIES, BY HAND OR AFTER 10 MINUTES (2026-12-27, MERGED into CE m
 - Checked: full build (one warning, in main's old_city_emitters test); ctest 300 of 302, collar_fit + waist_fit skipped (no discs). Two hidden games on a local
   server, 0 validation messages: AFK by hand in the lobby and in a round, by sitting still, back again both ways; a host refused with too few players left; an
   older build as host; a challenge called off while it loads, and the session left while it loads. Test script: README in the online session's notes, `afk-test`.
+  The merged state (668db61c) again: full build without a warning, ctest 300 of 302, the same two skipped.
 - NOT checked: the full ten minutes on the clock (the runs used 34 seconds), a real controller or keyboard, more than two players, a tournament.
 
 SMOKEY'S CHALLENGES: FOUR SESSIONS FACED THE WRONG WAY (2026-12-27, MERGED into CE main as 6a517735 (user: "Merge it"), not pushed; branch `smokey-spawn-direction`; worktree
