@@ -22,6 +22,15 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+BLENDER MAP ADD-ON 0.5.0: MALE SKATER FOR SCALE (2026-12-27, branch `blender-map-skater` on CE main 577405ba, worktree `.CLAUDE WORKSPACES\skate3-ce-blender-plugin`;
+  user: "we need a base character, so people get a idea of scale add a button that returns the male player, just pack it into the addon its chill")
+- Add panel > Male Skater (for scale): the game's default male, 1.77 m, one still mesh, at the 3D cursor. Role Ignore and off for rendering: not in the
+  exported map, no grind lines, no shadow in Bake Lighting. docs/CUSTOM_MAPS.md "Building the map".
+- He is in the add-on's zip, never in the repo: `skate3_map_tools/data/skater.blend` (ignored), made by tools/blender/build_map_skater.py from the cosmetic kit's
+  data/skaters.blend; build_cosmetic_kit.ps1 runs it. After the merge that file must be in the checkout the playtest is made from (copy it from the worktree):
+  make_test_folder.py zips it and prints a line when it is missing.
+- Checked: tests_headless.py 19 of 19 in Blender 4.2 and in 5.2 (the exported map is the same with him in the scene). The zip installed in throwaway Blender 4.2 and 5.2 profiles and the button pressed there; a picture in the
+  example map. NOT checked: build_cosmetic_kit.ps1 from start to end (only its new step, on the kit's shipped skaters.blend), a click in Blender's window.
 PLAYTEST 373976 (2026-12-26, CE main a93b9983; user: "make sure everything in main and build build build that playtest", "the skate1/2 phys btw
   leave that out"). Replaces 463451 (entry below), which is release v.0.5.2.
 - Everything merged after 463451: the entries between this one and PLAYTEST 463451. Notes since V.0.5.2: build-dist\discord-373976.md.

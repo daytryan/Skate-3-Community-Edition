@@ -851,6 +851,47 @@ def map_picture_camera():
 
 
 @test
+def scale_skater():
+    from skate3_map_tools import operators
+    before = set(bpy.data.objects.keys())
+    data = operators.SKATER_DATA
+    operators.SKATER_DATA = data + ".missing"
+    try:
+        bpy.ops.s3.add_skater()
+        raise AssertionError("a copy without the skater should have said so")
+    except RuntimeError as error:
+        assert "no skater in it" in str(error), error
+    finally:
+        operators.SKATER_DATA = data
+    if not os.path.isfile(data):
+        print("S3TOOLS SKIP scale_skater: no data/skater.blend (tools/blender/build_cosmetic_kit.ps1 makes it)")
+        return
+
+    def exported():
+        d = export_map.collect(with_textures=False)
+        return d.vertex_count, len(d.collision), len(d.rails), len(d.objects), len(d.materials), len(checks.run_checks(ctx()))
+    plain = exported()
+    ctx().scene.cursor.location = (3.0, 4.0, 1.0)
+    bpy.ops.s3.add_skater()
+    bpy.ops.s3.add_skater()
+    ctx().scene.cursor.location = (0.0, 0.0, 0.0)
+    made = [bpy.data.objects[n] for n in set(bpy.data.objects.keys()) - before]
+    try:
+        ctx().view_layer.update()
+        assert len(made) == 2 and made[0].data is made[1].data, made
+        obj = made[0]
+        feet, head = (f((obj.matrix_world @ v.co).z for v in obj.data.vertices) for f in (min, max))
+        assert abs(feet - 1.0) < 0.01 and 1.7 < head - feet < 1.85, (feet, head)
+        assert all(m.node_tree.nodes for m in obj.data.materials) and obj.data.uv_layers
+        assert all(i.packed_file for i in bpy.data.images if i.name.startswith("S3 Male"))
+        assert obj not in bake.drawn_meshes(ctx().scene) and obj.hide_render
+        assert exported() == plain, (exported(), plain)
+    finally:
+        for obj in made:
+            bpy.data.objects.remove(obj)
+
+
+@test
 def play_in_game_messages():
     # no exe and no saved file: the operator reports instead of crashing
     from skate3_map_tools import prefs

@@ -118,7 +118,9 @@ Online: a character is sent to the other players only up to **50,000 points**. A
    `SavedRecipeFallbackMale.bin`) and builds it (`--build-skater`).
 2. `skate3_cosmetics_tool skater` exports each one.
 3. Blender (`build_skaters.py`) makes `data/skaters.blend`.
-4. The add-on folder is zipped.
+4. The same male, as one still mesh, goes into the map add-on (`build_map_skater.py`: `skate3_map_tools/data/skater.blend`, for its
+   **Male Skater (for scale)** button). `tools/make_test_folder.py` zips that add-on, and says so when he is missing.
+5. The add-on folder is zipped.
 
 The skaters come from your own game files when the kit is packaged. `data/` is never committed.
 
