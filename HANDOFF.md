@@ -22,7 +22,7 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
-LEADERBOARDS: EASY, NORMAL AND HARDCORE BOARDS (2026-12-27, branch `records-difficulty` on CE main 072688e7, NOT merged, worktree
+LEADERBOARDS: EASY, NORMAL AND HARDCORE BOARDS (2026-12-27, MERGED into CE main (user: "Merge it"), not pushed; branch `records-difficulty`, worktree
   `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "Add them", when asked whether the game should get the site's new boards).
 - SKATE.RECORDS has Skate 3's physics as three since today: `skate-3` (Easy, every score so far), `skate-3-normal` and `skate-3-hardcore`.
   X on the page goes through all three by the site's names, also while one has no score yet, and a Skate 1 or 2 spot has all its boards
