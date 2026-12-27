@@ -109,7 +109,7 @@ The rules the game checks (Check Character tells you before you export):
 - The skeleton and meshes must sit where the skater stands (the origin, facing -Y) with no location, rotation or scale of their own.
 
 Online: a character is sent to the other players only up to **50,000 points**. Above that, or if a player turned off Custom Meshes
-(Game Settings > Mods > Other), they see the default skater instead. You always see your own.
+(Game Settings > Mods > Other) or Custom Textures (the online Player List), they see the default skater instead. You always see your own.
 
 ## Making the kit (maintainers)
 

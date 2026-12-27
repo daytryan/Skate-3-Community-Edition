@@ -78,6 +78,9 @@ int main() {
             write_bytes(on, "spectate_notice = on\n");
             const auto r = pc::load(on);
             require(r.spectate_notice && *r.spectate_notice, "spectate_notice = on reads");
+            require(!r.online_custom_textures, "online_custom_textures: not set unless the file says so");
+            pc::save_setting(on, "online_custom_textures", "off", "Custom textures online"); // ==== custom textures ====
+            require(pc::load(on).online_custom_textures == false, "online_custom_textures = off is kept");
         }
         // ==== road camera ==== off in the default file; on reads; a bad value is ignored; an older file without the key leaves it
         // unset (main.cpp: off)

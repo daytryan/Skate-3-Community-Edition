@@ -2179,6 +2179,35 @@ moderation panel (Rust port branch `item-shadowban`; `custom-items-shadowbans.js
 - **An older build of this game** against such a server: a joiner and anyone who had not received the items never gets them, pictures and
   characters go at once; pack items it had already received stay until it is restarted.
 
+### Custom textures off, in the Player List (2026-12-27, branch custom-textures-off)
+
+User: "can you add a way online in the player list to disable custom textures, cause people have so many and it lags there game". DESIGN, this
+port's own (the retail Player List has no such row):
+- **The rows.** The list's last row is "All Custom Textures: On / Off", a player's sub-menu ends with "Custom Textures: On / Off" (action
+  code 22, for guests too). A, left and right switch it with the menu left open: `PlayerListScreen` changes the row's text in the movie
+  (`SetItemText` + `Update` on its menu_picker) after the movie's own call has returned.
+- **What off means** (`online_custom_textures`, main.cpp): of that player nothing custom is asked for (`Exchange::set_known` is told whose item it
+  is), received or drawn: pictures, pack items (from this game's own packs too), full characters. A pack item shows as its model's retail
+  variant; one with a mesh of its own as the slot's default item (`CasSession::profile_text_here`): before, it was left off, and a skater in
+  such a top had no torso (a shadowbanned player's too). A full character shows as the stock skater, whose file an online game now builds when it
+  is not there (`build_default_skater`): with a saved skater nothing had built it, and anyone shown as the stock skater stayed a copy of this
+  game's own, pictures included. On again, `online_look_again` runs the player's manifest once more, so what was skipped is asked for, and
+  builds the skater again.
+- **Kept.** Everyone's switch in config.ini `online_custom_textures`; one player's by the server's user id, until the game closes, and it goes when
+  everyone's is switched.
+
+### Custom Logos off (2026-12-27, same branch)
+
+User: "make custom logos mod toggle actually work if you turn that shi off disable all custom logos on all players along with yours". The mod
+only hid the picker in Edit Skater. Now `assets::custom_logos_shown()` follows its switch, apart from the picker's flag, which every scene's end
+takes down with the mods:
+- Every look this game makes from a record goes without its `stamp_png` lines (`record_profile_text`, so the caches, the look sent online and the
+  Skate 2 form follow by themselves); the record keeps the pictures. A demo's skater and the PB ghost go without them too, and other players' pictures
+  are neither asked for nor drawn.
+- Set in `deck_viewer_main` before the first skater is built (`custom_logos_on`: config.ini `[mods]`, `--mod`, `--mods`, else `local\mods.txt`). Switched in
+  play, the frame loop builds the player's skater again on a worker and swaps it in place, or loads the map again on the spot where a scene keeps no
+  live data (online off in config.ini), then sends the look again. shortcut: called teammates change at the next map.
+
 ## Protocol 20: the Skate 2 Rust port's 0.3.8, hardware IDs (2026-12-16, branch online-038)
 
 User: Wispp's server update needs a new release so players keep playing online. The 0.3.8 code (skate6743/skate2-rust-port

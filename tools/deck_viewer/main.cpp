@@ -2570,6 +2570,7 @@ static std::filesystem::path default_skater_model(){
     for(const char* converted:{"private/skater-fingers.s3skater","private/skater-skinned.s3skater"})if(skate3::io::exists(converted))return converted;
     return "local/cache/skaters/default.s3skater";
 }
+static std::optional<std::filesystem::path> build_default_skater(const std::optional<std::filesystem::path>& game_big_dir); // (below)
 static std::filesystem::path freeplay_row_model(const std::string& recipe,const std::filesystem::path& career_character){
     if(recipe=="player")return !career_character.empty()?career_character:default_skater_model();
     const auto pros_f=std::filesystem::path("private/npcs/pros_f")/(recipe+".s3skater"),pros=std::filesystem::path("private/npcs/pros")/(recipe+".s3skater");
@@ -2686,6 +2687,27 @@ struct OnlineItemsState {
 // mesh of their own are drawn as the game's version they are made on. config.ini online_custom_meshes (on by default).
 extern playtest_config::Config g_session_config; // (below)
 static bool online_custom_meshes(){return g_session_config.online_custom_meshes.value_or(true);}
+// ==== custom textures ==== (user 2026-12-27: "can you add a way online in the player list to disable custom textures, cause people have so many
+// and it lags there game") the online Player List's switch: off, the other players' custom things (their pictures, pack items and characters)
+// are neither fetched nor drawn, the game's own items show instead. Everyone's is config.ini online_custom_textures (on by default); one
+// player's wins over it until everyone's is switched. shortcut: one player's is not saved, it lasts until this game closes; keep it by
+// their account when players ask for it to last.
+static std::map<std::uint64_t,bool>& online_texture_choices(){static std::map<std::uint64_t,bool> choices;return choices;}
+static bool online_custom_textures(std::uint64_t user){ // 0: everyone's
+    const auto& choices=online_texture_choices();
+    if(const auto one=choices.find(user);one!=choices.end())return one->second;
+    return g_session_config.online_custom_textures.value_or(true);
+}
+// A player's skater after a switch: built again, once what was not asked for while it was off is asked for.
+static void online_look_again(online_play::Session& online,std::uint64_t user){
+    if(const auto* worn=online.items().worn_by(user)){const auto refs=*worn;online.items().manifest(user,refs);}
+    online.refresh_look(user);
+}
+static void set_online_custom_textures(online_play::Session& online,std::uint64_t user,bool on){
+    if(user)online_texture_choices()[user]=on;
+    else{online_texture_choices().clear();g_session_config.online_custom_textures=on;}
+    for(const auto& p:online.lobby_players())if(!p.local&&(!user||p.user_id==user))online_look_again(online,p.user_id);
+}
 static OnlineItemsState& online_items_state(){static OnlineItemsState s;return s;}
 // This game's look wears these pack items (the created skater's profile text): their containers are made, then announced.
 static void online_items_wear(const std::string& text){
@@ -2701,11 +2723,11 @@ static void online_items_wear(const std::string& text){
     if(const auto ch=online_items::worn_character(text);ch!=s.character){s.character=ch;s.character_dirty=true;}
 }
 // ==== full characters ==== the items a player announced for the character their look names, once every one of them is here: the
-// skeleton, then the parts in order (empty: not all here, none announced, or Custom Meshes off)
+// skeleton, then the parts in order (empty: not all here, none announced, Custom Meshes off, or this player's Custom Textures)
 static std::vector<std::shared_ptr<const online_items::items::Item>> online_character_items(online_play::Session& online,std::uint64_t user,std::uint64_t character){
     auto& s=online_items_state();
     std::vector<std::shared_ptr<const online_items::items::Item>> out;
-    if(!character||!online_custom_meshes())return out;
+    if(!character||!online_custom_meshes()||!online_custom_textures(user))return out;
     const auto* refs=online.items().worn_by(user);
     if(!refs)return out;
     std::shared_ptr<const online_items::items::Item> skeleton;std::vector<std::shared_ptr<const online_items::items::Item>> parts;
@@ -2758,6 +2780,7 @@ static std::string online_without_meshes(const std::string& text,const assets::C
 // ==== custom items shadowban ==== a received item is drawn only on a player whose manifest lists it now: the server empties the manifest
 // of one its moderators shadowbanned from custom items, whose items this game may have received before.
 static bool online_item_withheld(online_play::Session& online,std::uint64_t user,std::uint64_t key){
+    if(!online_custom_textures(user))return assets::is_custom_cosmetic_material(key)||assets::is_custom_cosmetic_model(key); // ==== custom textures ==== (one of this game's own packs too)
     return online_items_state().received.contains(key)&&!online.items().wears(user,key);
 }
 // The received items a look wears that this game has now (its key changes as they come, so its skater is built again).
@@ -2773,7 +2796,7 @@ static std::string online_items_suffix(const std::string& text,online_play::Sess
 // gets the names drawn (the look's key: the puppet is built again as they come).
 static std::string online_pictures_text(const std::string& text,online_play::Session& online,std::uint64_t user,std::string* suffix=nullptr,bool log=true){
     auto& s=online_items_state();
-    const auto* refs=online.items().worn_by(user);
+    const auto* refs=assets::custom_logos_shown()&&online_custom_textures(user)?online.items().worn_by(user):nullptr; // (switched off: none)
     std::string out;int drawn=0,left=0;
     for(std::size_t at=0;at<text.size();){
         const auto end=std::min(text.find('\n',at),text.size());
@@ -2793,7 +2816,7 @@ static std::string online_pictures_text(const std::string& text,online_play::Ses
         }
         out+=line;out+='\n';
     }
-    if(log&&(drawn||left))std::cout<<"ONLINE look: "<<drawn<<" picture(s) of the player's drawn from what their game sent, "<<left<<" left out (not here yet)\n";
+    if(log&&(drawn||left))std::cout<<"ONLINE look: "<<drawn<<" picture(s) of the player's drawn from what their game sent, "<<left<<" left out (not here yet, or switched off)\n";
     return out;
 }
 // received items: gamedata\online_items beside the maps folder (the playtest), local\online_items in a dev run
@@ -2809,12 +2832,13 @@ static void online_items_frame(online_play::Session& online){
         namespace net=online_play::net; // the cache is sealed for this PC (its first machine ID); with none, nothing is kept
         const auto& ids=net::hardware::local();
         exchange.set_cache(online_items_folder(),ids.empty()?std::nullopt:std::optional(net::items::cache_key(net::map_pack_secret(),ids.front().digest)));
-        exchange.set_known([](std::uint64_t key){ // what this game has: its own packs' items and the ones received (no part data: ask for none)
+        exchange.set_known([](std::uint64_t user,std::uint64_t key){ // what this game has: its own packs' items and the ones received (no part data: ask for none)
+            if(!online_custom_textures(user))return true; // ==== custom textures ==== nothing of theirs is asked for
             auto& st=online_items_state();
             const auto db=st.db?st.db:(cas_live_skater().ready()?cas_live_skater().db():nullptr);
             // ==== full characters ==== a character's items are always asked for (a pack of the same id may differ), none with Custom Meshes off
             if(assets::is_full_character(key)||online_items::is_character_part_key(key))return !db||!online_custom_meshes();
-            if(online_items::is_picture_key(key))return false; // ==== custom pictures online ==== always asked for (by hash: once)
+            if(online_items::is_picture_key(key))return !assets::custom_logos_shown(); // ==== custom pictures online ==== always asked for (by hash: once), none with Custom Logos off
             return !db||db->materials.contains(key)||db->models.contains(key);});
     }
     // ==== full characters ==== this game's character as items: made on a worker, once a character, then announced with the rest
@@ -2967,8 +2991,10 @@ static void online_items_frame(online_play::Session& online){
 // (a prop, a belt, a piercing, a wrist item: its model only lends a shape, often the head's) is left off, any other pack item is drawn
 // as its model's retail variant. Before, such a line built its model with a material the database lacked: a prop on the head model
 // stood as a second, untextured head over the player's own (seen 2026-12-05: a white collar where a lip ring had not come yet).
+// ==== custom textures ==== with none of the player's received items drawn (switched off, shadowbanned, or none here yet) one left off gives
+// its slot the game's default item, where it has one: a top or pants with a shape of their own left the skater without a body there.
 static std::string online_without_missing_items(const std::string& text,const assets::CasDb& db,online_play::Session& online,std::uint64_t user){
-    std::string out;std::size_t at=0;int dropped=0,retail=0;
+    std::string out,bare;std::size_t at=0;int dropped=0,retail=0;bool received=false;
     while(at<text.size()){
         const auto end=std::min(text.find('\n',at),text.size());
         std::string line=text.substr(at,end-at);at=end+1;
@@ -2985,16 +3011,17 @@ static std::string online_without_missing_items(const std::string& text,const as
                         for(const auto& l:m->second.lods)if(l.index==0&&!l.instances.empty()){
                             for(const auto& [v,name]:l.instances[0])if(!assets::is_custom_cosmetic_material(v)&&db.materials.contains(v)){variant=v;break;}
                             break;}
-                    if(!variant){++dropped;continue;}
+                    if(!variant){++dropped;bare+="select\t"+f[1]+"\t0\t0\n";continue;} // (no part has these ids: profile_text_here)
                     char hex[17];std::snprintf(hex,sizeof hex,"%016llx",static_cast<unsigned long long>(variant));
                     line=f[0]+"\t"+f[1]+"\t"+f[2]+"\t"+hex;for(std::size_t k=4;k<f.size();++k)line+="\t"+f[k];
                     ++retail;
-                }
+                }else received=received||online_items_state().received.contains(model)||online_items_state().received.contains(material);
             }
         }
         out+=line;out+='\n';
     }
-    if(dropped||retail)std::cout<<"ONLINE look: "<<dropped<<" pack item(s) this game does not have left off, "<<retail<<" drawn as their retail variant\n";
+    if(dropped&&!received)if(auto& cas=viewer::host::PauseMenuHost::cas_session();cas.ensure_loaded())out=cas.profile_text_here(bare+out);
+    if(dropped||retail)std::cout<<"ONLINE look: "<<dropped<<" pack item(s) this game does not have (or shows) left off, "<<retail<<" drawn as their retail variant\n";
     return out;
 }
 // ==== online ==== (custom items) the Skate 2 look of a skater wearing pack items: no Skate 2 game has their files (one it lacks and it shows its
@@ -3253,10 +3280,10 @@ static std::filesystem::path demo_skater_model(const std::string& profile,std::o
     std::error_code ec;
     try{
         // ==== foreign cosmetics ==== an item of a game (or a pack) that is not set up here: the slot's default item, as a saved skater
-        std::string drawn=profile;
+        std::string drawn=assets::without_hidden_logos(profile); // ==== custom logos off ====
         if(const auto parsed=viewer::host::CasLiveSkater::parse(profile);std::any_of(parsed.parts.begin(),parsed.parts.end(),[](const auto& p){
                return (online_play::net::foreign_bit(p.asset)|online_play::net::foreign_bit(p.material))!=0||assets::is_custom_cosmetic_material(p.material)||assets::is_custom_cosmetic_model(p.asset);}))
-            if(auto& cas=viewer::host::PauseMenuHost::cas_session();cas.ensure_loaded())drawn=cas.profile_text_here(profile);
+            if(auto& cas=viewer::host::PauseMenuHost::cas_session();cas.ensure_loaded())drawn=cas.profile_text_here(drawn);
         if(have.str()==drawn&&skate3::io::exists(out,ec)&&cas_banks_current(out)&&assets::ropa::cloth_sidecar_current(out)){cached_skater_moving_maps(drawn,game_big_dir);return out;}
         std::cout<<"DEMO skater: building the demo's skater ...\n"<<std::flush;
         if(!open_cas_live(game_big_dir)){why="no Create-A-Skater data";return {};}
@@ -3528,6 +3555,17 @@ static bool mirrored_world_on(const std::map<std::string,bool>& launcher){
     if(const auto s=g_session_mods.find(viewer::mirrored_world::mod_id);s!=g_session_mods.end())return s->second;
     if(const auto l=launcher.find(viewer::mirrored_world::mod_id);l!=launcher.end())return l->second;
     return viewer::mirrored_world::saved_on("local");}
+// ==== custom logos off ==== the Custom Logos mod's switch at the start of the game: the player's skater is built before the first scene brings
+// the mod manager up. The last word of config.ini, --mod and --mods, else as the last game left it.
+static bool custom_logos_on(const std::vector<std::string>& arguments){
+    bool on=viewer::mirrored_world::saved_on("local","custom-logos",true);
+    for(std::size_t i=1;i+1<arguments.size();++i)try{
+        const auto& word=arguments[i+1];const auto eq=word.find('=');
+        if(arguments[i]=="--config"){for(const auto& [key,value]:playtest_config::load(word).mods)if(key=="custom_logos")on=value;}
+        else if(arguments[i]=="--mods")on=playtest_config::parse_bool(word).value_or(on);
+        else if(arguments[i]=="--mod"&&skate3::modding::mod_id(word.substr(0,eq))=="custom-logos")on=eq==std::string::npos||playtest_config::parse_bool(word.substr(eq+1)).value_or(on);
+    }catch(const std::exception&){}
+    return on;}
 // ==== mirrored world ==== a demo's own: whether it was recorded in the mirrored world
 static bool mirrored_world_demo(const replay::demo::Header& header){const auto* kept=header.setting("mirrored_world");return kept&&*kept=="1";}
 static skate3::viewer::trick_pack::Packs g_trick_packs; // ==== trick packs ==== the packs read at launch (empty: none / mod off)
@@ -4458,6 +4496,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 if(config.no_invisible_walls)no_invisible_walls=*config.no_invisible_walls; // ==== no invisible walls ====
                 if(config.no_board_magnetism)no_board_magnetism=*config.no_board_magnetism; // ==== no board magnetism ====
                 if(!g_session_config.online_custom_meshes)g_session_config.online_custom_meshes=config.online_custom_meshes; // ==== full characters ==== a choice made in play wins over the file
+                if(!g_session_config.online_custom_textures)g_session_config.online_custom_textures=config.online_custom_textures; // ==== custom textures ==== (the same)
                 if(config.shader_notice)viewer::host::PauseMenuHost::shader_notice()=*config.shader_notice; // ==== shader notice ====
                 if(config.instant_marker_teleport)instant_marker_teleport=*config.instant_marker_teleport; // ==== instant marker teleport ====
                 if(config.online_free_roam)online_free_roam=*config.online_free_roam; // ==== online free roam ====
@@ -5341,6 +5380,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         // puppet starts as a copy of that character. Not from the character-creator set (the district's look stays the one sent).
         std::string online_local_key="default";
         if(online_settings.enabled&&!scene_picker){
+            // ==== custom textures ==== the stock skater others may show as: a player with a saved skater never had one built (launch_player_skater)
+            if(!skate3::io::exists(default_skater_model()))build_default_skater(options.game_big_dir);
             auto online_own_bytes=online_play::net::encode_skate3_look(online_local_look(character_model));
             online_local_key=online_looks::key_of(online_play::net::decode_look(online_own_bytes),online_own_bytes);
             // The puppets start as copies of this game's own character. When its look could not be sent (it goes as the stock look) but the
@@ -8715,6 +8756,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         // ==== hands ==== skin joint per hand bank bone ([0] left, [1] right; -1 unmapped) and this tick's hand locals.
         std::array<std::vector<int>,2> render_hand_joint;std::array<std::vector<Mat4>,2> render_hand_locals;bool retail_hands_ready=false;
         const auto mat_of=[](const std::array<std::array<float,4>,4>& g){Mat4 m{};for(unsigned c=0;c<4;++c)for(unsigned r=0;r<3;++r)m[c*4+r]=g[c][r];m[15]=1.f;return m;};
+        std::function<void()> online_own_look; // ==== online ==== this game's look for Skate 2 games too (below), sent again when Custom Logos is switched
 #if defined(SKATE3_HAS_SKATER_DRIVES)
         // ==== helpers ==== TU3 presentation twist / helper joints (presentation_helpers.hpp): the presentation bind
         // (SkaterPresentationDB RIG_TPOSE), the 20 bone slots, their render bones / parents / skin joints and the ratios.
@@ -9085,7 +9127,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     // (SavedRecipeFallbackMale) goes as a Skate 2 character built from the recipe Skate 3 renders, this game's own look
                     // riding in it for this game's receivers. A pro (Skate 3's marquee files, which no Skate 2 game reads) keeps
                     // this game's look alone. Test aid SKATE3_ONLINE_LOOK_DUMP=<file> writes the bytes sent.
-                    if(online_settings.enabled&&!scene_picker&&online_rig.usable()){
+                    if(online_settings.enabled&&!scene_picker&&online_rig.usable()){online_own_look=[&]{
                         char* online_e=nullptr;std::size_t online_n=0;const bool online_test_look=_dupenv_s(&online_e,&online_n,"SKATE3_ONLINE_TEST_LOOK")==0&&online_e&&*online_e;std::free(online_e);
                         auto online_own=online_play::net::encode_skate3_look(online_local_look(character_model));
                         std::optional<assets::CacRecordData> online_record;std::string online_text;std::string online_what;
@@ -9141,7 +9183,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                                     std::cout<<"ONLINE Skate 2 look written to "<<online_d<<'\n';}
                                 std::free(online_d);
                             }
-                        }
+                        }};
+                        online_own_look();
                     }
                     if(lw_system)lw_system->configure_leader_helpers(viewer,helper_rig->bind,helper_rig->slots,helper_rig->parent_name,helper_rig->ratios);
                     std::cout<<"HELPERS TU3 twist / helper joints (82474A80): "<<skinned<<"/12 on skin joints; twistbones ratios arm "<<helper_rig->ratios.arm
@@ -17927,7 +17970,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         online_looks::Built out;out.key=profile;
                         const auto began=std::chrono::steady_clock::now();
                         try{
-                            const auto recipe=viewer::host::CasLiveSkater::parse(profile);
+                            const auto recipe=viewer::host::CasLiveSkater::parse(assets::without_hidden_logos(profile)); // ==== custom logos off ====
                             auto built=cas_live_skater().build_for_puppet(recipe,items);
                             out.model=std::move(built.model);out.maps=std::move(built.maps);out.what="the demo's skater";
                             if(out.model){
@@ -18111,6 +18154,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 std::cout<<"DEMO_EDITOR skater not swapped: "<<viewer.replace_refusal()<<'\n';
             }catch(const std::exception& e){std::cout<<"DEMO_EDITOR skater not swapped: "<<e.what()<<'\n';}
             return false;};
+        // ==== custom logos off ==== Custom Logos switched in play: the player's own skater is built again on a worker, then swapped in place or,
+        // in a scene that keeps no live data, shown by the same map again on the spot once the menu closes (the frame loop)
+        bool logos_turned=false,logos_reload=false;std::future<bool> logos_build;
         std::deque<std::string> editor_messages;              // lines the editor shows in its popup (EditorModel::take_message)
         // ==== demo render / validate ==== a headless copy of the game (start_headless_game): Validate re-runs the demo there and says
         // what it found while this game goes on; Render Video draws the video there while this game waits as it is, behind a black
@@ -19977,6 +20023,40 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 // Let the mod raycast from this frame's Manual Cam pose. A stick-click camera toggle takes effect next frame.
                 assets::set_debug_camera_active(debug_cam.has_value());
                 mod_manager.frame(raw_frame_seconds,mod_pad);
+                // ==== custom logos off ==== (user 2026-12-27: "make custom logos mod toggle actually work if you turn that shi off disable all custom
+                // logos on all players along with yours") the switch turned: the other players, the PB ghost and the player's own skater again.
+                // shortcut: called teammates and the skater of a demo being watched change at the next map load; build them here if players mind.
+                if(const bool shown=mod_manager.is_running("custom-logos");shown!=assets::custom_logos_shown()){
+                    assets::set_custom_logos_shown(shown);logos_turned=true;
+                    std::cout<<"CUSTOM_LOGOS "<<(shown?"on":"off")<<": every skater again\n";
+                    auto& online=online_play::Session::instance();
+                    for(const auto& p:online.lobby_players())if(!p.local)online_look_again(online,p.user_id);
+                    pb_ghost_state.look_shown.clear();
+                }
+                const auto own_file=[](const std::filesystem::path& model){return model.filename()=="custom.s3skater";};
+                const auto own_look_again=[&]{ // to the other players: the look without the pictures, and no pictures announced
+                    if(!online_settings.enabled||scene_picker)return;
+                    const auto look=online_local_look(character_model);
+                    online_play::Session::instance().set_local_look(online_play::net::encode_skate3_look(look));
+                    online_items_wear(look.kind==online_play::net::Skate3Look::Kind::Created?look.text:std::string());
+                    if(online_own_look)online_own_look();};
+                if(logos_turned&&!logos_build.valid()){
+                    logos_turned=false;
+                    auto& cas=viewer::host::PauseMenuHost::cas_session();
+                    if((own_file(character_model)||own_file(session.career_character))&&cas.ensure_loaded()&&open_cas_live(options.game_big_dir))
+                        logos_build=std::async(std::launch::async,[text=cas.profile_text(true)]{
+                            const bool built=cas_live_skater().save(viewer::host::CasLiveSkater::parse(text),"private/cas/custom.s3skater");
+                            if(built){skate3::io::ofstream file("private/cas/custom.profile.txt");file<<text;} // (once the model is: launch_player_skater)
+                            return built;});
+                }
+                if(logos_build.valid()&&logos_build.wait_for(std::chrono::seconds(0))==std::future_status::ready&&logos_build.get()){
+#if defined(SKATE3_HAS_MISSIONS)
+                    party_swaps.erase("player");if(party_shown_recipe=="player")party_shown_recipe.clear(); // (Party Play reads and swaps it itself)
+#endif
+                    if(own_file(character_model)){
+                        logos_reload=party_play_arg.empty()&&!swap_drawn_skater(character_model);
+                        own_look_again();}
+                }
             }
             viewer::host::RawPad raw_pad{};
             if(found_slot>=0) {
@@ -22629,6 +22709,14 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     next_map=request;carried_loader=std::move(menu);
                     std::cout<<"MIRRORED_WORLD "<<(mirror_world?"off":"on")<<": the map again on the spot\n";break;
                 }
+                if(logos_reload&&mirror_free){ // ==== custom logos off ==== the player's skater could not be swapped in place
+                    const auto spot=skater_spot();std::ostringstream at;at<<spot[3][0]<<','<<spot[3][1]<<','<<spot[3][2];
+                    carried_window=viewer.share_window();carried_renderer=viewer.share_renderer();
+                    MapTravelRequest request{};request.physics_mode=gs::physics_mode_key(physics_mode);request.spawn_at=at.str();
+                    request.spawn_yaw=std::to_string(std::atan2(spot[2][0],spot[2][2])*57.29578f);
+                    next_map=request;carried_loader=std::move(menu);
+                    std::cout<<"CUSTOM_LOGOS the map again on the spot, with the skater built again\n";break;
+                }
                 // ==== pause submenus ==== Game Settings > Play Mode: TU3 re-applies the player's attributes at once (0x8260DE60), and so
                 // does the port once the menu closes (user 2026-12-18: "changing difficulty reloads the world"): the mode-keyed settings the
                 // load read are read again for the new mode, the world stays. Party Play keeps the reload: its physics are the party's
@@ -24757,6 +24845,14 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             for(const auto& online_p:online_play::Session::instance().lobby_players())if(!online_p.local)online_rows.push_back({online_p.name,online_p.user_id});
                             return online_rows;};
                         online_pl->is_host=[]{return online_play::Session::instance().is_host();};
+                        // ==== custom textures ==== everyone's switch is kept in config.ini, one player's until this game closes
+                        online_pl->custom_textures=online_custom_textures;
+                        online_pl->set_custom_textures=[&](std::uint64_t online_id,bool online_on){
+                            set_online_custom_textures(online_play::Session::instance(),online_id,online_on);
+                            const std::string online_word=online_on?"on":"off";
+                            std::cout<<"ONLINE custom textures of "<<(online_id?"player "+std::to_string(online_id):std::string("everyone"))<<": "<<online_word<<" (Player List)\n";
+                            if(!online_id&&!exposure_config.empty())playtest_config::save_setting(exposure_config,"online_custom_textures",online_word,
+                                "Custom textures online (on / off): off, the other players' custom pictures, items and characters are neither downloaded nor shown. The online Player List switches it.");};
                         // ==== online ==== Spectate: anyone whose view this game is showing (frames arriving with a pose and a camera), unless
                         // this game plays a round itself
                         online_pl->can_spectate=[&](const assets::PlayerListScreen::Player& online_p){return !(online_host&&online_host->running())&&online_watchable.count(online_p.id)>0;};}}
@@ -25491,6 +25587,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                                     online_key+=online_character.empty()?std::string("#character-default"):"#character+"+std::to_string(reinterpret_cast<std::uintptr_t>(online_character.front().get()));
                                 }
                                 if(!online_custom_meshes())online_key+="#meshes-off";
+                                if(!online_custom_textures(view.user_id)&&!online_items::worn_pack_keys(online_look.skate3.text).empty())online_key+="#textures-off"; // ==== custom textures ==== (an item of this game's own packs is not in the key)
                             }
                             using OnlineFormat=online_play::net::DecodedLook::Format;using OnlineKind=online_play::net::Skate3Look::Kind;
                             std::cout<<"ONLINE look of "<<view.name<<": "<<(online_look.format==OnlineFormat::Skate3?online_look.skate3.kind==OnlineKind::Marquee?"pro "+online_look.skate3.text:online_look.skate3.kind==OnlineKind::Created?std::string("created skater"):std::string("stock skater")
@@ -28236,6 +28333,7 @@ static int deck_viewer_main(int argc,char** argv){
     FreePlaySession session;
     std::vector<std::string> arguments(argv,argv+argc);std::optional<MapTravelRequest> arrival;std::vector<std::string> saved_arguments;std::shared_ptr<void> carried_window,carried_renderer;std::unique_ptr<viewer::host::PauseMenuHost> carried_loader;
     if(const int code=demo_launch(arguments);code>=0)return code; // ==== demo files ==== a demo starts the game its own way
+    assets::set_custom_logos_shown(custom_logos_on(arguments)); // ==== custom logos off ==== before any skater is built (a switch in play: the frame loop)
     // ==== TAS ==== (tas_host.hpp, docs/TAS.md) the TAS folders (gamedata\ in the playtest, local\ in a dev run: tas\ holds the TAS mod's
     // key, tas-runs\ the projects), --tas-key FILE (a key file to try first), --tas-open FILE (a project: its run starts the game).
     // A TAS run = these arguments without a demo's or the TAS's own, then the project's start (a header-only demo) and --tas.
