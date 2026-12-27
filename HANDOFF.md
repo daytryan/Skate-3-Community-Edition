@@ -40,7 +40,7 @@ CUSTOM TEXTURES OFF IN THE PLAYER LIST, CUSTOM LOGOS OFF FOR EVERYONE (2026-12-2
 - NOT checked: how much faster a full session gets, the PB ghost, called teammates, Party Play with the mod switched in play, a scene that keeps no live data (the map loads again on the spot).
 - FOUND, not changed: a full custom character never reaches other players. `checked_profile_text` (online/src/remote_look.cpp) knows no `character` line, so the look is refused before it is
   sent and the stock skater goes out instead. Same in main. The switch covers full characters, but there are none to switch yet.
-- State: committed on the branch. Not merged, nothing pushed.
+- State: merged into CE main 2026-12-27 (user: "Merge it"). Main had not moved, so the tests above are of the merged code. Nothing pushed.
 PLAYTEST 373976 (2026-12-26, CE main a93b9983; user: "make sure everything in main and build build build that playtest", "the skate1/2 phys btw
   leave that out"). Replaces 463451 (entry below), which is release v.0.5.2.
 - Everything merged after 463451: the entries between this one and PLAYTEST 463451. Notes since V.0.5.2: build-dist\discord-373976.md.
