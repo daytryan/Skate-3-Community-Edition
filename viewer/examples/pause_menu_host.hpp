@@ -1148,11 +1148,13 @@ public:
     // (row 48, 0x8261C5AC) opens WARNING / ID_QUIT_GAME_MESSAGE_NO_DATA_LOSS, Restart Challenge (row 6, 0x8261C0E4) popup 0x10C WARNING /
     // ID_OPTIONS_MENU_RETRY_CHALLENGE, both No / Yes over the crossbar. No (or B) closes the popup and the crossbar is back; Yes (option
     // 1) runs the row's action and then sub_8261AFA0 unpauses and pops the crossbar: here the front end closes, then `yes` runs.
-    void confirm_crossbar_row(std::string description,std::function<void()> yes){
-        show_park_popup(std::move(description),{"ID_COMMON_NO","ID_COMMON_YES"},0,[this,yes=std::move(yes)](int i){
-            if(i!=1)return;
+    // yes_first: TU3's popup 0xB5 (Switch Team) lists Yes, No, and B does nothing.
+    void confirm_crossbar_row(std::string description,std::function<void()> yes,bool yes_first=false){
+        std::vector<std::string> options{"ID_COMMON_NO","ID_COMMON_YES"};if(yes_first)std::swap(options[0],options[1]);
+        show_park_popup(std::move(description),std::move(options),0,[this,yes=std::move(yes),yes_first](int i){
+            if(i!=(yes_first?0:1))return;
             if(pause_fe->active()&&!pause_fe->closed())pause_fe->toggle();
-            if(yes)yes();},"ID_COMMON_WARNING_TITLE",assets::PopupWait{true});
+            if(yes)yes();},"ID_COMMON_WARNING_TITLE",assets::PopupWait{!yes_first});
     }
     // 0x8270A398 event 0: the duplicate-name check, then sub_82511FC0 (new file or overwrite) with TU3's popups.
     void save_park_checked(){

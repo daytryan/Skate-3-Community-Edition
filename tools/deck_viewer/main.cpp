@@ -26082,11 +26082,11 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             if(online_best){std::cout<<"ONLINE quick match: game "<<online_best->game<<" ("<<online_best->name<<")\n";online.join_listing(*online_best);online_travel_stem=online_best->map;online_notices.push_back("Joining the session");}
                             else if(*online_quick==online_play::net::challenge::ONLINE_FREE_SKATE){ // ==== team mode ==== Join Team Lobby found none: TU3 asks to create one
                                 std::string online_lobby=online_play::team_lobby(online.map());if(online_lobby.empty())online_lobby=online_play::team_lobby("university");
-                                const auto online_create=[online_ms=online_menu_state,online_lobby](int online_i){if(online_i==1)online_ms->picked="free:"+online_lobby;};
+                                const auto online_create=[online_ms=online_menu_state,online_lobby](int online_i){if(online_i==0)online_ms->picked="free:"+online_lobby;};
                                 std::cout<<"ONLINE no team lobby: "<<(online_lobby.empty()?"none to create on the maps here":online_lobby)<<'\n';
                                 if(online_lobby.empty())online_notices.push_back("No team lobby to join right now");
-                                else if(menu)menu->show_park_popup("ID_ONLINE_TEAM_FREESKATE_REQUEST_CREATE",{"ID_COMMON_NO","ID_COMMON_YES"},1,online_create);
-                                else online_create(1);}
+                                else if(menu)menu->show_park_popup("ID_ONLINE_TEAM_FREESKATE_REQUEST_CREATE",{"ID_COMMON_YES","ID_COMMON_NO"},0,online_create,"ID_EANATION"); // TU3's popup 0x2E
+                                else online_create(0);}
                             else{std::cout<<"ONLINE quick match: no game\n";online_notices.push_back("No game to join right now: pick a spot to start one");}
                         }
                         else if(online_pick){if(!online_found->games.empty()){online_browser->games=std::move(online_found->games);online_browser->join=0;online_pick=false;}} // test aid: the first one, no popup
@@ -26262,7 +26262,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             else if(online_action=="LeaveChallenge")menu->confirm_crossbar_row("#Leave the challenge? You will wait in the lobby until the others finish.",[]{
                                 auto& online_leaving=online_play::Session::instance();
                                 if(online_leaving.can_leave_challenge()){online_leaving.leave_challenge();std::cout<<"ONLINE left the challenge for the lobby\n";}});
-                            else if(online_action=="SwitchTeam")menu->confirm_crossbar_row("ID_ONLINE_CONFIRM_SWITCH_TEAM",[]{online_play::Session::instance().switch_team();}); // ==== team mode ====
+                            else if(online_action=="SwitchTeam")menu->confirm_crossbar_row("ID_ONLINE_CONFIRM_SWITCH_TEAM",[]{online_play::Session::instance().switch_team();},true); // ==== team mode ====
                             else if(online_action=="OnlineStartChallenge"){if(online.start_now())online_notices.push_back("Starting the challenge");}
                             // ==== online 0.3.7 ==== Enter Challenge (the Skate 2 Rust port's row; not in TU3): no question, the menu is closed
                             // already; the server takes this player into the Spot Battle it left at the battle's next turn
