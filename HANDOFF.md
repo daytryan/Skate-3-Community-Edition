@@ -22,7 +22,8 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
-CHOWDER MOD: THE TEXTURES STAND STILL ON THE SCREEN (2026-12-28, branch `chowder` on CE main 6538a622, worktree `.CLAUDE WORKSPACES\skate3-ce-chowder`,
+CHOWDER MOD: THE TEXTURES STAND STILL ON THE SCREEN (2026-12-28, MERGED into CE main (user: "merge it into main when the tests pass"), not pushed; branch
+  `chowder`, worktree `.CLAUDE WORKSPACES\skate3-ce-chowder`,
   side session of the Main Session; user: "chowder mod, basically instead of using skate 3s normal uv coords everything uses camera coords so it looks
   like the cartoon chowder where the camera doesnt follow the textures", "it should be a sce mod btw").
 - `Chowder.sce` (`plugins/chowder`: the switch alone, off as it comes; the user's own picture as its thumbnail). The look is `renderer/shaders/map.frag`
@@ -34,12 +35,35 @@ CHOWDER MOD: THE TEXTURES STAND STILL ON THE SCREEN (2026-12-28, branch `chowder
   one, both ways alike), as the raw value shakes; the pixel's step comes from its depth, `world_position` is too coarse far out.
 - With the mod off the game's own trimmer drops the code before the driver sees it. Switching it loads the map again on the spot, as Mirrored World.
   With it on the later maps' shader sets are not compiled ahead.
-- Checked: ctest 303 / 303 with Skate 1's and Skate 2's data (`spirv_trim` counts the mod's lookups: none without it). Mod off against main's own
+- Checked: ctest 303 / 303 with Skate 1's and Skate 2's data, 305 / 305 joined with team mode (`spirv_trim` counts the mod's lookups: none without it). Mod off against main's own
   shaders, tick-paced stills: 0 px in University, Performance Mode, San Vanelona (Skate 1 and Skate 2). Seen on in hidden runs: University, DownTown,
   Industrial, both San Vanelonas, Skate It's Barcelona, Zen Plaza, Performance Mode (the scale itself: University, DownTown, Skate 2). Switched on
   and off in the Mods menu: the map loads again on the spot.
 - Known: a face is patchy from the front (its picture is read from the screen too; the user was told).
 - NOT checked: played by hand, online, the Replay Editor, a rendered video, an AMD or Intel card, frame time with the mod on.
+
+A CHALLENGE'S MESSAGES AS SKATE 3 SHOWS THEM: THE GLOWING BANNER, THE SOUNDS, SINGLE-PLAYER CHALLENGES TOO (2026-12-28, MERGED into CE main 9967b691 (user: "Merge
+  it"), not pushed; branch `message-lines`, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`, online session; user: "Fix them too", on the messages in career
+  challenges and skate 3 cpp's Party Play).
+- What a player sees and hears, in Party Play and online: a message the scripts call "Green" ("One-Upped!", "X Wins!", "Round Over", a spot owned, "New Personal
+  Best") stands in Skate 3's big glowing banner, on Skate 2's HUD in green letters; it was plain white. Every plain message has the game's sound for it (most had
+  none, the lower one and a team's banner are silent in the game too). "+5.0 s added!" in a race, it was "+5 added!".
+- One function does it for all three ways in (`PauseMenuHost::show_central_message`: Party Play, online rounds, single-player challenges). Rules and TU3's addresses:
+  research/ONLINE.md "Message lines".
+- Single-player challenges (viewer/examples/challenge_bridge.hpp): the three lines, a team's banner with its logo, a message that stays until the script clears it.
+  THE CE HAS NO STORY, SO NOBODY CAN START ONE IN THIS GAME: tested headless alone.
+- skate 3 cpp has the same for its career challenges and its Party Play in branch `story-audit` (2d55053b, not merged into its main). What it missed, two messages in
+  one Party Play tick, went to that session as a patch (its session notes, `party-two-messages-in-one-tick.patch`; compiled against that branch, not run).
+- Checked: full build without a warning; ctest 305 of 307 (collar_fit and waist_fit skipped: no Skate 1 / 2 discs), new `challenge_bridge_messages` and
+  `challenge_bridge_team_banner`; tests/rendering/hud_colour_check.cpp on both games' movies (line, banner, colour, sound, values); all 555 single-player challenges
+  run headless to the same end as before, line by line (`skate3_challenge_bridge_check <data> --all --tsv`, 25 s).
+- Seen in the real game (hidden, 2026-12-28, no error in any run): Party Play 1-Up, two rounds ("Score Set: 110" in the glowing banner), and a whole Spot Battle;
+  online on a local server, the same states on both sides: a team Domination (both teams' banners) and nine turns of S.K.A.T.E. each, where "HostTest, you are the
+  leader" and "Set the trick" now stand together and "AwayTest is the leader" stays in the lower line until the turn ends.
+- NOT seen there: "Has set" and "Copy the trick" (a trick counts from the marked spot on alone, the test skaters stood beside it).
+- No server change: only what your own game draws and plays. NOT checked: the sounds by ear (the hidden runs are silent; the names the movie asks for are tested),
+  Skate 2's HUD style in the running game.
+- Commit 7668d927; main had not moved, so the merged code is the tested code. Not pushed.
 
 TEAM MODE: SKATE 3'S RED TEAM AGAINST BLUE TEAM (2026-12-28, MERGED into CE main (user: "After the test"), not pushed; branch `team-mode`, worktree
   `.CLAUDE WORKSPACES\skate3-ce-team-mode`, online session; user: "were missing all of skate 3s team mode, could you add that").
@@ -73,10 +97,8 @@ TEAM MODE: SKATE 3'S RED TEAM AGAINST BLUE TEAM (2026-12-28, MERGED into CE main
   research/ONLINE.md "Message lines"). So "Round 1" took the first turn's banner away, a banner could stay up for a whole race, and in S.K.A.T.E. "Set the trick!"
   took "You are the new leader" away. Messages such as "Round 1" and "Bailed!" now stand about 75 lines lower, where the game has them. A team race's Position box
   follows the race (TU3 0x82560468); it read 1 all the time. On Skate 2's HUD (HUD Style) a celebration never showed: its movie has none, so that text, and a
-  banner's, stands in its plain message now. Still with one line: single-player challenges
-  (main.cpp, `challenge_bridge->take_central`) and skate 3 cpp's Party Play.
-- NOT checked: a round between real players over the internet; the three message lines in the running game in S.K.A.T.E. and Party Play (seen on the movie alone,
-  tests/rendering/hud_colour_check.cpp).
+  banner's, stands in its plain message now. Single-player challenges and the messages' colour and sound: the entry above.
+- NOT checked: a round between real players over the internet.
 
 SKATE 1'S HD TEXTURE PACK FINISHED (2026-12-28, MERGED into CE main, not pushed; branch `hd-textures-skate12`, worktree `.CLAUDE WORKSPACES\skate3-ce-hd-textures`; user: "start, im
   heading out again", "Merge it").
@@ -1033,7 +1055,7 @@ CUSTOM ITEMS SHADOWBAN: A MARKED PLAYER'S CUSTOM STUFF REACHES NO ONE (2026-12-2
 - Upstream's code is versioned 0.3.9 now, not released yet (2026-12-23; latest release 0.3.8). Its servers will turn this game away until
   `_online_release_default` (online/CMakeLists.txt) says 0.3.9 too.
 - Merged into CE main (2026-12-24, user: "Merge and pr"); main had not moved, so the merged code is the tested code. Not pushed.
-- The server part is pushed to the fork and open to Wispp as https://github.com/skate6743/skate2-rust-port/pull/52.
+- The server part: https://github.com/skate6743/skate2-rust-port/pull/52, merged by Wispp on 2026-12-24, in server release 0.3.9.
 
 SKATE 1'S S.K.A.T.E. GAMES IN PARTY PLAY AND ONLINE (2026-12-23, branch `skate1-skate` from CE main 0e7c24f8, worktree
   `.CLAUDE WORKSPACES\skate3-ce-tournament`; online session; user: "add the skate 1 skate challenges")
