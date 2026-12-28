@@ -9,7 +9,7 @@
 // reserved (the default skater), each under its name. With a challenge chosen (Settings::challenge) it joins or makes
 // that challenge's game instead and plays its rounds: the server's round flow is here, the round itself (the challenge
 // script on every player's facts) in online_challenge.hpp, and main.cpp carries the facts between the two. Freeskate
-// activities are not played: a proposed activity is accepted and left as it loads, so the others can still play it.
+// activities are not played: once its player lets the others play a proposed one, it is accepted and left as it loads.
 //
 // The session is one per process (Session::instance()): run_viewer is entered again for every map load and the connection
 // has to outlive it. Off unless config.ini says `online = on` (or --online); never in a --hidden run without --online.
@@ -26,6 +26,7 @@
 #include "online_items.hpp" // ==== online ==== custom items between players
 #include "skate3/render/camera.hpp"
 #include "presentation_helpers.hpp"
+#include "steady.hpp" // ==== steady ==== keep_steady
 
 #include <algorithm>
 #include <array>
@@ -586,7 +587,13 @@ inline PuppetPose to_puppet(const Rig& rig, const SkinBinding& skin, const Mat4&
         const net::Bone& in = pose[static_cast<std::size_t>(wire)];
         const Quat q = normalized({in[4], in[5], in[6], in[7]});
         local[b].rotation = {q.x, q.y, q.z, q.w};
-        if (std::isfinite(in[8]) && std::isfinite(in[9]) && std::isfinite(in[10])) local[b].translation = {in[8], in[9], in[10], 1.f};
+        if (std::isfinite(in[8]) && std::isfinite(in[9]) && std::isfinite(in[10])) {
+            // within half a metre of its place under its parent (21 cm in recorded rides, bails included): only the hips and the board go about
+            const auto rest = local[b].translation;
+            const float off = std::hypot(in[8] - rest[0], in[9] - rest[1], in[10] - rest[2]);
+            const bool goes = off <= .5f || static_cast<int>(b) == rig.hips || static_cast<int>(b) == rig.board;
+            for (std::size_t k = 0; k < 3; ++k) local[b].translation[k] = goes ? in[8 + k] : rest[k] + (in[8 + k] - rest[k]) * .5f / off;
+        }
         local[b].scale = {1.f, 1.f, 1.f, 1.f};
     }
     // The twist and helper bones from their drivers, as every game makes its own (the wire's are not the posed ones).
@@ -1114,6 +1121,7 @@ struct Remote {
     // The audio records passed so far (Session::sample): the tick they are followed to.
     bool audio_following = false;
     std::uint32_t audio_tick = 0;
+    std::array<Steady, 4> steady; // its skater's place, its board's, its camera's from the skater and the camera's aim (keep_steady)
 };
 
 // What the game draws for one remote this frame.
@@ -1144,6 +1152,38 @@ struct RemoteView {
     // since the last frame drawn; none before one arrived or from a game that sends none. The game's remote board plays it.
     std::optional<net::SkaterAudioRecord> audio;
 };
+
+// ==== steady ==== What would flash on this screen is not shown (steady.hpp): another player's skater while it or its board goes to and
+// fro or comes and goes, and the view through its camera while that does. The camera stays within 15 m of its skater, its field of view
+// what a game has. (160,000 recorded frames, bails included: five turns a second at most, 4.2 m away and 60 to 77 degrees.)
+inline void keep_steady(Remote& remote, RemoteView& view, double now) {
+    const bool posed = view.pose.size() == wire_bones, drawn = posed && !view.turn_wait;
+    const auto place = [&](std::size_t bone) { // the hips' (wire bone 1) or the board's (25): under the root and TRAJECTORY, as to_puppet has them
+        const auto local = [&](std::size_t k) { const net::Bone& b = view.pose[k]; return rigid(normalized({b[4], b[5], b[6], b[7]}), b[8], b[9], b[10]); };
+        const Mat4 m = posed ? mul(view.root, mul(local(0), local(bone))) : identity();
+        return std::array<float, 3>{m[12], m[13], m[14]};
+    };
+    const auto body = place(1), board = place(25);
+    const std::vector<float> nowhere{0.f, -1e6f, 0.f};
+    const bool body_steady = remote.steady[0](drawn ? std::vector<float>{body[0] * 4.f, body[1] * 4.f, body[2] * 4.f} : nowhere, now);
+    const bool board_steady = remote.steady[1](drawn ? std::vector<float>{board[0] * 4.f, board[1] * 4.f, board[2] * 4.f} : nowhere, now);
+    if (!posed) view.camera.reset(); // (not a skater's pose: never drawn, to_puppet)
+    if (view.camera) {
+        Mat4& c = *view.camera;
+        std::array<float, 3> off{c[12] - body[0], c[13] - body[1], c[14] - body[2]};
+        const float away = std::hypot(off[0], off[1], off[2]);
+        for (std::size_t k = 0; k < 3; ++k) {
+            if (away > 15.f) off[k] *= 15.f / away;
+            c[12 + k] = body[k] + off[k];
+        }
+        view.camera_fov = view.camera_fov > 1.f ? std::clamp(view.camera_fov, 30.f, 110.f) : 60.f;
+        const bool place_steady = remote.steady[2]({off[0] * 2.f, off[1] * 2.f, off[2] * 2.f}, now);
+        constexpr float ten_degrees = 5.73f; // of a turn, as one step
+        const bool aim_steady = remote.steady[3]({c[4] * ten_degrees, c[5] * ten_degrees, c[6] * ten_degrees, c[8] * ten_degrees, c[9] * ten_degrees, c[10] * ten_degrees, view.camera_fov * .1f}, now);
+        if (!place_steady || !aim_steady) view.camera.reset(); // (who watches it has their own camera until then)
+    }
+    if (!posed || !body_steady || !board_steady) view.pose.clear();
+}
 
 class Session {
 public:
@@ -1808,6 +1848,7 @@ public:
         bool local = false;       // this game proposed it
         bool voted = false;       // this game accepted or declined it (its proposer accepted by proposing)
         double deadline = 0.0;    // when the vote ends, on wall_clock()
+        bool activity = false;    // a free skate activity (Kind::GameProposal), `key` its own: for the others, this game cannot play it
         bool known() const { return !name.empty(); }
     };
     const Proposal* proposal() const { return proposal_ ? &*proposal_ : nullptr; }
@@ -1821,8 +1862,9 @@ public:
         namespace kind = net::challenge_proposal;
         if (!client_ || !proposal_vote_open() || (accept && !proposal_->known())) return false;
         proposal_->voted = true;
-        std::cout << "ONLINE " << (accept ? "accepting" : "declining") << " the proposed challenge (proposal " << proposal_->id << ")\n";
-        client_->send(net::client_message::challenge_proposal(accept ? kind::ACCEPT : kind::DECLINE, proposal_->id, proposal_->net_type, proposal_->key));
+        std::cout << "ONLINE " << (accept ? "accepting" : "declining") << " the proposed " << (proposal_->activity ? "activity" : "challenge") << " (proposal " << proposal_->id << ")\n";
+        if (!proposal_->activity) client_->send(net::client_message::challenge_proposal(accept ? kind::ACCEPT : kind::DECLINE, proposal_->id, proposal_->net_type, proposal_->key));
+        else if (accept) client_->send(net::client_message::game_proposal(net::proposal::ACCEPT, proposal_->key)); // (it has no decline: its time runs out)
         return true;
     }
     // Why a proposal went nowhere, a popup with OK each, oldest first: a string id, or "#" and literal text (TU3's popups 177,
@@ -2196,6 +2238,7 @@ public:
                 remote.hud_following = false; // frames stopped for three seconds: gone until they come again
                 if (tournament_ && now_ - remote.last_arrival > 3.0) remote.puppet = view.puppet = -1; // ==== tournament ==== its puppet for another (Kind::Frame)
             }
+            keep_steady(remote, view, playout_ticks() / 60.0);
             views.push_back(std::move(view));
         }
         return views;
@@ -3049,6 +3092,7 @@ private:
             move_ = std::move(move);
             std::cout << "ONLINE the game is moving (type " << int(m.challenge_type) << ", map " << to << ")\n";
             if (to != map_) travel_ = to;
+            else travel_.reset(); // (back again before this game had set out)
             break;
         }
         case Kind::GameAttributes: {
@@ -3092,12 +3136,21 @@ private:
             std::cout << "ONLINE the session is " << (m.is_private ? "private (only its lobby code joins it)" : "public") << '\n';
             break;
         case Kind::GameProposal:
-            // A freeskate activity: this game cannot play one, and a proposal waits for every skater in the world, so it
-            // is accepted here and left as it loads (GameReset below) for the others to play.
-            if (m.code == net::proposal::BROADCAST && m.user_id != user_id_) {
-                client_->send(net::client_message::game_proposal(net::proposal::ACCEPT, m.activity));
+            // A freeskate activity waits for every skater in the world. This game cannot play one and leaves it as it loads (GameReset
+            // below) for the others to play, and until they are done the lobby stays where it is: so its player is asked, on the
+            // challenge proposals' bar and poster (TU3's one overlay for both).
+            if (m.code == net::proposal::BROADCAST && m.user_id != user_id_ && !proposal_) {
+                Proposal asked;
+                asked.activity = true;
+                asked.id = static_cast<std::uint32_t>(m.activity) | 1u;
+                asked.key = m.activity;
+                asked.name = "an activity";
+                asked.title_id = "ID_CHALLENGE_FREESKATEACTIVITY_ACTIVITYPROPOSED";
+                asked.proposer = name_of(m.user_id);
+                asked.deadline = now_ + static_cast<double>(std::min(m.timeout, net::challenge_proposal::VOTE_MS)) / 1000.0;
+                proposal_ = std::move(asked);
                 say(name_of(m.user_id) + " proposed an activity");
-            }
+            } else if ((m.code == net::proposal::TIMEOUT || m.code == net::proposal::MISSED) && proposal_ && proposal_->activity) proposal_.reset();
             break;
         case Kind::Recipe: // another player's look; it can come before that player's join line, so it is kept by user id
             if (m.user_id != user_id_) {

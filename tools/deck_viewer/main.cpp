@@ -26106,9 +26106,10 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             if(online_ps.id!=online_pr->id){
                                 online_ps.id=online_pr->id;
                                 online_ps.title=!online_pr->known()?std::string("ID_CROSSBAR_DOWNLOADABLE_CONTENT"):!online_pr->title_id.empty()?online_pr->title_id:"#"+online_pr->name;
-                                online_ps.description=online_pr->known()?std::string():std::string("ID_DLC_REQUIRED");
+                                online_ps.description=online_pr->activity?std::string("#This game cannot play it. Accept to let the others play it: the lobby stays where it is until they are done.")
+                                                     :online_pr->known()?std::string():std::string("ID_DLC_REQUIRED");
 #if defined(SKATE3_HAS_MISSIONS)
-                                if(online_pr->known()&&mission_host&&online_menu_state->map_fill){
+                                if(online_pr->known()&&!online_pr->activity&&mission_host&&online_menu_state->map_fill){
                                     skate3::assets::ChallengeMapModel online_pscratch;
                                     const int online_pfilter=std::exchange(mission_host->online_game_filter,0); // every game's places
                                     online_menu_state->map_fill(online_pscratch);
@@ -26129,7 +26130,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                                 std::cout<<"ONLINE proposal "<<online_pr->id<<" by "<<online_pr->proposer<<": "<<(online_pr->known()?online_pr->name:std::string("a place this game does not have"))<<" ("<<online_ps.title<<")\n";
                             }
                             viewer::host::PauseMenuHost::OnlineProposal online_pshow;
-                            online_pshow.bar="ID_ONLINE_OVERLAY_CHALLENGE_PROPOSED";
+                            online_pshow.bar=online_pr->activity?"ID_CHALLENGE_FREESKATEACTIVITY_ACTIVITYPROPOSED":"ID_ONLINE_OVERLAY_CHALLENGE_PROPOSED";
                             online_pshow.title=online_ps.title;online_pshow.description=online_ps.description;online_pshow.proposer=online_pr->proposer;
                             online_pshow.seconds=std::max(0,static_cast<int>(std::ceil(online.proposal_seconds()-1e-6))); // the whole seconds left, as the Skate 2 port counts them
                             online_pshow.can_sign_up=online.proposal_vote_open()&&menu->online_signup_available();

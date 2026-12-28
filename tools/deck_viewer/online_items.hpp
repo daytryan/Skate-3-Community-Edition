@@ -20,6 +20,7 @@
 #include "skate3/assets/local_cas_graphics.hpp" // ==== custom pictures online ====
 #include "skate3/io/long_path.hpp"
 #include "skate3/online/ce_items.hpp"
+#include "steady.hpp" // ==== steady ==== flashes
 
 #include <algorithm>
 #include <cctype>
@@ -751,6 +752,33 @@ inline std::optional<net::Bytes> make_picture_item(const WornPicture& p, std::st
         return std::nullopt;
     }
 }
+// ==== steady ==== Does a moving picture flash as it plays (steady.hpp)? A step: all of it lighter or darker by a tenth of full light, or a
+// smaller part by more. (152 pieces of ordinary skate clips turn at most three times in a second, a strobe eight times and more.)
+// shortcut: stripes finer than an eighth of the picture that swap places are not seen, 32 parts a side sees them (and stops a clip of stairs)
+inline bool flashes(const assets::StreamedCasGraphic& picture) {
+    constexpr std::size_t cells = 8;
+    constexpr float step = .1f * 13.8564f; // (the square root of 8 x 8 parts x 3 colours)
+    static const auto light = [] { std::array<float, 256> t{}; for (std::size_t i = 0; i < t.size(); ++i) t[i] = std::pow(static_cast<float>(i) / 255.f, 2.2f) / step; return t; }();
+    std::vector<std::vector<float>> frames; // the mean red, green, blue and cover of each of 8 x 8 parts, in steps
+    for (const auto& f : picture.frames) {
+        std::vector<float> parts(cells * cells * 4);
+        const float share = static_cast<float>(cells * cells) / static_cast<float>(std::size_t(f->width) * f->height);
+        for (std::size_t y = 0; y < f->height; ++y)
+            for (std::size_t x = 0; x < f->width; ++x) {
+                const std::uint8_t* p = f->rgba.data() + (y * f->width + x) * 4;
+                float* part = parts.data() + (y * cells / f->height * cells + x * cells / f->width) * 4;
+                const float cover = static_cast<float>(p[3]) / 255.f * share;
+                for (std::size_t c = 0; c < 3; ++c) part[c] += light[p[c]] * cover;
+                part[3] += cover / step;
+            }
+        frames.push_back(std::move(parts));
+    }
+    Steady steady;
+    const double each = picture.frame_ms / 1000.;
+    for (std::size_t i = 0; i < std::max(frames.size() * 2, static_cast<std::size_t>(2. / each)); ++i) // twice through, two seconds at least
+        if (!steady(frames[i % frames.size()], static_cast<double>(i) * each)) return true;
+    return false;
+}
 // A received picture's frames (its item checked by decode_item), each its own sheet; none (and `why`) when anything is not as a sender of
 // this build makes it: another slot or key, a frame count, size, interval or page count out of range, pages that are not 1024 square.
 struct PictureFrames { assets::StreamedCasGraphic graphic; bool moving = false; };
@@ -796,6 +824,10 @@ inline std::optional<PictureFrames> picture_frames(const items::Item& item, std:
                 std::copy_n(sheet->rgba.data() + ((y0 + y) * picture_page + x0) * 4, std::size_t(side) * 4, frame->rgba.data() + std::size_t(y) * side * 4);
             out.graphic.frames.push_back(std::move(frame));
         }
+    }
+    if (flashes(out.graphic)) { // shown as its first frame
+        out.graphic.frames.resize(1);
+        out.moving = false;
     }
     return out;
 }
