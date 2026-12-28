@@ -4149,6 +4149,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             if(arg=="--online-start-alone"){online_settings.start_alone=true;continue;} // test aid: one player is enough where the type allows it
             if(arg=="--online-1up-shared"){online_shared_one_up=true;continue;} // the default: 1-Up games under the retail key, shared with the Skate 2 Rust port's players
             if(arg=="--online-skate2"&&i+1<argc){online_skate2_types=argv[++i];online_skate2_asked=true;continue;} // ==== online ==== S.K.A.T.E. / Spot Battle / Hall of Meat / Death Race games under the retail key, run on SKATE 2's scripts (needs the user's Skate 2 data): skate,spot,hom,race, all (the default: each ran a whole game tick for tick against the real Rust game, 2026-11-15) or none (this port's own games of TU3's graphs).
+#ifndef SKATE3_PLAYTEST_BUILD // test aids that play for the player: not in the public game
             if(arg=="--online-turn-trick"&&i+1<argc){ // ==== online ==== HOST test aid: a push and a kickflip on each of this game's turns (online_challenge.hpp TurnTrick)
                 online_challenge::Host::TurnTrick online_spec;std::istringstream online_in(argv[++i]);std::string online_field;
                 if(std::getline(online_in,online_field,':')&&!online_field.empty())online_spec.push=std::stoi(online_field);
@@ -4156,6 +4157,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 if(std::getline(online_in,online_field,':'))online_spec.volume=online_field;
                 online_turn_trick=online_spec;continue;}
             if(arg=="--online-race-gates"&&i+1<argc){online_race_gates=std::stoi(argv[++i]);continue;} // ==== Death Race ==== HOST test aid (online_challenge.hpp race_gate_every)
+#endif
             if(arg=="--skate-out-of-bounds"){skate_out_of_bounds=true;continue;} // ==== skate out of bounds ==== (config.ini skate_out_of_bounds)
             if(arg=="--no-invisible-walls"){no_invisible_walls=true;continue;} // ==== no invisible walls ==== (config.ini no_invisible_walls)
             if(arg=="--instant-marker-teleport"){instant_marker_teleport=true;continue;} // ==== instant marker teleport ==== (config.ini instant_marker_teleport)
@@ -5403,6 +5405,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             // way) matched it, "the puppet already shows it", and the puppet stayed a second copy of this game's own skater (user,
             // 2026-11-30: two clients, each saw its own skater twice).
             if(online_local_key=="default"&&character_model.filename()!="default.s3skater")online_local_key="bundle:"+character_model.string();
+#ifndef SKATE3_PLAYTEST_BUILD
             { // test aid (HOST): SKATE3_ONLINE_TEST_LOOK=<file> sends that file's bytes as this game's Recipe (a Skate 2 game's
               // character, a hostile blob), so another game's handling of it can be watched without the Rust game
                 char* e=nullptr;std::size_t n=0;
@@ -5414,6 +5417,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 }
                 std::free(e);
             }
+#endif
             online_play::Session::instance().set_local_look(online_own_bytes);
             { // ==== online ==== custom items: the pack items this look wears (online_items_frame makes and announces them)
                 const auto online_decoded=online_play::net::decode_look(online_own_bytes);
@@ -13481,9 +13485,13 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 online_host->sim_tick(pt);online_show_tick();
                 if(wipeout){auto online_bail_limit=online_host->running()?online_host->bail_limit_seconds():std::nullopt; // the round's wipeout limit, into the physics
                     { // test aid (HOST): SKATE3_ONLINE_TEST_BAIL=<round tick>[:<limit seconds>[:<up m/s>]] requests a wipeout (reason 16) at that tick of a round and can shorten the limit (0 = keep). With <up m/s> it bails on every turn of this game's own, <round tick> ticks after the round lets the skater go, thrown up so the fall breaks bones
-                        static float online_bail_throw=0.f;static const std::pair<long,float> online_bail_test=[]{char* e=nullptr;std::size_t n=0;std::pair<long,float> v{-1,0.f};
+                        static float online_bail_throw=0.f;static const std::pair<long,float> online_bail_test=[]{std::pair<long,float> v{-1,0.f};
+#ifndef SKATE3_PLAYTEST_BUILD
+                            char* e=nullptr;std::size_t n=0;
                             if(_dupenv_s(&e,&n,"SKATE3_ONLINE_TEST_BAIL")==0&&e&&*e){char* online_rest=nullptr;v.first=std::strtol(e,&online_rest,10);if(online_rest&&*online_rest==':')v.second=std::strtof(online_rest+1,&online_rest);if(online_rest&&*online_rest==':')online_bail_throw=std::strtof(online_rest+1,nullptr);}
-                            std::free(e);return v;}();
+                            std::free(e);
+#endif
+                            return v;}();
                         static bool online_bail_done=false;static std::uint64_t online_bail_seen=0;
                         if(online_bail_test.second>0.f&&online_bail_limit)online_bail_limit=online_bail_test.second;
                         if(online_bail_test.first>=0&&online_host->running()&&(online_bail_throw>0.f?online_host->own_turn_ticks()==online_bail_test.first:!online_bail_done&&static_cast<long>(online_host->processed())>=online_bail_test.first)){online_bail_done=true;

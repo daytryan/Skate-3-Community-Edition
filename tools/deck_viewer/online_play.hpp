@@ -3156,6 +3156,7 @@ private:
             if (m.user_id != user_id_) {
                 looks_[m.user_id] = Look{m.data, ++look_serial_};
                 std::cout << "ONLINE look of " << name_of(m.user_id) << ": " << m.data.size() << " bytes" << std::endl;
+#ifndef SKATE3_PLAYTEST_BUILD
                 // test aid (HOST): SKATE3_ONLINE_RECIPE_DUMP=<folder> keeps every received Recipe as <serial>-<name>.bin (a
                 // Skate 2 game's real character for the decoder's and the builder's tests)
 #pragma warning(suppress : 4996)
@@ -3166,6 +3167,7 @@ private:
                     skate3::io::ofstream out(std::filesystem::path(dump) / (std::to_string(look_serial_) + "-" + who + ".bin"), std::ios::binary);
                     out.write(reinterpret_cast<const char*>(m.data.data()), static_cast<std::streamsize>(m.data.size()));
                 }
+#endif
             }
             break;
         case Kind::GameReset: game_reset(m); break;

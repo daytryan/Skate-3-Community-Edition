@@ -893,7 +893,8 @@ the other client; the real Rust game joining this game's lobby with its default 
 the user's Skate 2 save), each drawn from Skate 2's data; the Rust game's trace for this game's player. `online_net` tests
 cover both formats (synthetic vectors, limits, truncations, hostile names and texts, the two captured blobs when present).
 Test aids: `--menu-input F:shot=NAME` (PNG into `SKATE3_ONLINE_SHOTS`), `SKATE3_ONLINE_TEST_LOOK=<file>` (send a file as this
-game's Recipe), `SKATE3_ONLINE_RECIPE_DUMP=<folder>` (keep received Recipes).
+game's Recipe), `SKATE3_ONLINE_RECIPE_DUMP=<folder>` (keep received Recipes). Both in developer builds only, as `--online-turn-trick`,
+`--online-race-gates` and `SKATE3_ONLINE_TEST_BAIL` are.
 Also RUN: three clients, the second and third arriving together (one swap of two puppets, 0.46 s); hostile Recipes through the
 wire (noise under version 1, a real character with a component count of 0xFFFFFFF0, a "../.." recipe name, 128 KiB of
 0xFF: each refused with its reason, the puppet shows the stock skater, nothing written); Party Play's turn swap after the
