@@ -184,7 +184,17 @@ void steady_tests() {
     check(hidden([](int frame) { return std::vector<float>{(frame / 3 % 2 ? 1.f : -1.f) * (4.f + frame), 0.f}; }) > 240, "nor one that grows");
     check(hidden([](int frame) { return std::vector<float>{frame * 6.f, 0.f}; }) == 0, "a ride at 90 m/s is shown");
     check(hidden([](int frame) { return std::vector<float>{frame / 3 * 40.f, 0.f}; }) > 240, "jumps ahead of 10 m, twenty a second, are not");
-    check(hidden([](int frame) { return std::vector<float>{frame / 20 % 2 * 400.f, 0.f}; }) == 0, "three returns to a marker a second are shown");
+    check(hidden([](int frame) { return std::vector<float>{frame / 20 % 2 * 400.f, 0.f}; }) == 0 && hidden([](int frame) { return std::vector<float>{frame / 12 % 2 * 400.f, 0.f}; }) == 0,
+          "three returns to a marker a second are shown, five jumps too");
+    for (const std::size_t way : {0, 1, 2}) { // on a ride of ten seconds, after coming from nowhere: to and fro along it, up and down, and across
+        check(hidden([way](int frame) {
+            std::vector<float> at{100.f + frame * .8f, frame < 5 ? -4e6f : 20.f, 300.f};
+            if (frame >= 60) at[way] += frame / 3 % 2 * 8.f;
+            return at;
+        }) > 200, "nor to and fro on a ride, whichever way (" + std::to_string(way) + ")");
+    }
+    const auto rings = [](int frames) { return [=](int frame) { const double a = 6.283185 * frame / frames; return std::vector<float>{static_cast<float>(frame * .8 + 4. * std::cos(a)), static_cast<float>(4. * std::sin(a))}; }; };
+    check(hidden(rings(30)) == 0 && hidden(rings(10)) > 200 && hidden(rings(5)) > 200 && hidden(rings(3)) > 200, "rings are shown twice a second, not six times and more");
     Steady steady;
     int back_at = 0;
     for (int frame = 0; frame < 400; ++frame) {
@@ -194,9 +204,11 @@ void steady_tests() {
     check(back_at > 220 && back_at < 250, "two seconds after it stops it is shown again (frame " + std::to_string(back_at) + ")");
 
     // a skater and its camera in play: the skater rides, and one thing at a time goes to and fro twenty times a second
-    const auto watch = [](const auto& change) { // the frames of the last second of three with the skater, and with its camera
+    int held = 0;
+    const auto watch = [&held](const auto& change) { // the frames of the last second of three with the skater, and with its camera
         op::Remote remote;
         std::pair<int, int> seen;
+        held = 0;
         for (int frame = 0; frame < 180; ++frame) {
             op::RemoteView view;
             const float along = frame * .2f;
@@ -207,13 +219,15 @@ void steady_tests() {
             view.camera_fov = 60.f;
             change(view, frame / 3 % 2 == 1);
             op::keep_steady(remote, view, frame / 60.);
-            if (frame >= 120) { seen.first += !view.pose.empty(); seen.second += !view.pose.empty() && view.camera; }
+            if (frame >= 120) { seen.first += !view.pose.empty(); seen.second += !view.pose.empty() && view.camera; held += view.held; }
         }
         return seen;
     };
     using Seen = std::pair<int, int>;
-    check(watch([](op::RemoteView&, bool) {}) == Seen{60, 60}, "a rider and their camera are shown");
-    check(watch([](op::RemoteView& v, bool odd) { v.pose[1][9] = odd ? 2.f : 0.f; }) == Seen{0, 0}, "a skater going up and down is not");
+    check(watch([](op::RemoteView&, bool) {}) == Seen{60, 60} && !held, "a rider and their camera are shown");
+    check(watch([](op::RemoteView& v, bool) { v.pose.clear(); }) == Seen{0, 0} && !held, "one who is gone is not held");
+    check(watch([](op::RemoteView& v, bool odd) { v.pose[1][9] = odd ? 2.f : 0.f; }) == Seen{0, 0} && held == 60, "a skater going up and down is not shown, but held");
+    check(watch([](op::RemoteView& v, bool odd) { v.pose[1][10] = odd ? 1.f : 0.f; }) == Seen{0, 0}, "nor one going from side to side");
     check(watch([](op::RemoteView& v, bool odd) { v.pose[25][9] = odd ? 2.f : 0.f; }) == Seen{0, 0}, "nor one whose board does");
     check(watch([](op::RemoteView& v, bool odd) { if (odd) v.pose[2][8] = .5f; }) == Seen{0, 0}, "nor one whose upper body does");
     check(watch([](op::RemoteView& v, bool odd) { if (odd) { v.pose[1][6] = 1.f; v.pose[1][7] = 0.f; } }) == Seen{0, 0}, "nor one turned over and back");
@@ -221,7 +235,7 @@ void steady_tests() {
     check(watch([&](op::RemoteView& v, bool odd) { if (odd) no_board(v); }) == Seen{0, 0}, "nor one whose board blinks");
     check(watch([&](op::RemoteView& v, bool) { no_board(v); }) == Seen{60, 60}, "one who has none is shown");
     check(watch([](op::RemoteView& v, bool odd) { if (odd) v.pose.clear(); }) == Seen{0, 0} && watch([](op::RemoteView& v, bool odd) { v.turn_wait = odd; }) == Seen{0, 0}, "nor one who comes and goes");
-    check(watch([](op::RemoteView& v, bool odd) { if (odd) (*v.camera)[13] = 4.f; }) == Seen{60, 0}, "a camera going up and down is not used, its skater is shown");
+    check(watch([](op::RemoteView& v, bool odd) { if (odd) (*v.camera)[13] = 4.f; }) == Seen{60, 0} && held == 60, "a camera going up and down is not used, its skater is shown");
     check(watch([](op::RemoteView& v, bool odd) { if (odd) *v.camera = op::rigid({0.f, 1.f, 0.f, 0.f}, (*v.camera)[12], 1.5f, 0.f); }) == Seen{60, 0}, "nor one looking to and fro");
     check(watch([](op::RemoteView& v, bool) { v.pose.resize(1); }) == Seen{0, 0}, "and none of a skater without a skater's bones");
     op::Remote remote;
@@ -251,6 +265,9 @@ void steady_tests() {
           online_items::flashes(picture(80, 2, blink({0, 0, 0, 255}, {0, 0, 0, 0}))), "a picture that blinks in black and white, in colours or away and back flashes");
     check(!online_items::flashes(picture(400, 2, blink({255, 255, 255, 255}, {0, 0, 0, 255}))) && !online_items::flashes(picture(50, 2, blink({128, 128, 128, 255}, {120, 120, 120, 255}))), "slowly or faintly it does not");
     check(!online_items::flashes(picture(80, 16, [](std::size_t f, std::size_t x, std::size_t y) { return (x + 16 - f) % 16 < 4 && y > 5 && y < 10 ? Rgba{255, 255, 255, 255} : Rgba{0, 0, 0, 255}; })), "nor something that moves through it");
+    check(online_items::flashes(picture(42, 24, [](std::size_t f, std::size_t x, std::size_t) { const int v = f < 3 ? 0 : (f + x / 8) % 2 ? 210 : 160; return Rgba{v, v, v, 255}; })), "halves that swap after a black start flash");
+    const auto corner = [](std::size_t side, int light) { return [=](std::size_t f, std::size_t x, std::size_t y) { const int v = f % 2 && x < side && y < side ? light : 100; return Rgba{v, v, v, 255}; }; };
+    check(online_items::flashes(picture(42, 2, corner(4, 255))) && !online_items::flashes(picture(42, 2, corner(4, 150))) && !online_items::flashes(picture(42, 2, corner(2, 255))), "a corner does when it is bright and not tiny");
 }
 
 // ==== round pace ==== What a round takes of the other players' facts, and when it hurries (online_round_pace.hpp).

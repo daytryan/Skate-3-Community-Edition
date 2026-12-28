@@ -9,7 +9,7 @@
 // reserved (the default skater), each under its name. With a challenge chosen (Settings::challenge) it joins or makes
 // that challenge's game instead and plays its rounds: the server's round flow is here, the round itself (the challenge
 // script on every player's facts) in online_challenge.hpp, and main.cpp carries the facts between the two. Freeskate
-// activities are not played: once its player lets the others play a proposed one, it is accepted and left as it loads.
+// activities are not played: a proposed one is accepted, the host asked first, and left as it loads, so the others can still play it.
 //
 // The session is one per process (Session::instance()): run_viewer is entered again for every map load and the connection
 // has to outlive it. Off unless config.ini says `online = on` (or --online); never in a --hidden run without --online.
@@ -1122,7 +1122,7 @@ struct Remote {
     bool audio_following = false;
     std::uint32_t audio_tick = 0;
     std::array<Steady, 4> steady; // its skater's place, its board's, its camera's from the skater and the camera's aim (keep_steady)
-    Steady head{10}; // its skater's head: a fast flip or a hard bail swings it to and fro seven times a second
+    Steady head{10}; // its skater's head: a fast flip or a hard bail swings it to and fro eight times a second
 };
 
 // What the game draws for one remote this frame.
@@ -1139,6 +1139,7 @@ struct RemoteView {
     std::uint8_t slot = 0;
     Mat4 root = identity();
     std::vector<net::Bone> pose; // empty: nothing to show yet
+    bool held = false;           // ==== steady ==== there, but its skater or camera is not shown just now (keep_steady)
     int round_index = -1;        // the player's index in the round under way (-1: not in it)
     // The player's own game camera at the moment on show (the frames carry it on sample ticks: the Rust port's
     // remote_skater.rs camera_at): the camera matrix (rows X = up x at, up, at; then the position) and the camera
@@ -1180,12 +1181,15 @@ inline void keep_steady(Remote& remote, RemoteView& view, double now) {
             c[12 + k] = body[k] + off[k];
         }
         view.camera_fov = view.camera_fov > 1.f ? std::clamp(view.camera_fov, 30.f, 110.f) : 60.f;
-        const bool place_steady = remote.steady[2]({off[0] * 2.f, off[1] * 2.f, off[2] * 2.f}, now);
-        constexpr float ten_degrees = 5.73f; // of a turn, as one step
-        const bool aim_steady = remote.steady[3]({c[4] * ten_degrees, c[5] * ten_degrees, c[6] * ten_degrees, c[8] * ten_degrees, c[9] * ten_degrees, c[10] * ten_degrees, view.camera_fov * .1f}, now);
-        if (!place_steady || !aim_steady) view.camera.reset(); // (who watches it has their own camera until then)
+        const bool place_steady = remote.steady[2]({off[0] / .3f, off[1] / .3f, off[2] / .3f}, now);
+        constexpr float turn = 9.55f; // six degrees of one are a step
+        const bool aim_steady = remote.steady[3]({c[4] * turn, c[5] * turn, c[6] * turn, c[8] * turn, c[9] * turn, c[10] * turn, view.camera_fov / 6.f}, now);
+        view.held = !place_steady || !aim_steady;
+        if (view.held) view.camera.reset(); // (who watches it has their own camera until then)
     }
-    if (!posed || !body_steady || !head_steady || !board_steady) view.pose.clear();
+    const bool still = body_steady && head_steady && board_steady;
+    view.held |= !still;
+    if (!posed || !still) view.pose.clear();
 }
 
 class Session {
@@ -3145,10 +3149,10 @@ private:
             break;
         case Kind::GameProposal:
             // A freeskate activity waits for every skater in the world. This game cannot play one and leaves it as it loads (GameReset
-            // below) for the others to play, and until they are done the lobby stays where it is: so its player is asked, on the
+            // below) for the others to play, and until they are done the lobby stays where it is: so a host is asked, on the
             // challenge proposals' bar and poster (TU3's one overlay for both).
-            if (m.code == net::proposal::BROADCAST && m.user_id != user_id_ && afk()) {
-                client_->send(net::client_message::game_proposal(net::proposal::ACCEPT, m.activity)); // (nobody there to ask)
+            if (m.code == net::proposal::BROADCAST && m.user_id != user_id_ && (!is_host() || afk())) {
+                client_->send(net::client_message::game_proposal(net::proposal::ACCEPT, m.activity));
             } else if (m.code == net::proposal::BROADCAST && m.user_id != user_id_ && !proposal_) {
                 Proposal asked;
                 asked.activity = true;

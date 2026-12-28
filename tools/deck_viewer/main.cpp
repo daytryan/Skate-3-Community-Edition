@@ -25552,8 +25552,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         const bool online_free_b=(online_free_buttons&XINPUT_GAMEPAD_B)!=0;
                         const bool online_free_stop_key=!caster&&((online_free_b&&!online_free_b_before)||(!online_chat_keys&&viewer.key_pressed(VK_BACK)));
                         online_free_b_before=online_free_b;
-                        for(const auto& online_v:online_views)if(online_v.user_id==online_free_watch&&!online_v.pose.empty()&&online_v.camera){online_free_view=&online_v;break;}
-                        online_free_lost=online_free_view?0:online_free_lost+1;
+                        bool online_free_held=false; // ==== steady ==== he is there, only not shown just now
+                        for(const auto& online_v:online_views)if(online_v.user_id==online_free_watch){online_free_held=online_v.held;if(!online_v.pose.empty()&&online_v.camera)online_free_view=&online_v;break;}
+                        online_free_lost=online_free_view||online_free_held?0:online_free_lost+1;
                         const char* online_free_end=online_free_stop_key?"Stopped watching":!online.in_game()?"":(online_host&&online_host->running())?"Your round started: no longer watching":online_free_lost>90?"The player you watched is gone":nullptr;
                         if(online_free_end){online_free_watch=0;online_free_view=nullptr;online_free_lost=0;
                             if(*online_free_end&&!caster)online_notices.push_back(online_free_end);std::cout<<"ONLINE spectate (free skate): ended ("<<(*online_free_end?online_free_end:"left the session")<<")\n";}

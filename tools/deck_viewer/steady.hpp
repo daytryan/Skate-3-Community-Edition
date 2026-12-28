@@ -10,33 +10,38 @@
 
 class Steady {
 public:
-    explicit Steady(std::size_t most = 6) : most_(most) {} // the turns a second that are shown
-    // `at`: what is seen now, in steps (less than one step is no change); `now`: seconds. False: not to be shown now, from one turn more than
-    // that within a second until two seconds after the last such second. A jump of more than 20 steps since the last frame is a turn too.
+    // `most`: the turns a second that are shown; `parts`: how many of the numbers have to turn more often than that; `step`: less is no turn
+    explicit Steady(std::size_t most = 6, std::size_t parts = 1, float step = 1.f) : most_(most), parts_(parts), step_(step) {}
+    // `at`: what is seen now, each number for itself (a turn: it goes back by more than a step, or jumps by more than 20 since the last
+    // frame); `now`: seconds. False: not to be shown now, from one turn too many within a second until two seconds after the last such second.
     bool operator()(const std::vector<float>& at, double now) {
-        if (from_.empty()) from_ = far_ = last_ = at;
-        const auto apart = [](const std::vector<float>& a, const std::vector<float>& b) { // squared
-            float sum = 0.f;
-            for (std::size_t k = 0; k < a.size(); ++k) sum += (a[k] - b[k]) * (a[k] - b[k]);
-            return sum;
-        };
-        float back = 0.f; // how far `at` lies back from the furthest point along the way there, times that way
-        for (std::size_t k = 0; k < at.size(); ++k) back += (far_[k] - at[k]) * (far_[k] - from_[k]);
-        if ((back > 0.f && back * back > apart(far_, from_)) || apart(at, last_) > 400.f) {
-            from_ = std::exchange(far_, at);
-            turns_.push_back(now);
-            if (turns_.size() > most_) {
-                if (now - turns_.front() < 1.) until_ = now + 2.;
-                turns_.pop_front();
+        if (axes_.empty()) for (const float v : at) axes_.push_back({v, v});
+        std::size_t flashing = 0;
+        for (std::size_t k = 0; k < at.size(); ++k) {
+            Axis& a = axes_[k];
+            const float on = at[k] - a.tip;
+            const bool jump = std::fabs(at[k] - std::exchange(a.last, at[k])) > 20.f, turn = jump || on * a.way < -step_;
+            if (turn || on * a.way > 0.f || (a.way == 0.f && std::fabs(on) > step_)) {
+                a.tip = at[k];
+                a.way = on < 0.f ? -1.f : 1.f;
             }
-        } else if (apart(at, from_) > apart(far_, from_)) far_ = at;
-        last_ = at;
-        return now >= until_;
+            if (turn) a.turns.push_back(now);
+            if (a.turns.size() > most_) {
+                if (now - a.turns.front() < 1.) a.until = now + 2.;
+                a.turns.pop_front();
+            }
+            flashing += now < a.until;
+        }
+        return flashing < parts_;
     }
 
 private:
-    std::size_t most_;
-    std::vector<float> from_, far_, last_; // the place of the last turn, the furthest one from it since, and the last frame's
-    std::deque<double> turns_;
-    double until_ = -1e9;
+    struct Axis {
+        float tip, last, way = 0.f; // the furthest it has come the way it goes (1 or -1), and where it was a frame ago
+        std::deque<double> turns;
+        double until = -1.;
+    };
+    std::size_t most_, parts_;
+    float step_;
+    std::vector<Axis> axes_;
 };

@@ -752,14 +752,13 @@ inline std::optional<net::Bytes> make_picture_item(const WornPicture& p, std::st
         return std::nullopt;
     }
 }
-// ==== steady ==== Does a moving picture flash as it plays (steady.hpp)? A step: all of it lighter or darker by a tenth of full light, or a
-// smaller part by more. (152 pieces of ordinary skate clips turn at most three times in a second, a strobe eight times and more.)
+// ==== steady ==== Does a moving picture flash as it plays (steady.hpp): a quarter of its 8 x 8 parts' colours by a tenth of full light, or a
+// sixteenth of the picture by a third? (152 pieces of ordinary skate clips: of the 64 it takes one has 56, the others 23 at most; of the 12, 4.)
 // shortcut: stripes finer than an eighth of the picture that swap places are not seen, 32 parts a side sees them (and stops a clip of stairs)
 inline bool flashes(const assets::StreamedCasGraphic& picture) {
     constexpr std::size_t cells = 8;
-    constexpr float step = .1f * 13.8564f; // (the square root of 8 x 8 parts x 3 colours)
-    static const auto light = [] { std::array<float, 256> t{}; for (std::size_t i = 0; i < t.size(); ++i) t[i] = std::pow(static_cast<float>(i) / 255.f, 2.2f) / step; return t; }();
-    std::vector<std::vector<float>> frames; // the mean red, green, blue and cover of each of 8 x 8 parts, in steps
+    static const auto light = [] { std::array<float, 256> t{}; for (std::size_t i = 0; i < t.size(); ++i) t[i] = std::pow(static_cast<float>(i) / 255.f, 2.2f) * 10.f; return t; }();
+    std::vector<std::vector<float>> frames; // the mean red, green, blue and cover of each of 8 x 8 parts, in tenths
     for (const auto& f : picture.frames) {
         std::vector<float> parts(cells * cells * 4);
         const float share = static_cast<float>(cells * cells) / static_cast<float>(std::size_t(f->width) * f->height);
@@ -769,14 +768,14 @@ inline bool flashes(const assets::StreamedCasGraphic& picture) {
                 float* part = parts.data() + (y * cells / f->height * cells + x * cells / f->width) * 4;
                 const float cover = static_cast<float>(p[3]) / 255.f * share;
                 for (std::size_t c = 0; c < 3; ++c) part[c] += light[p[c]] * cover;
-                part[3] += cover / step;
+                part[3] += cover * 10.f;
             }
         frames.push_back(std::move(parts));
     }
-    Steady steady;
+    Steady wide{6, 64}, strong{6, 12, 3.33f};
     const double each = picture.frame_ms / 1000.;
     for (std::size_t i = 0; i < std::max(frames.size() * 2, static_cast<std::size_t>(2. / each)); ++i) // twice through, two seconds at least
-        if (!steady(frames[i % frames.size()], static_cast<double>(i) * each)) return true;
+        if (const auto& frame = frames[i % frames.size()]; !wide(frame, static_cast<double>(i) * each) || !strong(frame, static_cast<double>(i) * each)) return true;
     return false;
 }
 // A received picture's frames (its item checked by decode_item), each its own sheet; none (and `why`) when anything is not as a sender of
