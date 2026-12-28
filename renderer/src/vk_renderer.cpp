@@ -469,7 +469,7 @@ struct ShadowUniform {
     float host_lamp_skater_at[4];         // ==== skater lamps ==== his bounds (xyz, w radius^2; 0 none), and the lamps that can reach them
     std::uint32_t host_lamp_skater[4];
     std::uint32_t host_lamp_far[4];       // xy: the volume's lamps a dynamic pixel takes from it, z 1 = this frame, w its share (float bits)
-    float host_bend[3][4];                // ==== map bend ==== (map_bend.glsl) the centre, 1 / radius (0 off); across x / z, start, turn; one side, closed, the buildings' table, spikes
+    float host_bend[3][4];                // ==== map bend ==== (map_bend.glsl) the centre, 1 / radius (0 off); across x / z, start, turn; one side, closed, how far the textures have slid
 };
 static_assert(sizeof(ShadowUniform) <= shadow_uniform_stride);
 static_assert(sizeof(ShadowUniform) == frame_block_bytes); // (card_limits.hpp: checked against real cards)
@@ -1713,8 +1713,6 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     struct Bend {
         Buffer indices;
         std::uint32_t own_vertices = 0;   // map_vertices' room without the new ones (0: not split yet)
-        std::uint32_t table = 0;          // the buildings (BendSpikes::words), after the materials in map_materials: its first word of four
-        std::array<std::vector<std::uint8_t>, 4> spikes; // per opaque cluster, opaque group, blend cluster, blend group: it holds some of a building
         Vec3 centre{};                    // split round here
         std::vector<std::uint32_t> first;
         std::vector<BlendTriangle> blend; // the blended triangles' pieces
@@ -1725,7 +1723,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         std::vector<std::uint8_t> opaque_afloat, blend_afloat; // the models out on the sea (boats, buoys): gone with it (map.frag)
     } bend;
     bool bend_now = false; // this frame draws the bent map
-    std::vector<std::uint8_t> material_bend_split; // per uploaded map material: 1 its triangles may be split, 2 its decal_uv holds packed halves, 4 cut out or see-through (leaves: no building's)
+    std::vector<std::uint8_t> material_bend_split; // per uploaded map material: 1 its triangles may be split, 2 its decal_uv holds packed halves
     std::uint32_t map_blend_drawn = 0;  // indices in this frame's sorted_blend buffer
     BlendParts map_blend_parts;         // where each of its parts ends
     // ==== glow cards ==== the list's additive tail, Skate 2's glare / godray cards, drawn ONE / ONE (the map pipeline set's
@@ -3169,7 +3167,6 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         std::vector<BlendTriangle> blend;
         std::uint32_t blend_first = 0;
         std::array<float, 4> middle{};
-        BendSpikes spikes;
         std::size_t triangles = 0, pieces = 0, added = 0;
         std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
         double longest = 0.; // ms, the longest step on the drawing thread (for the log)
@@ -3248,11 +3245,6 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             }
         });
         job.triangles = indices.size() / 3, job.pieces = mesh.indices.size() / 3, job.added = mesh.added.size();
-        job.spikes = bend_spikes(centre, job.blend_first, [&](std::size_t k) -> const float* {
-            const std::uint32_t i = mesh.indices[k];
-            const auto& v = i < own ? vertices[i] : mesh.added[i - own];
-            return (split_of(v.material) & 5) == 1 ? v.position : nullptr;
-        });
         const auto send = [&](Buffer& to, const void* data, std::size_t size) {
             to = make_buffer(std::max<std::size_t>(size, 4), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, bend_upload);
             std::memcpy(mapped(to), data, size);
@@ -3323,36 +3315,6 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 destroy(b);
                 b = make_buffer(size, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, bend_upload);
             }
-        { // the spikes: the buildings' table goes after the materials, which map.vert reads already
-            const auto words = job.spikes.words();
-            const auto mark = [&](const auto& boxes, std::vector<std::uint8_t>& out) {
-                out.resize(boxes.size());
-                std::transform(std::execution::par, boxes.begin(), boxes.end(), out.begin(), [&](const auto& b) { return static_cast<std::uint8_t>(job.spikes.any(b.minimum, b.maximum)); });
-            };
-            mark(map_opaque_clusters, bend.spikes[0]), mark(map_opaque_groups, bend.spikes[1]), mark(map_blend_clusters, bend.spikes[2]), mark(map_blend_groups, bend.spikes[3]);
-            if (!bend.table) bend.table = static_cast<std::uint32_t>(map_materials.size / 16);
-            const VkDeviceSize materials = VkDeviceSize{bend.table} * 16, size = words.size() * 16;
-            if (map_materials.size < materials + size) {
-                Buffer larger = make_buffer(materials + size + 65536 * 16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-                one_time_submit([&](VkCommandBuffer cb) { const VkBufferCopy region{0, 0, materials}; vkCmdCopyBuffer(cb, map_materials.buffer, larger.buffer, 1, &region); });
-                larger.count = map_materials.count;
-                destroy(map_materials);
-                map_materials = larger;
-                const VkDescriptorBufferInfo info{map_materials.buffer, 0, VK_WHOLE_SIZE};
-                for (const VkDescriptorSet set : map_sets) {
-                    const VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, 1, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, nullptr, &info, nullptr};
-                    if (set) vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
-                }
-            }
-            Buffer staging = make_buffer(size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, bend_upload);
-            void* to = nullptr;
-            check(vkMapMemory(device, staging.memory, 0, size, 0, &to), "vkMapMemory(bend)");
-            std::memcpy(to, words.data(), static_cast<std::size_t>(size));
-            vkUnmapMemory(device, staging.memory);
-            one_time_submit([&](VkCommandBuffer cb) { const VkBufferCopy region{0, materials, size}; vkCmdCopyBuffer(cb, staging.buffer, map_materials.buffer, 1, &region); });
-            destroy(staging);
-            std::cout << "MAP_BEND " << job.spikes.buildings << " points to draw out, the lowest ground at " << job.spikes.lowest << " m\n";
-        }
         bend.opaque_clusters = map_opaque_clusters, bend.blend_clusters = map_blend_clusters;
         bend.opaque_groups = map_opaque_groups, bend.blend_groups = map_blend_groups;
         const auto afloat = [&](const std::vector<ClusterGroup>& groups, std::vector<std::uint8_t>& out) {
@@ -3401,15 +3363,15 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // This frame's boxes as drawn (what is past the closed tube's seam: behind the camera, so the cull drops it)
     void bend_clusters(const MapBend& b, Vec3 eye, Vec3 forward) {
         const Vec3 gone = eye - forward * 1e6f;
-        const auto box = [&](const auto& from, auto& to, bool spikes) {
-            if (!bent_box(b, from.minimum, from.maximum, to.minimum, to.maximum, spikes)) to.minimum = to.maximum = gone;
+        const auto box = [&](const auto& from, auto& to) {
+            if (!bent_box(b, from.minimum, from.maximum, to.minimum, to.maximum)) to.minimum = to.maximum = gone;
             to.centre = (to.minimum + to.maximum) * 0.5f, to.extent = to.maximum - to.centre;
         };
-        const auto all = [&](const auto& from, auto& to, const std::vector<std::uint8_t>& spikes) {
-            std::for_each(std::execution::par_unseq, to.begin(), to.end(), [&](auto& c) { const auto k = static_cast<std::size_t>(&c - to.data()); box(from[k], c, spikes[k] != 0); });
+        const auto all = [&](const auto& from, auto& to) {
+            std::for_each(std::execution::par_unseq, to.begin(), to.end(), [&](auto& c) { box(from[static_cast<std::size_t>(&c - to.data())], c); });
         };
-        all(map_opaque_clusters, bend.opaque_clusters, bend.spikes[0]), all(map_opaque_groups, bend.opaque_groups, bend.spikes[1]);
-        all(map_blend_clusters, bend.blend_clusters, bend.spikes[2]), all(map_blend_groups, bend.blend_groups, bend.spikes[3]);
+        all(map_opaque_clusters, bend.opaque_clusters), all(map_opaque_groups, bend.opaque_groups);
+        all(map_blend_clusters, bend.blend_clusters), all(map_blend_groups, bend.blend_groups);
         if (b.curve <= 0.f) return;
         const auto sink = [&](const std::vector<ClusterGroup>& from, const std::vector<std::uint8_t>& afloat, std::vector<ClusterGroup>& to) { // (where the sea has thinned out)
             for (std::size_t g = 0; g < to.size(); ++g)
@@ -7031,7 +6993,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         std::copy(ocean_field_box.begin(), ocean_field_box.end(), u.host_ocean_field);
         write_weather(p, u); // ==== weather ====
         if (const MapBend& b = p.map_bend; b.on()) { // ==== map bend ====
-            const float words[3][4]{{b.centre.x, b.centre.y, b.centre.z, b.curve}, {b.across[0], b.across[1], b.start, b.turn}, {b.one_side ? 1.f : 0.f, b.closed ? 1.f : 0.f, std::bit_cast<float>(bend.table), bend_now && bend.table ? b.spikes : 0.f}};
+            const float words[3][4]{{b.centre.x, b.centre.y, b.centre.z, b.curve}, {b.across[0], b.across[1], b.start, b.turn}, {b.one_side ? 1.f : 0.f, b.closed ? 1.f : 0.f, b.scroll, 0.f}};
             std::memcpy(u.host_bend, words, sizeof words);
         }
         frame_off = map_frame_off(u, p.glass_response); // ==== frame feature variants ====
@@ -10700,7 +10662,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             for (std::size_t m = 0; m < data.materials.size(); ++m) {
                 const auto& v = data.materials[m];
                 if (!(v.flags & (128u | visual_material_flags::skate2_sky)) && v.family != host_family_glare && v.family != host_family_godray)
-                    material_bend_split[m] = (v.flags & visual_material_flags::decal2_uv ? 3 : 1) | (v.alpha_mode || (v.flags & (256u | visual_material_flags::tree_animate)) ? 4 : 0);
+                    material_bend_split[m] = v.flags & visual_material_flags::decal2_uv ? 3 : 1;
             }
             for (std::size_t m = 0; m < data.materials.size(); ++m)
                 material_culls_back[m] = (data.materials[m].flags & visual_material_flags::culls_back) ? 1 : 0;
@@ -10793,7 +10755,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 }
             }
         }
-        upload(map_materials, data.materials.data(), data.materials.size() * sizeof(VisualMaterial), // (==== map bend ==== prepare_bend makes it larger)
+        upload(map_materials, data.materials.data(), data.materials.size() * sizeof(VisualMaterial),
                static_cast<std::uint32_t>(data.materials.size()), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,progress,
                live_model.valid ? VkDeviceSize{data.reserve_model_materials} * sizeof(VisualMaterial) : 0);
         { // ==== world bank ==== (map_world_bank) each material's row copied out of the bank texture it names
@@ -13558,7 +13520,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 for (std::size_t kind = 0; kind < 2; ++kind)
                     for (EmissionRun run : paint_emission_ranges[entry & 0x7FFFFFFFu][kind]) {
                         if (bend_now) { // ==== map bend ====
-                            if (!bent_box(p.map_bend, run.minimum, run.maximum, run.minimum, run.maximum, true)) continue;
+                            if (!bent_box(p.map_bend, run.minimum, run.maximum, run.minimum, run.maximum)) continue;
                             const auto drawn = draw_of(kind ? map_opaque_indices + run.first - map_total_opaque_indices : run.first, run.count);
                             run.first = drawn.firstIndex, run.count = drawn.indexCount;
                         }
