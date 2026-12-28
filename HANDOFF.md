@@ -22,7 +22,7 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
-HOTKEYS IN THE LAUNCHER: SETTINGS > GAME > HOTKEYS (2026-12-28, branch `launcher-hotkeys`, not merged, not pushed; worktree `.CLAUDE WORKSPACES\skate3-ce-hotkeys`; side session of the CE
+HOTKEYS IN THE LAUNCHER: SETTINGS > GAME > HOTKEYS (2026-12-28, MERGED into CE main (user: "Merge it"), not pushed; branch `launcher-hotkeys`; worktree `.CLAUDE WORKSPACES\skate3-ce-hotkeys`; side session of the CE
   main session; user: "claude add a way to customize hotkeys in settings in the launcher")
 - Twelve keys of play, a row each: Free camera F2, Record a clip F9, Save last run F10, Online chat T, PB Leaderboard Tab, Find online games F6, Realistic Mod window F12, Controller setup
   F8, 1.0 Bounce Pop F5, Frame-rate cap F3, Brightness up / down Up / Down. Click a key, press the new one; Esc cancels; Default hotkeys puts all back.
