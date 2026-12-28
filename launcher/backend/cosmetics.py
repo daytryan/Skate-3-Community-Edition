@@ -544,7 +544,9 @@ def sync_pack_folder(target: Path, mods_root: Path, enabled: Iterable[tuple[str,
     if target.is_dir():
         for folder in sorted(p for p in target.iterdir() if p.is_dir()):
             marker = _marker(folder)
-            if marker is not None and marker.get("mod") not in wanted:
+            mod = marker.get("mod") if marker is not None else None
+            # (by its own name, or a stage / old folder of a launch that was cut off: a copy the player made of a pack has the marker too)
+            if mod is not None and mod not in wanted and (folder.name == mod or folder.name.startswith(f".{mod}.")):
                 shutil.rmtree(folder, ignore_errors=True)
                 removed.append(folder.name)
     for mod_id, version in sorted(wanted.items()):

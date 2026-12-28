@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Callable
 
 from PyQt5.QtCore import QFile, QPoint, QProcess, QRect, QSize, Qt
-from PyQt5.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
+from PyQt5.QtGui import QColor, QIcon, QPainter, QPixmap
 from PyQt5.QtWidgets import (QAbstractItemView, QButtonGroup, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
                              QLineEdit, QListView, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                              QWidget)
@@ -17,7 +17,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QButtonGroup, QComboBox, QFileDi
 from backend import reel
 from backend.errors import LauncherError
 from .icons import icon
-from .widgets import start_hidden_game
+from .widgets import read_picture, start_hidden_game
 
 
 THUMB = QSize(96, 54)  # the game's 320 x 180 picture, shrunk
@@ -28,7 +28,7 @@ def demo_icon(size: int = 16, demo: bool = True, thumb: bytes = b"", box: QSize 
     """The item's picture (the frame the game grabbed when it saved it; a dark tile without one) with the game's My Replays mark for a
     demo in its top left corner (reel_card_texture): a red dot in a white ring. `size`: the dot's."""
     pixmap = QPixmap(box * 2); pixmap.setDevicePixelRatio(2); pixmap.fill(QColor(29, 32, 38))  # (sharp at any Windows scaling)
-    picture = QImage.fromData(thumb, "JPG") if thumb else QImage()
+    picture = read_picture(thumb, b"jpg")
     painter = QPainter(pixmap); painter.setRenderHint(QPainter.Antialiasing); painter.setRenderHint(QPainter.SmoothPixmapTransform)
     if not picture.isNull():
         painter.drawImage(QRect(QPoint(0, 0), box), picture)
