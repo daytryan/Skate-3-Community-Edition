@@ -401,6 +401,7 @@ add_test(NAME presentation_helpers_units COMMAND skate3_presentation_helpers_tes
 # ==== exposure ==== config.ini exposure_ev: read, clamp, and the Up / Down write-back (playtest_config.hpp).
 add_executable(skate3_playtest_config_tests playtest_config_tests.cpp)
 target_compile_features(skate3_playtest_config_tests PRIVATE cxx_std_20)
+target_link_libraries(skate3_playtest_config_tests PRIVATE skate3_assets skate3_pad_input) # ==== hotkeys ==== hotkeys.hpp, the key names
 add_test(NAME playtest_config_exposure COMMAND skate3_playtest_config_tests)
 # ==== Game Settings > Mods > Other ==== the page's widgets and value lists (other_settings.hpp) and config.ini's msaa key.
 add_executable(skate3_other_settings_tests other_settings_tests.cpp)

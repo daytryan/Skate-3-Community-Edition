@@ -22,6 +22,20 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+HOTKEYS IN THE LAUNCHER: SETTINGS > GAME > HOTKEYS (2026-12-28, MERGED into CE main (user: "Merge it"), not pushed; branch `launcher-hotkeys`; worktree `.CLAUDE WORKSPACES\skate3-ce-hotkeys`; side session of the CE
+  main session; user: "claude add a way to customize hotkeys in settings in the launcher")
+- Twelve keys of play, a row each: Free camera F2, Record a clip F9, Save last run F10, Online chat T, PB Leaderboard Tab, Find online games F6, Realistic Mod window F12, Controller setup
+  F8, 1.0 Bounce Pop F5, Frame-rate cap F3, Brightness up / down Up / Down. Click a key, press the new one; Esc cancels; Default hotkeys puts all back.
+- A key another action has, or one the game keeps for itself, is refused with the reason and nothing is saved.
+- File: config.ini `hotkeys = chat:Y record_clip:R`, the changed ones only. A missing, bad or doubled value is the default key.
+- Game: `assets/hotkeys.hpp` is the one table (action -> key, the kept keys); main.cpp reads it once, at the start of a run, so a change needs a new start of the game.
+  Texts in the game that name one of these keys show the chosen one, and so do the launcher's (Mods cards, Reel, the other settings' descriptions).
+- A chosen key that is no F key works in play only: not over a menu, a text box, the Replay Editor or an editor window (it types or steers something there).
+- Launcher: `backend/hotkeys.py` (its tests compare its two tables with the header), the rows in `gui/game_settings_panel.py`.
+- Checked: with CE main fb066a06 in it: all targets; ctest 308 (collar_fit, waist_fit skipped; world_query_candidate left out, Malwarebytes flags it); launcher tests 395. One hidden game with `chat:Y pb_leaderboard:T
+  record_clip:S`: S starts and saves a clip, T opens and closes the scores, Tab does nothing.
+- NOT checked: a real keyboard by hand. A key that a keyboard set up as a controller (Controllers page) also uses is not warned about; punctuation keys that differ by country cannot be picked.
+
 B CANCELS THE LOGO BEING PLACED IN EDIT SKATER (2026-12-28, branch `logo-cancel`, CE main 18de5597 in it, worktree
   `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, session "bug shi"; user: "allow the user to backout of a logo adding on a item by pressing B when you do that
   cancels the thing they were placing").
