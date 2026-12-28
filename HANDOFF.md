@@ -22,6 +22,12 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+THE CURLED CITY BENDS TIGHTER AND ITS TEXTURES SLIDE; THE POINTS ON THE ROOFS ARE GONE (2026-12-28, side session; user: "add scrolling uvs make the map
+  bending stronger and get rid off the spike", then "Push it"). research/MAP_BEND.md 1, 5.
+- Up to three times as tight a tube. The first UV of the map's plain materials slides (map.vert, `MapBend::scroll`); the roofs' code is deleted.
+- Checked: all targets; ctest 295 (collar_fit, waist_fit skipped); hidden runs on DownTown at 200 and 300 %, 0 validation messages.
+- NOT checked: the sliding in replays and videos, on Skate 1 / 2 maps, its frame rate, a real controller.
+
 REPLAYS SHOW THE CURLED CITY AS IT WAS WHILE PLAYING (2026-12-27, branch `claude/replay-bend-the-map-eb9e8d`, side session; user: "i want it to
   bend the same way it did outside of replay"). research/MAP_BEND.md 6.
 - With the switch `bend-map` on, both Replay Editors and Render Video bend the city round the recorded skater with its settings. Off: nothing changes.
