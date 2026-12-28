@@ -22,6 +22,15 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+PLAYTEST 951463 (2026-12-28, CE main b8a11eb8; user: "make sure everything is main, and all upstream is pulled once online is done were gonna make a playtest").
+  Replaces 373976, which is release V.0.5.3.
+- Everything merged after 373976: the entries between this one and PLAYTEST 373976. Notes since V.0.5.3: build-dist\discord-951463.md.
+- Not in it: `skate1-2-physics` with its s12 branches, `linux-support`, `quick-pop-research`. GitHub main had nothing newer.
+- Joins 0.3.9 and 0.3.8 servers, as 373976. The official server took 0.3.9 at once in the user's own run of 2026-12-28, so
+  SKATE3_ONLINE_FALLBACK_RELEASE_VERSION and what names it can go now.
+- build-dist\playtest refreshed in place, signed (build-dist\sce-release-951463.sig). Not zipped, nothing pushed.
+- Checked: full build and ctest 308 of 308 on this code (online session), the exe's hash, the signature on both exes; a hidden run of the playtest's own exe loads University and draws it (not waited for its end). NOT checked: by hand, launcher.exe on a real screen, online with other people.
+
 EDIT SKATERS' CHANGE NAME WORKS WHILE ONLINE (2026-12-28, branch `live-name` from CE main d2defd3b, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`,
   session "Online", a side session of the CE main session; user: "also make change name on the edit skater, make it like live update cause atm you gotta
   disconnect from ea nation cause we got rid of the button")
