@@ -1940,6 +1940,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         std::chrono::steady_clock::time_point started{};
         std::shared_ptr<CompileSteps> steps = std::make_shared<CompileSteps>(); // ==== gpu compatibility ====
         bool stand_in = false; // ==== first boot ==== `pending` is the stand-in set (written before it is ready)
+        bool chowder = false; // ==== chowder ==== map_chowder when it started
     } prepared_map;
     // ==== closing ==== (render/game_closing.hpp) a per-map layout's compile whose load was given up (the window closed while it
     // ran): kept here so the renderer's end knows of it (compiling) instead of the load's own future waiting in its destructor
@@ -2229,6 +2230,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         std::array<VkPipeline,mp_count> base{};
         bool stand_in=false;
         std::uint32_t off=0; // map_base_off
+        bool chowder=false;  // map_base_chowder
         VkPipelineLayout layout{};
         VkDescriptorSetLayout descriptors{};
     };
@@ -2980,13 +2982,23 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         return !off && (subgroup.supportedStages & VK_SHADER_STAGE_FRAGMENT_BIT) && (subgroup.supportedOperations & VK_SUBGROUP_FEATURE_VOTE_BIT) &&
                (subgroup.supportedOperations & VK_SUBGROUP_FEATURE_ARITHMETIC_BIT) && (subgroup.supportedOperations & VK_SUBGROUP_FEATURE_QUAD_BIT);
     }
+    // ==== chowder ==== (render/host_sky.hpp) the map shaders this renderer compiles are the Chowder mod's: a load that finds the mod switched turns it
+    // over and has every set again (upload_visual_map, ensure_base_games). map_base_chowder: what the base set was compiled as.
+    bool map_chowder = host_chowder_storage(), map_base_chowder = map_chowder;
+    // The mod's shaders are the same ones with map.frag's s3_chowder (constant_id 12) on, for every set at once.
     std::span<const std::uint32_t> map_world_frag() const {
         static const bool vote = fragment_subgroup_vote();
-        return vote ? std::span<const std::uint32_t>(map_world_frag_spv) : std::span<const std::uint32_t>(map_worldplain_frag_spv);
+        const auto code = vote ? std::span<const std::uint32_t>(map_world_frag_spv) : std::span<const std::uint32_t>(map_worldplain_frag_spv);
+        if (!map_chowder) return code;
+        static const std::vector<std::uint32_t> words = spirv_with_constant_on(code, 12);
+        return words;
     }
     std::span<const std::uint32_t> map_character_frag() const {
         static const bool vote = fragment_subgroup_vote();
-        return vote ? std::span<const std::uint32_t>(map_character_frag_spv) : std::span<const std::uint32_t>(map_characterplain_frag_spv);
+        const auto code = vote ? std::span<const std::uint32_t>(map_character_frag_spv) : std::span<const std::uint32_t>(map_characterplain_frag_spv);
+        if (!map_chowder) return code;
+        static const std::vector<std::uint32_t> words = spirv_with_constant_on(code, 12);
+        return words;
     }
 
     std::uint32_t memory_type(std::uint32_t bits, VkMemoryPropertyFlags wanted) const {
@@ -7071,7 +7083,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         const auto& water = host_lighting().water;
         u.host_ocean[3] = host_lighting().live_reflections && water.shader && water.ocean ? ocean_lift : 0.f; // map.vert lifts the sea to its waterline
         u.host_water[1] = water_reflection_extent.width; u.host_water[2] = water_reflection_extent.height; // the atlas tiles' used corner
-        u.host_water[3] = host_performance_mode() ? 1u : 0u; // ==== performance mode ==== map.frag OFF_PROGRAMS
+        u.host_water[3] = (host_performance_mode() ? 1u : 0u) | // ==== performance mode ==== map.frag OFF_PROGRAMS
+                          (map_chowder && (host_game_renderer() || host_chowder_menu_storage()) ? 2u : 0u); // ==== chowder ==== map.frag s3_chowder_share
         // Water Shader off (HostLighting::Water::shader): no ocean or part; bit 128 keeps the water programs on their own cube maps
         u.host_water[0] = water.shader ? (water.ocean ? 1u : 0u) | (water.shore_foam ? 2u : 0u) | (water.caustics ? 4u : 0u) | (water.glitter ? 8u : 0u) |
                                          (water.whitecaps ? 16u : 0u) | (water.fine_waves ? 32u : 0u) | (water.crest_light ? 64u : 0u)
@@ -10780,13 +10793,18 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         if(!fixed_layout&&map_fixed_slots)std::cout<<"LOADING map layout: "<<actual_slots<<" textures / "<<actual_cubes<<" cubes do not fit the fixed "
                                                      <<map_fixed_slots<<" / "<<map_fixed_cubes<<": per-map layout (its pipelines compile here)\n";
         vkDeviceWaitIdle(device);
+        if(map_chowder!=host_chowder_storage()){ // ==== chowder ==== the mod was switched
+            drop_map_variants(progress);use_map_set(map_base);
+            if(prepared_map.pending.valid())prepared_map.pending.wait(); // (no compile reads the switch while it turns)
+            map_chowder=!map_chowder;
+        }
         // Career districts and the CAS room need different descriptor layouts.
         // Retain both sets of driver-compiled pipelines across round trips.
         if(map_layout&&(map_texture_capacity!=slots||map_cube_capacity!=cube_slots)){
             const auto key=std::pair{map_texture_capacity,map_cube_capacity};
             auto& saved=retained_map_pipelines[key];destroy_retained_map_pipelines(saved);
             drop_map_variants(progress); // (built on this layout; the device is idle)
-            saved={map_base,map_base_stand_in,map_base_off,map_layout,map_set_layout};
+            saved={map_base,map_base_stand_in,map_base_off,map_base_chowder,map_layout,map_set_layout};
             map_base={};map_base_stand_in=false;
             use_map_set(map_base); // (none: the members are this layout's no more)
             map_layout=VK_NULL_HANDLE;map_set_layout=VK_NULL_HANDLE;
@@ -10796,7 +10814,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             const auto cached=retained_map_pipelines.find({slots,cube_slots});
             if(cached!=retained_map_pipelines.end()){
                 const auto p=cached->second;
-                map_base=p.base;map_base_stand_in=p.stand_in;map_base_off=p.off;use_map_set(map_base);
+                map_base=p.base;map_base_stand_in=p.stand_in;map_base_off=p.off;map_base_chowder=p.chowder;use_map_set(map_base);
                 map_layout=p.layout;map_set_layout=p.descriptors;map_texture_capacity=slots;map_cube_capacity=cube_slots;
                 retained_map_pipelines.erase(cached);
             }
@@ -11384,7 +11402,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 while(progress&&prepared_map.pending.wait_for(std::chrono::milliseconds(5))!=std::future_status::ready)load_wait(progress,"the load waits for the start-up set",*prepared_map.steps,waited);
                 const auto ready=prepared_map.pending.get();
                 adopt_map_pipelines(ready,prepared_map.stand_in);
-                map_base_off=prepared_map.stand_in?0u:map_game_bits;
+                map_base_off=prepared_map.stand_in?0u:map_game_bits;map_base_chowder=prepared_map.chowder;
             }
             std::cout<<"LOADING map pipelines from the start-up compile"<<(map_base_stand_in?" (the stand-in set)":"")<<" ("<<(was_ready?"ready":"waited")<<" "
                      <<std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-waited).count()<<" ms, started "
@@ -11407,7 +11425,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             ready=pending.get();
         }else ready=compile();
         adopt_map_pipelines(ready);
-        map_base_off=map_base_want_off;
+        map_base_off=map_base_want_off;map_base_chowder=map_chowder;
         map_texture_capacity=slots;map_cube_capacity=cube_slots;
         start_likely_set(); // ==== fast compile ====
         stage("complete");
@@ -11696,8 +11714,10 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // ==== per-game programs ==== (research/SHADER_LEAN.md 27) a map that needs a game's programs the base set was compiled
     // without (the first map of another game in this run): the wider set from the pipeline cache, else the stand-in set again
     // (the whole one follows behind it in select_map_variant, as at a first boot). Before the map's first frame.
+    // ==== chowder ==== The same when the Chowder mod was switched.
     void ensure_base_games(const std::function<void()>& progress = {}) {
-        if (map_base_stand_in || !map_base[mp_world_opaque] || !(map_base_off & ~map_base_want_off)) return;
+        const bool other_shader = map_base_chowder != map_chowder;
+        if (!map_base[mp_world_opaque] || (!other_shader && (map_base_stand_in || !(map_base_off & ~map_base_want_off)))) return;
         std::array<VkPipeline,mp_count> wider{};
         if (pipeline_cache_control) wider = compile_map_pipelines(map_layout, map_base_want_off, 0, true, false, true);
         const bool stand_in = !wider[mp_world_opaque];
@@ -11715,7 +11735,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             } else wider = compile_map_pipelines(map_layout, 0, 0, false, true);
         }
         auto old = map_base; // (after the wait: a loading frame may have put a finished set in its place)
-        if (stand_in) {
+        if (stand_in && !other_shader) {
             // The skater keeps its own programs meanwhile (the stand-in's plain shading draws hair as thin see-through strands:
             // user 2026-12-15, "when in the skate 2 map the hair is wrong"): the present base set's character pipelines stay. The
             // character shader holds no world program, so no game bit touches it. The stand-in's own go with the old world ones.
@@ -11724,10 +11744,10 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 if (old[i] && wider[i]) std::swap(wider[i], old[i]);
         }
         vkDeviceWaitIdle(device);
-        map_base = wider; map_base_stand_in = stand_in; map_base_off = stand_in ? 0u : map_base_want_off;
+        map_base = wider; map_base_stand_in = stand_in; map_base_off = stand_in ? 0u : map_base_want_off; map_base_chowder = map_chowder;
         use_map_set(map_base);
         for (const auto pipeline : old) destroy_map_pipeline(pipeline);
-        std::cout << "LOADING map pipelines: this map needs another game's programs: "
+        std::cout << "LOADING map pipelines: " << (other_shader ? "the Chowder mod was switched: " : "this map needs another game's programs: ")
                   << (stand_in ? "the stand-in set until the wider base set is compiled" : "the wider base set from the pipeline cache") << '\n';
     }
     void adopt_map_pipelines(const std::array<VkPipeline,mp_count>& ready,bool stand_in=false) {
@@ -11885,7 +11905,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     std::optional<std::deque<MapSetRecipe>> map_later;
     bool start_later_set() {
         static const bool hidden_too = perf_env("SKATE3_COMPILE_AHEAD") == "1"; // (HOST measurement: in a --hidden run too)
-        if (!(compile_cuts & cut_later) || !(options.compile_ahead || hidden_too) || shader_safe_mode || !pipeline_libraries || !pipeline_cache_control ||
+        if (map_chowder || !(compile_cuts & cut_later) || !(options.compile_ahead || hidden_too) || shader_safe_mode || !pipeline_libraries || !pipeline_cache_control ||
             map_texture_capacity != map_fixed_slots || map_cube_capacity != map_fixed_cubes || (frame_off & 262144u)) return false; // (Performance Mode: the start-up set is its look)
         if (!map_later) {
             map_later.emplace();
@@ -12810,6 +12830,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     void start_map_pipelines() {
         if (!prepared_map.layout || prepared_map.pending.valid()) return;
         prepared_map.started = std::chrono::steady_clock::now();
+        prepared_map.chowder = map_chowder;
         shader_log("start: the start-up set (the whole base set from the cache, else the stand-in set)" + shader_log_memory()); // ==== shader log ====
         shader_beat = prepared_map.started;
         prepared_map.pending = std::async(std::launch::async, [this, layout = prepared_map.layout] {

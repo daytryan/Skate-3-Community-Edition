@@ -3570,12 +3570,13 @@ static bool trick_packs_on(const std::map<std::string,bool>& launcher){
     if(const auto s=g_session_mods.find("trick-packs");s!=g_session_mods.end())return s->second;
     if(const auto l=launcher.find("trick-packs");l!=launcher.end())return l->second;
     return true;}
-// ==== mirrored world ==== the Mirrored World pack's switch as a map load needs it, before the mod manager: this launch's choice, else
-// --mod, else as the last game left it
-static bool mirrored_world_on(const std::map<std::string,bool>& launcher){
-    if(const auto s=g_session_mods.find(viewer::mirrored_world::mod_id);s!=g_session_mods.end())return s->second;
-    if(const auto l=launcher.find(viewer::mirrored_world::mod_id);l!=launcher.end())return l->second;
-    return viewer::mirrored_world::saved_on("local");}
+// ==== mirrored world ==== ==== chowder ==== a plugin mod's switch as a map load needs it, before the mod manager: this launch's choice, else --mod,
+// else as the last game left it; and only while its pack is installed
+static bool plugin_mod_on(const char* id,const std::map<std::string,bool>& launcher,const std::vector<std::filesystem::path>& plugin_dirs){
+    const auto s=g_session_mods.find(id);const auto l=launcher.find(id);
+    if(!(s!=g_session_mods.end()?s->second:l!=launcher.end()?l->second:viewer::mirrored_world::saved_on("local",id)))return false;
+    const auto& packs=viewer::plugins::load(viewer::plugins::roots(plugin_dirs,playtest_layout::executable_path().parent_path()),"local");
+    return std::any_of(packs.begin(),packs.end(),[&](const auto& p){return p->id==id;});}
 // ==== custom logos off ==== the Custom Logos mod's switch at the start of the game: the player's skater is built before the first scene brings
 // the mod manager up. The last word of config.ini, --mod and --mods, else as the last game left it.
 static bool custom_logos_on(const std::vector<std::string>& arguments){
@@ -5591,6 +5592,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         // ==== performance mode ==== this launch's choice (the Video Settings row's, else config.ini / --performance-mode), for the
         // renderer (render/host_sky.hpp: the retail look and its cheaper passes)
         render::set_host_performance_mode(g_session_performance_mode.value_or(performance_mode));
+        const bool chowder=plugin_mod_on("chowder",mod_launcher,plugin_dirs); // ==== chowder ==== for this whole map load, as Mirrored World
+        render::set_host_chowder(chowder,scene_picker);
+        if(chowder)std::cout<<"CHOWDER on\n";
         // ... and its anti-aliasing: none. The sample count is the renderer's from its start (every scene pipeline is built for it), so
         // a choice made in the Video Settings row reaches it at the next start; the rest of the mode switches at once.
         std::uint32_t msaa_setting=options.msaa_samples; // ==== video settings ==== what the Anti-Aliasing row shows once the mode is off
@@ -6959,9 +6963,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             if(demo_play_path){
                 try{return mirrored_world_demo(replay::demo::read(*demo_play_path,true).header);}catch(const std::exception&){return false;}}
             if(g_demo_open_on_arrival)return g_demo_open_mirrored;
-            if(scene_picker||!mirrored_world_on(mod_launcher)||online_play::Session::instance().in_game()||online_play::Session::instance().joining())return false;
-            const auto& packs=viewer::plugins::load(viewer::plugins::roots(plugin_dirs,playtest_layout::executable_path().parent_path()),"local");
-            return std::any_of(packs.begin(),packs.end(),[](const auto& p){return p->id==viewer::mirrored_world::mod_id;});}();
+            return !scene_picker&&!online_play::Session::instance().in_game()&&!online_play::Session::instance().joining()&&
+                   plugin_mod_on(viewer::mirrored_world::mod_id,mod_launcher,plugin_dirs);}();
         options.mirror_world=mirror_world;
         viewer::audio::mirrored_sides=mirror_world;
         if(mirror_world)std::cout<<"MIRRORED_WORLD on\n";
@@ -22776,13 +22779,19 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     next_map=request;carried_loader=std::move(menu);
                     std::cout<<"MIRRORED_WORLD "<<(mirror_world?"off":"on")<<": the map again on the spot\n";break;
                 }
-                if(logos_reload&&mirror_free){ // ==== custom logos off ==== the player's skater could not be swapped in place
+                // ==== chowder ==== its switch turned: other shaders, which a map load compiles behind its loading screen
+                const bool chowder_wanted=mod_manager.is_running("chowder");
+                static std::optional<bool> chowder_asked; // (asked once, as mirror_asked)
+                if(chowder_wanted==chowder)chowder_asked.reset();
+                const bool chowder_turned=chowder_wanted!=chowder&&chowder_asked!=chowder_wanted;
+                if((logos_reload||chowder_turned)&&mirror_free){ // ==== custom logos off ==== the player's skater could not be swapped in place
+                    if(chowder_turned)chowder_asked=chowder_wanted;
                     const auto spot=skater_spot();std::ostringstream at;at<<spot[3][0]<<','<<spot[3][1]<<','<<spot[3][2];
                     carried_window=viewer.share_window();carried_renderer=viewer.share_renderer();
                     MapTravelRequest request{};request.physics_mode=gs::physics_mode_key(physics_mode);request.spawn_at=at.str();
                     request.spawn_yaw=std::to_string(std::atan2(spot[2][0],spot[2][2])*57.29578f);
                     next_map=request;carried_loader=std::move(menu);
-                    std::cout<<"CUSTOM_LOGOS the map again on the spot, with the skater built again\n";break;
+                    std::cout<<(chowder_turned?"CHOWDER switched: the map again on the spot\n":"CUSTOM_LOGOS the map again on the spot, with the skater built again\n");break;
                 }
                 // ==== pause submenus ==== Game Settings > Play Mode: TU3 re-applies the player's attributes at once (0x8260DE60), and so
                 // does the port once the menu closes (user 2026-12-18: "changing difficulty reloads the world"): the mode-keyed settings the

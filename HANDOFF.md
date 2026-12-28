@@ -47,6 +47,26 @@ PARTY PLAY VIDEOS START AT THE LAST RETRY (2026-12-28, MERGED into CE main (user
 - Checked with real renders: two clips, the short video against the whole one, the same picture by picture except the first 10 frames (the attempt before fades out).
 - NOT checked: a clip on a Skate 1 or 2 map, and any game but Session Spot (no such marked clip here).
 
+CHOWDER MOD: THE TEXTURES STAND STILL ON THE SCREEN (2026-12-28, MERGED into CE main (user: "merge it into main when the tests pass"), not pushed; branch
+  `chowder`, worktree `.CLAUDE WORKSPACES\skate3-ce-chowder`,
+  side session of the Main Session; user: "chowder mod, basically instead of using skate 3s normal uv coords everything uses camera coords so it looks
+  like the cartoon chowder where the camera doesnt follow the textures", "it should be a sce mod btw").
+- `Chowder.sce` (`plugins/chowder`: the switch alone, off as it comes; the user's own picture as its thumbnail). The look is `renderer/shaders/map.frag`
+  `s3_chowder`, constant_id 12: the world's colours, normal and gloss maps by the pixel's place, a skater's colours alone (folds and muscles are shape);
+  alpha, baked light and shadows at the surface's own coordinates. The sky, lamp glows, reflection cubes, Edit Skater and photos stay normal.
+- Size (user: "make a a change that takes into a account skate 3s scaling on the UVS so it still scaled properly"): `s3_chowder_at` reads from each
+  fetch's gradients how often a metre of the surface repeats the picture, across and up, and draws it so with 4 m to the height of the screen, never
+  larger than the screen. It is the same from every side and distance, so the pattern stands still. In steps (1/2 a power of two; characters a whole
+  one, both ways alike), as the raw value shakes; the pixel's step comes from its depth, `world_position` is too coarse far out.
+- With the mod off the game's own trimmer drops the code before the driver sees it. Switching it loads the map again on the spot, as Mirrored World.
+  With it on the later maps' shader sets are not compiled ahead.
+- Checked: ctest 303 / 303 with Skate 1's and Skate 2's data, 305 / 305 joined with team mode (`spirv_trim` counts the mod's lookups: none without it). Mod off against main's own
+  shaders, tick-paced stills: 0 px in University, Performance Mode, San Vanelona (Skate 1 and Skate 2). Seen on in hidden runs: University, DownTown,
+  Industrial, both San Vanelonas, Skate It's Barcelona, Zen Plaza, Performance Mode (the scale itself: University, DownTown, Skate 2). Switched on
+  and off in the Mods menu: the map loads again on the spot.
+- Known: a face is patchy from the front (its picture is read from the screen too; the user was told).
+- NOT checked: played by hand, online, the Replay Editor, a rendered video, an AMD or Intel card, frame time with the mod on.
+
 A CHALLENGE'S MESSAGES AS SKATE 3 SHOWS THEM: THE GLOWING BANNER, THE SOUNDS, SINGLE-PLAYER CHALLENGES TOO (2026-12-28, MERGED into CE main 9967b691 (user: "Merge
   it"), not pushed; branch `message-lines`, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`, online session; user: "Fix them too", on the messages in career
   challenges and skate 3 cpp's Party Play).

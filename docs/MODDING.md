@@ -1105,6 +1105,19 @@ sound comes from, Skate 1, Skate 2, Skate It, custom maps and your park. Good to
 - A demo or video recorded in it plays in it, with or without the pack. Export to Blender writes the normal world and a mirrored skater.
 - The Challenge Map's pictures are the normal ones. Everybody else is part of the world, so the other skaters are mirrored too.
 
+## Chowder (`chowder`, Chowder.sce)
+
+The look of the cartoon Chowder: the patterns stand still on your screen while everything moves through them. Your skater, your board, the
+ground, the houses and the trees take their colours from where they are on the screen, not from their own shape. A plugin (above), off as it
+comes: with `Chowder.sce` installed, switch it on at Game Settings > Mods > Chowder. When you close the menu the map loads again where you
+stand (the first time it compiles its own shaders). In a challenge or Party Play it waits until you leave.
+
+- A pattern keeps the size the game gives it: paving stays paving, a big wall picture stays big (four metres of the world to the height of the
+  screen, near or far).
+- Light, shadows, folds in clothes and the shapes of fences, leaves and hair stay where they are. The sky, the glow of lamps, the menus and the HUD stay normal,
+  and so do Edit Skater and the photos.
+- Only you see it. It works online, in the Replay Editor and in rendered videos, on every map, and changes nothing in how the game plays.
+
 ## First Person Bhop (`first-person-bhop`, Bhop.sce)
 
 A fun mod, a plugin (above): with `Bhop.sce` installed, Game Settings > Mods > First Person Bhop. Switch it on and you leave your board and
@@ -1220,7 +1233,8 @@ version of the game drops them the next time it saves your skater.
   main.cpp, `ModManager::add_pack_mod`), `launcher/backend/plugins.py` + `plugin_signing.py`, `tools/sign_plugin.py`, launcher
   `tests/test_plugins.py`, ctest `mods_builtin`, `research/modding/PLUGINS.md`. First Person Bhop: `plugins/bhop` (ctest `bhop_movement`),
   `research/modding/FIRST_PERSON_BHOP.md`. Mirrored World: `plugins/mirrored-world` (the switch), `tools/deck_viewer/mirror_world.hpp`
-  (how it works), `assets::mirror_model`, the renderer's `record_flip`, ctest `mirror_world`.
+  (how it works), `assets::mirror_model`, the renderer's `record_flip`, ctest `mirror_world`. Chowder: `plugins/chowder` (the switch),
+  `renderer/shaders/map.frag` `s3_chowder` (the look), ctest `spirv_trim`.
 - Custom cosmetics: `assets/include/skate3/assets/custom_cosmetics.hpp` (the game), `launcher/backend/cosmetics.py` (the
   launcher), ctest `custom_cosmetics`, launcher `tests/test_cosmetics.py`, `research/modding/CUSTOM_COSMETICS.md`. A new alias
   goes in both alias lists (a launcher test keeps them equal) and the table in the research note.
