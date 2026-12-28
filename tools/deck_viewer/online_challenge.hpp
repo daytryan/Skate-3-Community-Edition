@@ -495,7 +495,6 @@ public:
             for (auto& s : seats_) s.coder = net::FactsCoder(scope_); // ==== online facts ==== the round's scope
             local_coder_ = net::FactsCoder(scope_);
             local_ = local;
-            own_run_from(0);
             volumes_.clear();
             for (const char* f : {"SpotVolumes", "TurnBasedStartVolume", "ScoringBoundary", "ChallengeBoundary"})
                 if (const auto v = self_->field(f)) {
@@ -728,7 +727,10 @@ public:
     }
     const std::string& player_name_of(int index) const { return seats_[static_cast<std::size_t>(index)].name; }
 
-    std::vector<OutFacts> take_outgoing() { return std::exchange(outgoing_, {}); }
+    std::vector<OutFacts> take_outgoing() {
+        if (!runtime_) looked_ = std::chrono::steady_clock::now(); // ==== round pace ==== (every frame: a freeze as the round starts counts as lost)
+        return std::exchange(outgoing_, {});
+    }
     // Once per sync point the script reached (Online.OnlineChallengeRoundSyncPoint): its round, for the server. The round
     // waits there until the server says every game arrived (sync_released).
     std::optional<std::uint32_t> take_sync_point() {
@@ -769,6 +771,8 @@ public:
     // One simulation tick of the local game: its skater's facts go out while it paces, and the round runs every tick
     // whose facts are in (at most four, catching up).
     void sim_tick(const party_play::Tick& t) {
+        const auto now = std::chrono::steady_clock::now(); // ==== round pace ====
+        own_pace_.tick(std::chrono::duration<double>(now - std::exchange(looked_, now)).count());
         if (!runtime_ || stopped_) return;
         ++sim_count_; // the test aid's clock (turn_trick)
         if (pinned_) unpinned_ticks_ = -1;
@@ -805,7 +809,7 @@ public:
             // HOST: a game that fell behind the others (a hitch, a slower clock) would hold every later tick back by that
             // much for the rest of the round, so it catches up: while every other pacing player's facts are well past its
             // own, its skater stands for one more tick (the same facts without their events).
-            for (int extra = 0; extra < 3 && behind(); ++extra) produce(net::standing_frame(shared));
+            for (int extra = 0; extra < 3 && behind() && own_pace_.hurry(); ++extra) produce(net::standing_frame(shared));
         }
         int ran = 0;
         while (ran < 4 && !sync_round_ && next_tick()) ++ran;
@@ -1362,8 +1366,7 @@ private:
         }
         ++syncs_;
         const std::uint32_t base = syncs_ << 20;
-        processed_ = base;
-        own_run_from(base);
+        processed_ = produced_ = base;
         local_frames_.clear();
         local_notes_.clear();
         for (auto& s : seats_) {
@@ -1525,14 +1528,8 @@ private:
         local_frames_[produced_] = shared;
         ++produced_;
     }
-    // This game's own facts go on from `tick` (a new run).
-    void own_run_from(std::uint32_t tick) {
-        produced_ = run_from_ = tick;
-        run_began_ = std::chrono::steady_clock::now();
-    }
-    // Whether every other pacing player's facts run eight ticks or more past this game's own, and it lost that much (may_hurry).
+    // Whether every other pacing player's facts run eight ticks or more past this game's own.
     bool behind() const {
-        if (!may_hurry(produced_ - run_from_, std::chrono::duration<double>(std::chrono::steady_clock::now() - run_began_).count())) return false;
         bool any = false;
         for (int i = 0; i < player_count(); ++i) {
             const Seat& s = seats_[static_cast<std::size_t>(i)];
@@ -1747,7 +1744,7 @@ private:
                                   (i == local_ ? ", " + std::to_string(produced_ - std::min(produced_, processed_)) + " sent ahead" : std::string()));
                 ++seats_[static_cast<std::size_t>(i)].stint;
                 if (i == local_) {
-                    own_run_from(processed_);
+                    produced_ = processed_;
                     local_frames_.clear();
                     local_notes_.clear();
                     for (NisLog& entry : nis_log_) entry.sent = false; // what a dropped tick's facts announced goes out again with the new run's
@@ -2047,9 +2044,9 @@ private:
     std::map<std::uint8_t, std::int32_t> pending_votes_; // votes to send until a consumed note carries them
     std::uint8_t contributors_ = 0xff;
     std::uint32_t processed_ = 0, produced_ = 0, syncs_ = 0;
-    // ==== round pace ==== the first tick of this game's run and when it began (behind), and who holds the round (take_held_by)
-    std::uint32_t run_from_ = 0;
-    std::chrono::steady_clock::time_point run_began_{};
+    // ==== round pace ==== what this game may make up, the time of its last tick (or frame before the round), and who holds the round (take_held_by)
+    OwnPace own_pace_;
+    std::chrono::steady_clock::time_point looked_ = std::chrono::steady_clock::now();
     std::optional<std::pair<int, std::uint32_t>> held_by_;
     std::optional<std::uint32_t> sync_round_; // the sync point this game waits at
     std::string sync_location_;               // its location (each game's skater goes to its spawn point there when released)

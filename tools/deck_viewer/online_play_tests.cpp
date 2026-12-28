@@ -262,16 +262,25 @@ void round_pace_tests() {
     FactsOrder order;
     check(order.next(1, 10, false) && !order.next(1, 10, false) && !order.next(1, 9, false) && !order.next(0, 500, false) && order.next(1, 11, false), "a tick sent twice, an earlier one and an ended run's are not");
     check(order.next(1, 12, true) && !order.next(1, 13, false) && !order.next(1, 13, true) && order.next(1, second, false), "nor one after the last before a sync point");
-    const auto ran = [](double lost, double speed) { // the ticks a game makes in a minute that is told all the time that the others are ahead
-        std::uint32_t made = 0;
-        for (int frame = 0; frame < 3600; ++frame) {
-            const double now = frame / 60.;
-            if (now >= lost && speed * frame >= 1.) ++made;
-            for (int extra = 0; now >= lost && extra < 3 && may_hurry(made, now); ++extra) ++made;
+    const auto ran = [](double hung, int fps) { // the ticks a game makes in a minute that is told all the time that the others are ahead
+        OwnPace pace;
+        int made = 0;
+        double last = 0.;
+        for (int frame = 1; frame <= 60 * fps; ++frame) {
+            const double now = double(frame) / fps;
+            if (now < hung) continue;
+            for (int step = 0; step < 60 / fps; ++step) {
+                pace.tick(now - std::exchange(last, now));
+                ++made;
+                for (int extra = 0; extra < 3 && pace.hurry(); ++extra) ++made;
+            }
         }
         return made;
     };
-    check(ran(0., 1.) <= 3903 && ran(20., 1.) >= 3600, "nobody's word makes a minute more than 65 seconds long, and a game that hung for twenty seconds catches up");
+    for (const int fps : {60, 30, 20, 10}) {
+        check(ran(0., fps) <= 4090, "nobody's word makes a minute more than 68 seconds long");
+        check(ran(20., fps) >= 3600 && ran(20., fps) <= 4090, "a game that hung for twenty seconds, before the round or in it, catches up");
+    }
 }
 
 // ==== custom textures ==== a player whose custom things are switched off is not asked for them; switched on again, they are asked for.

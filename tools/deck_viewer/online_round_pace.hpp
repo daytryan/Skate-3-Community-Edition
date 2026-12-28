@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // ==== round pace ==== What a round believes of the other players' games (online_challenge.hpp), so that one that sends what no true game
 // does neither rushes nor splits it.
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -24,7 +25,18 @@ private:
     bool waits_ = false; // the newest one said it waits at a sync point
 };
 
-// Whether a game that is behind the others may hurry, with `made` ticks made in the `seconds` since its run began: it makes up what it lost
-// (a hitch, a slower clock) and two seconds the others may have begun before it. Their word alone never runs a round faster than Online
-// Speed does (61.5 ticks a second).
-inline bool may_hurry(std::uint32_t made, double seconds) { return made < seconds * 63. + 120.; }
+// How many ticks a game that is behind the others may make up: what its own clock lost (a hitch, a freeze as the round starts, a slower
+// clock) and five seconds the others may have begun before it, which come back at three ticks a second. So their word alone never runs a
+// round faster than about Online Speed does (61.5 ticks a second).
+class OwnPace {
+public:
+    void tick(double seconds) { // a tick of its own, this long after the one before it
+        lost_ += seconds * 60. - 1.; // (below zero too: of a slow frame's ticks the first has all of its time)
+        if (lost_ < kSpare) lost_ = std::clamp(lost_ + seconds * 3., -60., kSpare);
+    }
+    bool hurry() { return lost_ >= 1. && (--lost_, true); } // one more?
+
+private:
+    static constexpr double kSpare = 300.;
+    double lost_ = kSpare;
+};
