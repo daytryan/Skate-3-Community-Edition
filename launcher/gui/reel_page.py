@@ -14,7 +14,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QButtonGroup, QComboBox, QFileDi
                              QLineEdit, QListView, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                              QWidget)
 
-from backend import reel
+from backend import hotkeys, reel
 from backend.errors import LauncherError
 from .icons import icon
 from .widgets import start_hidden_game
@@ -53,6 +53,11 @@ def segments(name: str, *texts: str) -> tuple[QFrame, list[QPushButton]]:
     return box, made
 
 
+ABOUT = ("Your demos (F9 / F10 in the game) and saved replays (the Replay Editor's Save Replay), newest first, as the game's "
+         "Create > skate.Reel > My Replays shows them. Demos have the red dot. Export a demo to share it, rename or remove one "
+         "(to the Recycle Bin), or render one to a video: the game draws it out of sight into gamedata\\videos.")
+
+
 class ReelPage(QWidget):
     def __init__(self, executable: Callable[[], str], work: Path, view: str = "list", save_view: Callable[[str], None] = lambda view: None):
         super().__init__()
@@ -63,9 +68,7 @@ class ReelPage(QWidget):
         self.last_folder = Path.home()
         layout = QVBoxLayout(self); layout.setContentsMargins(30, 26, 30, 26); layout.setSpacing(8)
         title = QLabel("Reel"); title.setStyleSheet("font-size: 22px; font-weight: 700;")
-        about = QLabel("Your demos (F9 / F10 in the game) and saved replays (the Replay Editor's Save Replay), newest first, as the game's "
-                       "Create > skate.Reel > My Replays shows them. Demos have the red dot. Export a demo to share it, rename or remove one "
-                       "(to the Recycle Bin), or render one to a video: the game draws it out of sight into gamedata\\videos.")
+        self.about = about = QLabel(ABOUT)
         about.setWordWrap(True); about.setObjectName("settingDescription")
         layout.addWidget(title); layout.addWidget(about); layout.addSpacing(8)
         # ==== filters ==== (user, 2026-12-26: "add a grid view and a way to only show pbs, add a search and also if you in all reels then
@@ -114,6 +117,7 @@ class ReelPage(QWidget):
 
     def refresh(self) -> None:
         selected = self._selected().path if self._selected() else None
+        keys = hotkeys.of_game(self.executable()); self.about.setText(hotkeys.in_text(ABOUT, keys))
         self.list.clear(); self.grid.clear()
         self.items = items = reel.list_items(*reel.folders(Path(self.executable()))[:2]) if self.executable() else []
         for entry in items:
@@ -128,7 +132,7 @@ class ReelPage(QWidget):
             card.setData(Qt.UserRole, entry); card.setToolTip(row.toolTip(0)); card.setSizeHint(CARD); self.grid.addItem(card)
         self._pick(selected)
         if not items and not self.status.text():
-            self.status.setText("No demos or saved replays yet: press F9 / F10 while skating, or Save Replay in the Replay Editor.")
+            self.status.setText(hotkeys.in_text("No demos or saved replays yet: press F9 / F10 while skating, or Save Replay in the Replay Editor.", keys))
         self._filter()
 
     def set_view(self, view: str, save: bool = True) -> None:

@@ -9,7 +9,7 @@ from PyQt5.QtGui import QCloseEvent, QDesktopServices, QIcon, QImageReader, QMou
 from PyQt5.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListView,
                              QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressDialog, QPushButton, QSizePolicy, QStyle, QVBoxLayout, QWidget)
 
-from backend import cosmetics
+from backend import cosmetics, hotkeys
 from backend.cosmetics import COSMETICS_TYPE
 from backend.replay_fx import REPLAY_FX_TYPE, summary_of as replay_fx_summary
 from backend.tas import TAS_TYPE
@@ -1074,8 +1074,11 @@ class MainWindow(QMainWindow):
             settings = GameSettings(path).load()
         except OSError:
             return []
-        return [m for section in settings.sections if section.name.lower() == "mods" for m in section.settings
+        mods = [m for section in settings.sections if section.name.lower() == "mods" for m in section.settings
                 if m.kind == "switch" and m.key not in UNLISTED_BUILTIN_MODS]
+        keys = hotkeys.of_config(settings)
+        for mod in mods: mod.description = hotkeys.in_text(mod.description, keys)
+        return mods
 
     def _builtin_blocked(self, mod) -> str:
         """Why a game mod is greyed out here as in the game (Game Settings > Mods: "Weather (Needs Weather Pack)"), its switch left

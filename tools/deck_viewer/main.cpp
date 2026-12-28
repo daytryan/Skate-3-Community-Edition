@@ -54,6 +54,7 @@
 #include "hdr_settings.hpp" // ==== hdr ====
 #include "video_settings.hpp" // ==== video settings ====
 #include "other_settings.hpp" // ==== Game Settings > Mods > Other ==== the rows' widgets and value lists
+#include "skate3/assets/hotkeys.hpp" // ==== hotkeys ==== the keys of play the player can change (config.ini hotkeys)
 #include "playtest_config.hpp" // ==== playtest ==== config.ini (max_fps, online_speed, [dev] online_speed_percent / debug_camera)
 #include "playtest_layout.hpp" // ==== iso playtest ==== skate 3.exe + gamedata (the ISO, the DLC packages), the packed files
 static bool open_controller_settings(const std::filesystem::path& input_configs,bool dry_run=false); // ==== iso playtest ==== F8 / -controller (end of file)
@@ -3610,9 +3611,9 @@ static viewer::CustomMapSettings custom_map_list_settings(const std::filesystem:
     viewer::CustomMapSettings out;out.blender=blender;
     out.log=[](const std::string& line){std::cout<<line<<std::endl;};
     return out;}
-// ==== exposure ==== True when a Keyboard-handler player of the active RPCS3 input config binds the Up or Down arrow (RPCS3's keyboard
-// default puts the D-pad there): the arrows are that player's pad, so the exposure keys stay off.
-bool keyboard_pad_uses_arrows(const skate3::input::pad::Manager& pads) {
+// ==== exposure ==== True when a Keyboard-handler player of the active RPCS3 input config binds one of the brightness keys (RPCS3's
+// keyboard default puts the D-pad on the arrows): they are that player's pad, so the exposure keys stay off.
+bool keyboard_pad_uses_exposure_keys(const skate3::input::pad::Manager& pads) {
     namespace pad = skate3::input::pad;
     if (pads.automatic()) return false; // no yml: XInput / PS pads only, the keyboard drives no pad
     for (std::size_t slot = 0; slot < pad::game_slots; ++slot) {
@@ -3622,7 +3623,7 @@ bool keyboard_pad_uses_arrows(const skate3::input::pad::Manager& pads) {
             const auto* member = std::get_if<std::string pad::PadConfig::*>(&field.member);
             if (!field.is_button || !member) continue;
             for (const auto& combo : pad::split_buttons(player.config.*(*member)))
-                for (const auto& name : combo) if (name == "Up" || name == "Down") return true;
+                for (const auto& name : combo) if (name == assets::hotkey_name(assets::Hotkey::brighter) || name == assets::hotkey_name(assets::Hotkey::darker)) return true;
         }
     }
     return false;
@@ -4541,6 +4542,10 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 if(config.input_delay_ms)input_delay_ms=*config.input_delay_ms; // ==== input delay ==== [dev]
                 if(config.pad_poll_hz)pad_poll_hz=*config.pad_poll_hz; // ==== pad poll rate ==== [dev]
                 if(config.startup_sequence)startup_sequence=*config.startup_sequence; // ==== startup sequence ==== [dev]
+                if(static bool hotkeys_read=false;!std::exchange(hotkeys_read,true)&&config.hotkeys){ // ==== hotkeys ==== once a run: the mods' texts that name a key are made once
+                    namespace pad=skate3::input::pad;const auto& keyboard=pad::key_table(pad::Handler::keyboard);
+                    assets::hotkeys()=assets::parse_hotkeys(*config.hotkeys,[&](const std::string& name){
+                        const int at=pad::find_key(keyboard,name);return at<0?0:static_cast<int>(keyboard.keys[static_cast<std::size_t>(at)].native);});}
 #if defined(SKATE3_HAS_MISSIONS)
                 if(config.last_run_window){skate3::missions::set_last_run_window(*config.last_run_window); // ==== QOL: the last run's two seconds ==== [dev], hidden
                     std::cout<<"LAST_RUN_WINDOW "<<(*config.last_run_window?"on":"off: a Spot Battle's last run ends at once (TU3's rule)")<<" ([dev] last_run_window)\n";}
@@ -17187,7 +17192,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
 #if defined(SKATE3_HAS_MISSIONS)
             if(mission_host&&mission_host->active_mission()){taint("a challenge ran");return;}
 #endif
-            if(v10_bounce_pop!=history_v10_start){taint("the 1.0 bounce pop was switched (F5)");return;}
+            if(v10_bounce_pop!=history_v10_start){taint("the 1.0 bounce pop was switched");return;}
             if(physics_mode!=history_physics_start){taint("the Play Mode changed (the header has the start's)");return;} // ==== play mode ====
             if(quick_change_applied!=history_quick_change_start){taint("the riding set-up changed (Quick Change)");return;} // ==== quick change ==== (the header has the start's)
             if(lw_settings_text(lw_settings_now())!=lw_settings_text(history_lw_start)){taint("the pedestrian / traffic / AI skater settings or a cheat changed");return;}
@@ -19314,6 +19319,18 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             // frame: the keys are letters, so a keyboard-driven pad holds nothing (X is its A) and the game's own keys (exposure, the
             // vote's 1..4, Enter) are not read.
             const bool online_chat_keys=menu&&(menu->chat_typing()||menu->typing());
+            // ==== hotkeys ==== (assets/hotkeys.hpp) A key the player chose that is no F key types or steers something elsewhere, so it works in
+            // play only: not over a menu, a text box, the Replay Editor or an editor's window. The F keys and the defaults work where they did.
+            const auto hotkey_is_f=[](int key){return key>=VK_F1&&key<=VK_F24;};
+            const auto hotkey_works=[&](assets::Hotkey h){
+                const int key=assets::hotkey_key(h);
+                return hotkey_is_f(key)||key==assets::default_hotkeys()[static_cast<std::size_t>(h)].key
+                    ||!(menu&&(menu->chat_typing()||menu->typing()||menu->active()||menu->freeskate_open()||menu->replay_active()))&&!tas_screen.captures_keys()
+                       &&!realistic_screen.typing()&&assets::lamp_editor_panel().title.empty()&&!assets::hud_editor_view().open;};
+            const auto hotkey_down=[&](assets::Hotkey h){return viewer.key_down(assets::hotkey_key(h))&&hotkey_works(h);};
+            const auto hotkey_pressed=[&](assets::Hotkey h){return viewer.key_pressed(assets::hotkey_key(h))&&hotkey_works(h);};
+            // an F key's press is kept until it is read (a frame that skips the reader loses none); another key's is not: it may have been typed
+            const auto hotkey_taken=[&](assets::Hotkey h){const int key=assets::hotkey_key(h);return hotkey_is_f(key)?viewer.take_key_press(key):hotkey_pressed(h);};
             {static auto log_flushed=now; // the log on disk every second (a game that crashes, or is closed on a hang, keeps it)
              if(now-log_flushed>=std::chrono::seconds(1)){log_flushed=now;std::cout.flush();}}
             if(skate3::render::verbose_log()){ // ==== verbose log ====
@@ -19529,7 +19546,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
               // + 0.15 m) and leaves the camera at once (HOST: TU3's message waits for the game to resume). F2 again goes back
               // without moving. While it flies, the rest of the frame (menus, marker, skater) sees a neutral pad.
                 const bool menu_up=menu&&(menu->active()||menu->freeskate_open());
-                if(viewer.key_pressed(VK_F8))open_controller_settings(input_configs_dir); // ==== iso playtest ==== F8: the controller settings window
+                if(hotkey_pressed(assets::Hotkey::frame_cap))viewer.toggle_frame_cap();
+                if(hotkey_pressed(assets::Hotkey::controller_setup))open_controller_settings(input_configs_dir); // ==== iso playtest ==== F8: the controller settings window
                 { // ==== demo files v2 ==== F9: a clip starts here, F9 again saves it; F10: the last two minutes (the replay buffer). Both are
                   // instant: the run's history holds every tick since the load (no restart, the game goes on as it is).
                     finish_saves(false); // a clip written on its worker: its notice once it is on disk
@@ -19547,8 +19565,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     }
                     // (take_key_press: kept until read, so a press on a frame that skips this block is not lost; F10 on a window
                     // procedure that did not hand it to the system menu: viewer/src/win32_window.cpp)
-                    const bool f9=viewer.take_key_press(VK_F9)||(demo_start_at&&viewer.presented_frames()==*demo_start_at);
-                    const bool f10=viewer.take_key_press(VK_F10)||(demo_buffer_at&&viewer.presented_frames()==*demo_buffer_at);
+                    const bool f9=hotkey_taken(assets::Hotkey::record_clip)||(demo_start_at&&viewer.presented_frames()==*demo_start_at);
+                    const bool f10=hotkey_taken(assets::Hotkey::save_last_run)||(demo_buffer_at&&viewer.presented_frames()==*demo_buffer_at);
                     if(f9||f10)std::cout<<"DEMO "<<(f10?"F10":"F9")<<" pressed: "<<(history.on()?"history on, ":"history OFF, ")<<history.ticks()<<" ticks"
                                          <<(demo_file?", a demo is playing (nothing saved)":"")<<(scene_picker?", a scene is open (nothing saved)":"")<<'\n'; // (so a press that saved nothing says why)
                     if((f9||f10)&&!demo_file&&!scene_picker){
@@ -19593,7 +19611,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         if(const auto last=challenge_run.pick(history.ticks()))want=std::max(want,std::clamp<std::uint64_t>((history.ticks()-last->first+120+599)/600*600,kKeep,kLongest));
                         auto& recorder=menu->replay_editor().recorder;if(recorder.capacity()!=want)recorder.set_capacity(static_cast<std::size_t>(want));}
                 }
-                if(viewer.key_pressed(VK_F5)){ // ==== v10 bounce pop ==== F5: the 1.0 KnownAir dismount on / off (research/V10_BOUNCE_POP.md)
+                if(hotkey_pressed(assets::Hotkey::bounce_pop)){ // ==== v10 bounce pop ==== F5: the 1.0 KnownAir dismount on / off (research/V10_BOUNCE_POP.md)
                     if(!demo_play_path)v10_bounce_pop=!v10_bounce_pop; // ==== demo files ==== a played demo's set-up is its header's (a history notes the switch)
                     std::cout<<"V10_BOUNCE_POP "<<(v10_bounce_pop?"on (1.0 KnownAir dismount)":"off (TU3)")<<" (F5)\n";
                 }
@@ -19727,7 +19745,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         if(menu&&menu->holds_game())menu->toggle(); // back to the game (the front end pops all at once), the window over it
                         realistic_screen.open();
                     }
-                    if(viewer.take_key_press(VK_F12)&&!replay_up&&!tas_screen.is_open()){
+                    if(hotkey_taken(assets::Hotkey::realistic_window)&&!replay_up&&!tas_screen.is_open()){
                         if(realistic_screen.is_open())realistic_screen.close();
                         else{if(menu&&menu->holds_game())menu->toggle();realistic_screen.open();}
                     }
@@ -19821,7 +19839,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                                 else if(head.starts_with("role=")&&online.tournament()){for(const auto& p:online.tournament()->people)if(p.name==head.substr(5))online.tournament_command(tn::set_role(p.user_id,static_cast<tn::Role>(std::atoi(tail.c_str()))));}
                                 std::cout<<"TOURNAMENT_TEST "<<cmd<<": the bracket is "<<(tournament_screen.is_open()?"open":"shut")<<", "<<tournament_screen.headline()[0]<<'\n';}
                         }
-                        if(viewer.key_pressed(VK_TAB)){
+                        if(hotkey_pressed(assets::Hotkey::pb_leaderboard)){
                             if(tournament_screen.is_open()||(over_game&&online_play::Session::instance().tournament()))tournament_screen.toggle(); // ==== tournament ====
                             else if(menu->pb_is_open())menu->pb_close();else if(pb_can_open)menu->pb_open();}
                         { // test hook (hidden runs): SKATE3_TEST_PB="FRAME:command,..." at presented frames: open, sessions, close, up, down, a, b, y,
@@ -19850,7 +19868,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                   // input config has the arrows (RPCS3's keyboard default: the D-pad). --exposure-key-test FRAME,STEPS: STEPS presses
                   // (signed) from that presented frame, one a frame, through the same path (hidden runs cannot press keys).
                     const bool arrows_free=!online_chat_keys&&!tas_screen.captures_keys()&&!assets::hud_editor_view().open&&!(menu&&menu->pb_is_open()); // (==== TAS ==== / ==== Movable HUD ==== the editors' arrows; ==== PB Leaderboard ==== the overlay's)
-                    const bool up=arrows_free&&viewer.key_down(VK_UP),down=arrows_free&&viewer.key_down(VK_DOWN);
+                    const bool up=arrows_free&&hotkey_down(assets::Hotkey::brighter),down=arrows_free&&hotkey_down(assets::Hotkey::darker);
                     const auto frame_number=viewer.presented_frames();
                     int dir=0;
                     if(exposure_key_test&&frame_number>=exposure_key_test->first&&exposure_key_test->second!=0){
@@ -19859,11 +19877,11 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     }else if(up==down)exposure_held=0; // neither (or both): no repeat
                     else{
                         const int want=up?1:-1;
-                        if(g_pads&&keyboard_pad_uses_arrows(*g_pads)){
-                            if(!exposure_arrows_noted)std::cout<<"EXPOSURE keys off: a Keyboard pad in the input config uses the arrow keys (D-pad); set exposure_ev in config.ini\n";
+                        if(g_pads&&keyboard_pad_uses_exposure_keys(*g_pads)){
+                            if(!exposure_arrows_noted)std::cout<<"EXPOSURE keys off: a Keyboard pad in the input config uses the brightness keys (its D-pad has the arrows); set exposure_ev in config.ini\n";
                             exposure_arrows_noted=true;exposure_held=0;
                         }else if(menu_up)exposure_held=0;
-                        else if(viewer.key_pressed(up?VK_UP:VK_DOWN)){dir=want;exposure_held=want;exposure_hold=0.;exposure_repeat=.45;}
+                        else if(hotkey_pressed(up?assets::Hotkey::brighter:assets::Hotkey::darker)){dir=want;exposure_held=want;exposure_hold=0.;exposure_repeat=.45;}
                         else if(exposure_held==want&&(exposure_hold+=raw_frame_seconds)>=exposure_repeat){dir=want;exposure_repeat+=.12;}
                     }
                     if(dir){
@@ -20009,7 +20027,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 const bool photo_camera = g_location_photos && g_location_photos->enter_camera && !debug_cam && !menu_up;
                 if (photo_camera) g_location_photos->enter_camera = false;
                 const bool manual_camera_toggle = !requested_camera &&
-                    (viewer.key_pressed(VK_F2) || test_f2 || mod_toggle || photo_camera) && (debug_cam || !menu_up);
+                    (hotkey_pressed(assets::Hotkey::free_camera) || test_f2 || mod_toggle || photo_camera) && (debug_cam || !menu_up);
                 if ((debug_cam || debug_camera_enabled || assets::host_graphics().debug_camera || photo_camera || requested_camera == true) && // (a mod's editor: the Challenge Maker's Place in World)
                     (apply_camera_request || manual_camera_toggle)) {
                     if(debug_cam){debug_cam_fov=debug_cam->frame.fov_degrees;debug_cam.reset();std::cout<<"DEBUG_CAMERA off (F2), the skater stays\n";}
@@ -21717,7 +21735,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     static const std::string online_chat_shots=[]{char* e=nullptr;std::size_t n=0;std::string v;if(_dupenv_s(&e,&n,"SKATE3_ONLINE_SHOTS")==0&&e)v=e;std::free(e);return v;}();
                     static const double online_chat_test_after=[]{char* e=nullptr;std::size_t n=0;double v=3.0;if(_dupenv_s(&e,&n,"SKATE3_ONLINE_TEST_CHAT_WAIT")==0&&e&&*e)v=std::atof(e);std::free(e);return v;}(); // seconds after the chat is enabled (SKATE3_ONLINE_TEST_CHAT_WAIT, default 3)
                     static int online_chat_test_step=0;static std::size_t online_chat_test_typed=0;static double online_chat_test_wait=0.;static std::uint64_t online_chat_test_frame=0;
-                    bool online_chat_open_now=!online_chat_keys&&viewer.key_pressed('T');
+                    bool online_chat_open_now=!online_chat_keys&&hotkey_pressed(assets::Hotkey::chat);
                     if(!online_chat_test.empty()&&online_chat.enabled()){
                         if(online_chat_test_step==0&&online_chat.chat_enabled()){online_chat_test_wait+=frame_seconds;if(online_chat_test_wait>online_chat_test_after){online_chat_open_now=true;online_chat_test_step=1;}}
                         else if(online_chat_test_step==1&&menu->chat_typing()){
@@ -26102,7 +26120,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     // game the session looks by itself and the popup comes up when there is something to join. A game on another district
                     // is joined by travelling there (the session joins it once that map is up).
                     std::string online_travel_stem; // a district to travel to for the game picked, joined or moved (below)
-                    if(viewer.key_pressed(VK_F6)&&!online_browser->open)online.request_listings(true);
+                    if(hotkey_pressed(assets::Hotkey::online_games)&&!online_browser->open)online.request_listings(true);
                     if((online_pick||online_browse_test||(!online_menu_state->find.empty()&&!online.in_game()))&&online.connected()&&!online_browser->open&&viewer.presented_frames()%180==90)online.request_listings(false); // test aids: look until there is a game
                     if(auto online_found=online.take_listings()){
                         if(!online_menu_state->find.empty()){ // test aid: the session at that place, as the Sessions tab joins it
@@ -27977,12 +27995,13 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 viewer.set_presentation_held(job.step>0||(job.exit_after&&job.done));
             }
             // ==== exposure ==== shown while it is not 0, and for 3 s after Up / Down changed it (so a return to 0 shows too)
-            const std::string exposure_status=exposure_ev!=0.f||now<exposure_shown_until?" | exposure "+playtest_config::format_exposure_ev(exposure_ev)+" EV (Up/Down)":"";
+            const std::string exposure_status=exposure_ev!=0.f||now<exposure_shown_until?" | exposure "+playtest_config::format_exposure_ev(exposure_ev)+" EV ("+assets::hotkey_name(assets::Hotkey::brighter)+"/"+assets::hotkey_name(assets::Hotkey::darker)+")":"";
+            const std::string bounce_status=" | 1.0 bounce pop ("+assets::hotkey_name(assets::Hotkey::bounce_pop)+")"; // ==== v10 bounce pop ====
             char status[320];
             std::snprintf(status, sizeof status, "tick %llu | bodies %zu | contacts %zu | y %.3f | vy %.3f | %s%s%s%s",
                           static_cast<unsigned long long>(lab.ticks()), lab.bodies().size()+(physical_skater?26:0),lab.last_contacts().size(),
                           f(body[5]), f(body[9]), graph?last_tree.c_str():"static pose", paused ? " | PAUSED" : "",
-                          v10_bounce_pop ? " | 1.0 bounce pop (F5)" : "", // ==== v10 bounce pop ====
+                          v10_bounce_pop ? bounce_status.c_str() : "",
                           exposure_status.c_str());
 #if defined(SKATE3_HAS_MISSIONS)
             viewer.set_status(menu&&menu->active()?std::string(menu->status()):mission_host?mission_host->status():std::string(status));

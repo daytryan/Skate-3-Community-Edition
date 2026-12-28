@@ -20,6 +20,7 @@
 #include "skate3/io/long_path.hpp"
 #include "skate1_free_skate.hpp" // ==== Skate 1 free skates ==== location_available
 #include "custom_free_skate.hpp" // ==== custom map free skates ==== each_location's custom maps
+#include "skate3/assets/hotkeys.hpp"
 #include "skate3/assets/skate2_world.hpp" // ==== skate 2 world ==== location_available
 #include "skate3/assets/skate_it_world.hpp" // ==== skate it world ==== world_of
 #include "online_hud_record.hpp"
@@ -3054,7 +3055,7 @@ private:
         case Kind::Tournament: { // ==== tournament ==== the whole of it, at each change
             const auto before = std::exchange(tournament_, m.tournament);
             tournament_at_ = now_;
-            if (!before) events_.push_back({"", "", "This lobby is a tournament: the bracket is in the pause menu, or Tab."});
+            if (!before) events_.push_back({"", "", "This lobby is a tournament: the bracket is in the pause menu, or " + skate3::assets::hotkey_name(skate3::assets::Hotkey::pb_leaderboard) + "."});
             const auto* match = tournament_->playing();
             std::cout << "ONLINE tournament: phase " << int(tournament_->phase) << " stage " << int(tournament_->stage) << (tournament_->hold ? " held" : "") << ", "
                       << tournament_->people.size() << " people, " << tournament_->matches.size() << " matches, current "
