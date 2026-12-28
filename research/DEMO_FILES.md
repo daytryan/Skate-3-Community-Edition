@@ -871,6 +871,9 @@ a run cost ten minutes of simulation before its first frame.
   moment ago is where the recorded one was. Events and teleports in between are put in at once; a reset the party cannot take there renders from the load.
   The whole run-up stays for 1-Up (its reset is the player's run alone, and the rounds, best score and letters before it are in no file) and for two or
   more players (Spot Battle draws who begins from `Random.GetRandomNumber`, so an event restarted fewer times can begin with another player).
+  Checked on two solo Session Spot clips, each rendered both ways (30 s, 1,704 frames, all 1,742 checksums as recorded): score, timer, trick text, spot list and skater
+  are the same picture by picture. Only the first 10 frames differ (the attempt before fades out a little differently). The later clip took 40 s instead of 139 s.
+  The trick text of the attempt before stays about a second in both: the game does that.
 
 ## Validate checks the clip (2026-12-26, branch verify-run-only; user: "make verify verify the section that is the run instead of the whole demo")
 - **What decides**: the clip's ticks (all of them have a checksum). Before the clip a difference is logged ("DEMO differs from tick N ..., before the

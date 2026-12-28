@@ -5068,7 +5068,7 @@ void CreateSkaterScreen::select(int index) { // OnMenuSelect 0x825FE3C0
             pop();
             // pop stands the skater up; the list's own camera and body (the ring list raises the hand) are given back
             const int sl = s_.parts.parts[static_cast<std::size_t>(current_part_)].slot;
-            const int want = sl == accessory ? f_accessories : sl == equipment ? f_props : sl == wrist_item ? f_wrist : f_jewellery;
+            const int want = sl == accessory ? f_accessories : sl == equipment ? f_props : sl == wrist_item ? f_wrist : sl == belt ? f_belts : f_jewellery;
             for (const auto& option : kOptions)
                 if (option.filter == want && option.sub == m_part_thumbs) { s_.camera_key = option.camera_key; s_.body_key = option.body_key; }
         } else pop_to(m_slappys);

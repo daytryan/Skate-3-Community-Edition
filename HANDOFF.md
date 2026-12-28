@@ -22,6 +22,20 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+SEVERAL BELTS AT ONCE, AND PICTURES OF THE BELTS (2026-12-28, branch `multi-belts` on top of `party-render-start`, not merged, not pushed; worktree
+  `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session CE New Mods; user: "make it so you can wear multiple belts cause otherwise you cant wear the chains alongside
+  otherstuff also add proper thumbnails for them", "render with the stomach out")
+- Edit Skater's Belts list takes several, like rings and wrist items. A second belt lies outside the first, a wallet chain hangs over them.
+  (`multi_slot` in create_skater.hpp, the belts in cas_live_skater.hpp; research/CREATE_A_SKATER.md "Several belts at once".)
+- Skate 1's seven belts have pictures (assets/art/skate1_cas_icons). The wallet chains' pictures are in the user's CE Props pack, now 1.0.1
+  (`Custom textures\items\ce_props.sce`, not in the repo): it has to be imported again to show them.
+- Open: a belt's colour also colours the chain worn with it (one colour for the list, as rings). Two stiff belts sit at one height, so the last one hides the first (a strap
+  end or buckle of it can show in a small spot); three get thick enough to come through a tight tee.
+- Checked: ctest 302 of 302 with both discs. Hidden pictures of every belt and chain, a belt with a chain, two belts, two belts with a chain; two
+  belts under tight, loose and no tops and on a fat skater drawn by the processor (`waist_fit --belt canvas,doubleleather --sheet`; the first red, the others yellow).
+- Seen in the running game (hidden): a chain and two belts picked in the list, one taken off again, the list left and opened again.
+- NOT checked: two belts seen by another player online (they go the way rings do), saved with Finish and loaded again (the record is tested).
+
 PARTY PLAY VIDEOS START AT THE LAST RETRY (2026-12-28, branch `party-render-start`, not merged, not pushed; worktree
   `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session CE New Mods; user: "Yes, do it", when asked "Make Party Play renders start from the last restart too?")
 - Rendering a Party Play clip played the whole session first. Now it plays the opening until the first run is on, then goes on one second before the last
@@ -30,7 +44,8 @@ PARTY PLAY VIDEOS START AT THE LAST RETRY (2026-12-28, branch `party-render-star
 - The whole run-up stays for 1-Up, for two or more players, for demos without marks (before build 373976), and when a clip comes out otherwise.
 - The user's marked clips are all solo Session Spots: 6 to 20 s of run-up instead of up to 5,999 s.
 - Checked: ctest 302 of 302 with both discs; `demo_file_tests` has the rule.
-- NOT checked yet: a real render (it waits for the user's game to be closed): the short video against the whole one, picture by picture.
+- Checked with real renders: two clips, the short video against the whole one, the same picture by picture except the first 10 frames (the attempt before fades out).
+- NOT checked: a clip on a Skate 1 or 2 map, and any game but Session Spot (no such marked clip here).
 
 LEADERBOARDS: EASY, NORMAL AND HARDCORE BOARDS (2026-12-27, MERGED into CE main (user: "Merge it"), not pushed; branch `records-difficulty`, worktree
   `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "Add them", when asked whether the game should get the site's new boards).

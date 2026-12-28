@@ -882,7 +882,7 @@ struct CosmeticPreview {
     bool export_scene = false;               // HOST diagnostic (--cosmetic-thumbnail-export): item<i>_scene/ model.obj + camera.json
     std::array<float,7> shot{};              // the set camera this frame: eye x y z, look-at x y z, vertical fov degrees
     std::array<float,4> crop{};              // the last picture's crop in the capture: centre x y, side, turn (radians)
-    std::optional<std::array<float,2>> item_band; // ==== props ==== a prop's / belt's / piercing's picture: its mesh's band of the skater
+    std::optional<std::array<float,2>> item_band; // ==== props ==== a prop's / piercing's picture: its mesh's band of the skater
     // the picture cameras set up in Blender (tools/blender/cosmetic_picture_cameras.py read, --cosmetic-thumbnail-cameras FILE):
     // slot -> eye x y z, look-at x y z, up x y z, vertical fov degrees, the game's world space as the scene was exported (the
     // Edit Skater set, the skater unturned in the picture pose). HOST, user 2026-11-27: "give me a blender file with the models
@@ -934,6 +934,7 @@ static std::array<float,2> cosmetic_thumbnail_band(std::string_view slot){
     if(slot=="Jewellery")return {.1f,.36f};
     if(slot=="WristItem")return {.42f,.6f};
     if(slot=="Accessory")return {.46f,.62f};
+    if(slot=="Belt")return {.385f,.525f}; // (P, by eye) the navel to the pockets, the belt in the middle
     return {0.f,1.f};
 }
 static float cosmetic_thumbnail_head_pitch(std::string_view slot){return slot=="Hat"?40.f:0.f;}
@@ -1136,9 +1137,13 @@ static void cosmetic_preview_frame(viewer::DebugViewer& viewer){
             if(_dupenv_s(&e,&n,"SKATE3_PREVIEW_BODY")==0&&e&&*e){cas.set_body(std::string_view(e)=="skate1"?assets::CosmeticSource::skate1:assets::CosmeticSource::skate2);++cas.revision;}
             std::free(e);
         }
+        if(p.thumbnail&&slot=="Belt")worn.insert(worn.begin(),"bare"); // (user 2026-12-28, the belts' pictures: "render with the stomach out")
         for(const auto& w:worn){ // ==== waists ==== what else it is worn with (above)
             if(w=="bare"){cas.record=cas.built();if(!cas.bare_torso())cosmetic_preview_log("no bare torso");}
-            else if(const auto* q=coded(w)){cas.record.installed[static_cast<std::size_t>(q->slot)]=static_cast<int>(q-cas.parts.parts.data());++cas.revision;}
+            else if(const auto* q=coded(w)){
+                auto on=assets::cac::multi_slot(q->slot)?cas.record.worn(q->slot):std::vector<int>{};
+                on.push_back(static_cast<int>(q-cas.parts.parts.data()));
+                cas.record.set_worn(q->slot,on);++cas.revision;}
             else cosmetic_preview_log("no item "+w);
         }
         { // HOST diagnostic SKATE3_PREVIEW_HAIR_COLOUR=#RRGGBB: the new skater's hair colour (==== hair depth ==== checks on a dyed cut)
@@ -1147,11 +1152,11 @@ static void cosmetic_preview_frame(viewer::DebugViewer& viewer){
             std::free(e);
         }
         { // HOST diagnostic SKATE3_PREVIEW_HAT=<picture name>: that hat on too (==== marquee items ==== a marquee cut under a hat, user
-          // 2026-12-21); SKATE3_PREVIEW_LIST=1: every hair and hat's picture name in the log, once (PREVIEW_PART <slot> <source> <name>)
+          // 2026-12-21); SKATE3_PREVIEW_LIST=1: every hair, hat and belt's picture name in the log, once (PREVIEW_PART <slot> <source> <name>)
             char* e=nullptr;std::size_t n=0;
             if(_dupenv_s(&e,&n,"SKATE3_PREVIEW_LIST")==0&&e&&*e=='1'){static bool listed=false;
                 if(!std::exchange(listed,true))for(const auto& q:cas.parts.parts){const std::string_view s=assets::cac::slot_name(q.slot);
-                    if(s=="Hair"||s=="Hat")std::cout<<"PREVIEW_PART "<<s<<' '<<static_cast<int>(q.source)<<' '<<q.thumbnail<<'\n';}}
+                    if(s=="Hair"||s=="Hat"||s=="Belt")std::cout<<"PREVIEW_PART "<<s<<' '<<static_cast<int>(q.source)<<' '<<q.thumbnail<<'\n';}}
             std::free(e);e=nullptr;
             if(_dupenv_s(&e,&n,"SKATE3_PREVIEW_HAT")==0&&e&&*e){const std::string hat=e;bool on=false;
                 for(const auto& q:cas.parts.parts)if(q.thumbnail.size()>hat.size()&&q.thumbnail.ends_with("/"+hat)){
@@ -1161,11 +1166,11 @@ static void cosmetic_preview_frame(viewer::DebugViewer& viewer){
         }
         cas.camera_key=p.thumbnail&&!cosmetic_board_slot(slot)&&!p.slot_camera.value_or(false)?0xAD454A0ECD0E2EDFull:cosmetic_preview_camera(slot);
         cas.rotation=p.thumbnail&&!cosmetic_user_camera(slot)?p.turn.value_or(cosmetic_thumbnail_turn(slot))*3.14159265f/180.f:0.f;
-        // ==== props ==== (HOST, user 2026-12-04) a pack mesh in a list without a picture band of its own (props, belts, piercings): the
+        // ==== props ==== (HOST, user 2026-12-04) a pack mesh in a list without a picture band of its own (props, piercings): the
         // band of the skater its mesh spans (the skater stands about 1.76 m), a little more around it, at least 10 % of the height
         p.item_band.reset();
         if(p.retail.empty()&&p.item<items.size()&&!items[p.item].mesh.empty()&&
-           (slot=="Equipment"||slot=="Belt"||slot=="Piercings"))
+           (slot=="Equipment"||slot=="Piercings"))
             if(const auto h=assets::custom_cosmetic_mesh_heights(items[p.item].mesh)){
                 constexpr float tall=1.76f;
                 float a=(tall-(*h)[1])/tall,b=(tall-(*h)[0])/tall;
@@ -24736,6 +24741,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     if(cp.pose_locals.size()==cas_locals.size())
                         for(std::size_t b=0;b<cas_locals.size();++b)cas_locals[b]=cas_photo_matrix(cp.pose_locals[b]);
                     if(crouch)cosmetic_bend(cas_locals,cas_parents,cas_names,{{"SPINE",14.f},{"SPINE1",14.f},{"SPINE2",10.f},{"LEFTUPLEG",-80.f},{"RIGHTUPLEG",-80.f},{"LEFTLEG",95.f},{"RIGHTLEG",95.f}});
+                    if(cp.slot=="Belt")cosmetic_bend(cas_locals,cas_parents,cas_names,{{"LEFTARM",180.f},{"RIGHTARM",180.f}}); // up, off the belt and the chain at its side
                     cosmetic_bow_head(cas_locals,cas_parents,cas_names,cp.head_pitch.value_or(cosmetic_thumbnail_head_pitch(cp.slot)));
                     if(!cosmetic_user_camera(cp.slot))cosmetic_tip_toward_camera(cas_locals,cas_parents,cas_names,cp.elevation.value_or(cosmetic_thumbnail_elevation(cp.slot)));
                 }
