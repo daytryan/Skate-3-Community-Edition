@@ -1077,7 +1077,7 @@ Game Settings > Mods). Install the `.sce` in the launcher (Import SCE) and keep 
 own page with Enabled, its settings, Version and By.
 
 A plugin runs code on your PC, so the launcher installs only plugins signed by the Community Edition (`mod/plugin.dll.sig`); a changed or
-unsigned one is refused. A checkout's game reads `plugins` beside the exe (the build puts its plugins there) and `local\plugins`, or
+unsigned one is refused, by the game too. A checkout's game reads `plugins` beside the exe (the build puts its plugins there) and `local\plugins`, or
 `--plugins-dir DIR`. Making one: research/modding/PLUGINS.md.
 
     info.json ("type": "plugin"), thumb.png

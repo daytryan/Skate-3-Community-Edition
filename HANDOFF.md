@@ -22,6 +22,44 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+MADE-UP FILES AND CHANGED GAMES CAN DO LESS (2026-12-28, branch `security-fixes-dec28`, CE main 18de5597 in it, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, session "bug shi"; user: "also some security shi added", then "Fix them"; after a report by daytryan).
+- Files from others (replays, demos, packs, maps, settings, saves, controller files, discs): a name in them stays in its own folder and on this PC, and
+  starts nothing. Sizes and counts they claim are checked before anything is made of them (demos: replay/demo demo_file.hpp `most_*`; Skater XL maps:
+  assets/src/unity_bundle.cpp, unity_crunch.cpp, third_party/crunch/README.md). A public build runs signed plugins only, SCE_ALLOW_UNSIGNED_PLUGINS=1 lets a
+  maker try their own (research/modding/PLUGINS.md).
+- Online: a look holds what Edit Skater can make (`remote_look.cpp`), a custom item keeps to a skater's size and to a few seconds of work (`ce_items.cpp`), an
+  over-long message is left out and the connection stays. Another player, their camera and their moving pictures are drawn steady: what goes to and fro more
+  than a few times a second is not shown while it does (tools/deck_viewer/steady.hpp). Their board is heard within 10 m of them, their chat line stays theirs.
+- Online rounds (tools/deck_viewer/online_round_pace.hpp, research/ONLINE.md): the other players' facts are taken in the order a game makes them, a game
+  hurries only for what its own clock lost and five seconds, and the server is told who holds a round. In a team game a player picks a team for themself
+  alone. AFK and team changes, each a line on every screen, are taken once every two seconds.
+- Saves (research/SAVE_FORMAT.md): a save that does not read is kept beside the new one and the game goes on from the save before it, with a popup; saving
+  works again after a demo was played as its own game; a pack or the Challenge Maker never writes over the player's own challenges.
+- A player notices: the lobby's host is asked before a free skate activity somebody proposed starts (the game's own bar; guests accept by themselves as
+  before, and so does a host who is AFK); a flashing GIF shows its first frame to the others; other players' moving pictures play slower when many are worn;
+  `SKATE3_ONLINE_TEST_*` work in developer builds only.
+- The limits were set by what is real: 97 published challenges, 17 looks, 81 custom items, 81 demos, 72 recorded rides (153,864 frames), 152 pieces of
+  ordinary videos and 98 Skater XL maps come out as before. "Crazy bail bug.s3demo", which truly flickers, is hidden for 4 of its 118 seconds.
+- Checked: full build with the team mode in it, no warning; ctest 306 of 306, none skipped, with SKATE1_DATA and SKATE2_DATA set; launcher tests 374
+  passed; both Blender add-ons in 4.2 and 5.2. The made-up maps, textures and meshes ran under the memory checker.
+  Rounds on a bench of three and four round hosts with a made-up clock and network: 1-Up, Spot Battle, Hall of Meat, Death Race and S.K.A.T.E. change
+  state at the same ticks as before for honest games, for one that hangs 12 s and for one that starts 8 s late.
+  Rounds of three games without a window over a real skate2-server on this PC (this code, main's and both in one lobby): the same five kinds change state
+  at the same ticks on every game, with a player 4 s late, one who hangs 4 s, one the server drops and one who vanishes too; times and scores are main's
+  (a whole 1-Up on the same draw: every state, line and letter at the same tick). Team games the same way (two to eight players, 39 cases: late
+  joiners, leavers, AFK, hangs, several games in a row): teams, states, spots, tables and results alike on every game.
+  A player who changes team and AFK in every frame: 14 lines in 12 seconds on the others' screens, 1,042 before.
+  The host is asked about an activity, nothing starts without their yes, and main's host never waits for a guest.
+  In the game (hidden runs, `logo-cancel` joined in): 26 scenes against the build of the pull requests: 24 without a changed pixel, Edit Skater's two as near
+  as two runs of one build (its idle). Six demos bit for bit, scores as recorded. A damaged save: the popup, the save before it, the damaged file kept;
+  saving after a demo was re-run as its own game.
+  Two games in one free skate on a server on this PC (this code with itself, and with an older build as guest and as host): the player who rides, flips
+  and bails is drawn on every one of 6,012, 3,317 and 3,323 frames; a 1-Up is proposed, voted in and its lobby opens.
+- NOT checked: a round with other people over the internet, a real controller, the question to the host by hand, plugins of a public build in the game; the
+  join with CE main 18de5597 (several belts, Chowder, shorter Party Play videos) is not built, every check above ran on e5c99150.
+- State: MERGED into CE main (user: "Merge both"), not pushed.
+
 THE CURLED CITY BENDS TIGHTER AND ITS TEXTURES SLIDE; THE POINTS ON THE ROOFS ARE GONE (2026-12-28, by Drifty, joined on the user's "Merge it"; side session; user: "add scrolling uvs make the map
   bending stronger and get rid off the spike", then "Push it"). research/MAP_BEND.md 1, 5.
 - Up to three times as tight a tube. The first UV of the map's plain materials slides (map.vert, `MapBend::scroll`); the roofs' code is deleted.
