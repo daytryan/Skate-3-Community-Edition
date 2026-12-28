@@ -93,7 +93,8 @@ std::optional<std::filesystem::path> find_skate1_data() {
 
 Skate1WorldStats visit_skate1_world(const std::filesystem::path& data_dir,
     const std::function<void(const AtocRecord&, std::span<const std::uint8_t>)>& visit, bool far_detail,
-    std::unordered_map<std::uint64_t, std::vector<std::string>>* asset_cells, std::string_view stem) {
+    std::unordered_map<std::uint64_t, std::vector<std::string>>* asset_cells, std::string_view stem,
+    const std::function<bool(const AtocRecord&)>& wanted) {
     const std::string s(stem);
     const auto dir = data_dir / "content" / "world" / "stream";
     const auto atoc = read_table(dir / (s + ".xst"));
@@ -215,7 +216,7 @@ Skate1WorldStats visit_skate1_world(const std::filesystem::path& data_dir,
             cursor += stride;
             ++stats.slots;
             Slot next{asset_id, cell_name, nullptr, {}};
-            if (seen.insert(asset_id).second) {
+            if ((!wanted || wanted(*record->second)) && seen.insert(asset_id).second) {
                 const auto& metadata = *record->second;
                 if (pass == 1 && !far_detail && (metadata.asset_type == kAtocModel || metadata.asset_type == kAtocTexture)) {
                     ++(metadata.asset_type == kAtocModel ? stats.far_models_skipped : stats.far_textures_skipped);
