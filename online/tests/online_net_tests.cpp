@@ -500,6 +500,8 @@ void protocol() {
     run.payload = {5, 6, 7};
     check(client_message::frames(run) == Bytes({13, 70, 3, 4, 5, 0, 10, 5, 6, 7}), "Frames");
     check(client_message::frame_acks({{1, 500, 0xffff}}) == Bytes({14, 1, 1, 0xf4, 0x03, 0xff, 0xff, 0, 0}), "FrameAcks");
+    check(client_message::content({7}) == Bytes({23, 1, 7, 0, 0, 0, 0, 0, 0, 0}), "Content");
+    check(client_message::content(std::vector<std::uint64_t>(5000, 7)) == client_message::content(std::vector<std::uint64_t>(MAX_CONTENT, 7)), "no more games than the server takes");
     const auto welcome = decode_server_message(Bytes({0, 5, 0, 0, 0, 0, 0, 0, 0}));
     check(welcome && welcome->kind == ServerMessage::Kind::Welcome && welcome->user_id == 5, "Welcome");
     const auto remote = decode_server_message(Bytes({18, 5, 9, 1, 0, 0, 1, 3}));
