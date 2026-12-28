@@ -138,6 +138,12 @@ the same tick order, so turns, scores and results come out of the shared run.
   needs 3 players for it); presentations, scenes and highlight reels are not played and complete on the next tick;
   while the simulation does not step (pause menu) the skater stands and its facts still go out; a game that fell
   behind sends up to three standing ticks more per tick to catch up.
+- What a round believes (2026-12-28, `online_round_pace.hpp`): a player's facts only in the order a true game makes them (every
+  game gets the same ones in the same order, so all leave out the same); a game catches up only what it lost itself, by the clock,
+  and two seconds; a scene's end only with a number at most 16 past the last one's. A player the round has waited for 15 s in all,
+  less what it ran since, is named to the server every second it still waits (`ClientMessage::Stalled`, as the Rust port does after
+  4 s, there in S.K.A.T.E. alone): the server takes them out of a S.K.A.T.E. once every other player's game, two at least, names them
+  at the same tick.
 
 **Which games the Rust port's players share: free skate and 1-Up (and, with the user's Skate 2 data, the other three:
 see "S.K.A.T.E., Spot Battle and Hall of Meat with the Skate 2 port's players" below, which replaces what this

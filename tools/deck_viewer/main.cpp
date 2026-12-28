@@ -26731,6 +26731,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         online.send_round_tick(); // with this frame's run of replay frames, in one datagram
                         if(const auto online_sync=online_host->take_sync_point())online.send_sync_point(*online_sync);
                         if(const auto online_carry=online_host->take_carry())online.send_carry(*online_carry); // ==== online 0.3.6 ==== a Spot Battle held for a joiner
+                        if(const auto online_held=online_host->take_held_by())online.send_stalled(online_held->first,online_held->second); // ==== round pace ====
                         if(const auto online_result=online_host->take_result()){online.round_result(online_result->ranking,online_result->score,online_result->time,online_result->finish_reason,online_result->players_choice);
                             pb_online_final(online_result->score,online_result->time);} // ==== PB Leaderboard ==== a game with no run of this player's ended (a race)
                         for(const auto& l:std::exchange(online_host->log,{}))std::cout<<'['<<viewer.presented_frames()<<"] "<<l<<'\n';

@@ -4,6 +4,7 @@
 // goes to the wire and back onto a puppet of the same skin unchanged, directly and through the frame codec (the
 // quantized run a server relays).
 #include "online_play.hpp"
+#include "online_round_pace.hpp"
 
 #include "skate3/anim/animation_banks.hpp"
 #include "skate3/anim/animation_frames.hpp"
@@ -252,6 +253,27 @@ void steady_tests() {
     check(!online_items::flashes(picture(80, 16, [](std::size_t f, std::size_t x, std::size_t y) { return (x + 16 - f) % 16 < 4 && y > 5 && y < 10 ? Rgba{255, 255, 255, 255} : Rgba{0, 0, 0, 255}; })), "nor something that moves through it");
 }
 
+// ==== round pace ==== What a round takes of the other players' facts, and when it hurries (online_round_pace.hpp).
+void round_pace_tests() {
+    constexpr std::uint32_t second = 1u << 20; // the first tick after the first sync point
+    FactsOrder honest;
+    check(honest.next(0, 0, false) && honest.next(0, 1, false) && honest.next(0, 400, false) && honest.next(0, 401, true) && honest.next(0, second, false) && honest.next(1, second, false) &&
+          honest.next(1, second + 1, false) && honest.next(4, 7, false), "facts tick by tick, after a stall, a sync point and in a new run are taken");
+    FactsOrder order;
+    check(order.next(1, 10, false) && !order.next(1, 10, false) && !order.next(1, 9, false) && !order.next(0, 500, false) && order.next(1, 11, false), "a tick sent twice, an earlier one and an ended run's are not");
+    check(order.next(1, 12, true) && !order.next(1, 13, false) && !order.next(1, 13, true) && order.next(1, second, false), "nor one after the last before a sync point");
+    const auto ran = [](double lost, double speed) { // the ticks a game makes in a minute that is told all the time that the others are ahead
+        std::uint32_t made = 0;
+        for (int frame = 0; frame < 3600; ++frame) {
+            const double now = frame / 60.;
+            if (now >= lost && speed * frame >= 1.) ++made;
+            for (int extra = 0; now >= lost && extra < 3 && may_hurry(made, now); ++extra) ++made;
+        }
+        return made;
+    };
+    check(ran(0., 1.) <= 3903 && ran(20., 1.) >= 3600, "nobody's word makes a minute more than 65 seconds long, and a game that hung for twenty seconds catches up");
+}
+
 // ==== custom textures ==== a player whose custom things are switched off is not asked for them; switched on again, they are asked for.
 void textures_off_tests() {
     online_items::Exchange exchange;
@@ -296,6 +318,7 @@ int main(int argc, char** argv) {
         item_cache();
         picture_tests();
         steady_tests();
+        round_pace_tests();
         textures_off_tests();
         afk_tests();
         auto bank = std::make_shared<anim::abin::Bank>(anim::abin::Bank::load(argv[1]));

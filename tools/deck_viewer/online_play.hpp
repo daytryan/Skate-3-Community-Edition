@@ -1390,6 +1390,11 @@ public:
         facts_waiting_ = true;
         client_->queue(net::client_message::facts(tick, stint, notes, data));
     }
+    // ==== round pace ==== the round waits at `tick` for player `index`'s facts (online_challenge::Host::take_held_by).
+    void send_stalled(int index, std::uint32_t tick) {
+        if (client_ && round_running_ && index >= 0 && index < static_cast<int>(round_users_.size()))
+            client_->send(net::client_message::stalled(round_users_[static_cast<std::size_t>(index)], tick));
+    }
     // Once a displayed frame, after the frame's facts: the run of replay frames that ended in it takes them along, one
     // datagram for both as the Rust port sends them (two a tick before: up to 90 a second on this player's turn, 30 now).
     // Facts no run follows (this game is paused, a loading screen) go alone after three ticks: the round waits for them.
