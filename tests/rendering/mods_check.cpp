@@ -1753,14 +1753,14 @@ int main() {
                     hud->update(1. / 60.);
                 }
                 hud->publish(in, {.close_tricks = true});
-                bool shown = false;
+                bool plays_on = false;
                 for (int i = 0; i < 300; ++i) {
                     hud->update(1. / 60.);
                     std::vector<std::u16string> t;
                     texts(hud->player()->root(), t);
-                    shown = shown || std::ranges::any_of(t, [](const auto& s) { return s.find(u"lip") != s.npos || s.find(u"LIP") != s.npos; });
+                    plays_on = plays_on || std::ranges::any_of(t, [](const auto& s) { return s.find(u"lip") != s.npos || s.find(u"LIP") != s.npos; });
                 }
-                check(!shown, "Skate 1's HUD: the tricks of a replay wound back do not go on playing once the editor is left");
+                check(!plays_on, "Skate 1's HUD: the tricks of a replay wound back do not go on playing once the editor is left");
                 in.localized_trick_name = "Kickflip"; in.sequence_score = 50;
                 hud->publish(in, {.new_trick = true});
                 bool own = false;
