@@ -895,7 +895,7 @@ struct CosmeticPreview {
     bool export_scene = false;               // HOST diagnostic (--cosmetic-thumbnail-export): item<i>_scene/ model.obj + camera.json
     std::array<float,7> shot{};              // the set camera this frame: eye x y z, look-at x y z, vertical fov degrees
     std::array<float,4> crop{};              // the last picture's crop in the capture: centre x y, side, turn (radians)
-    std::optional<std::array<float,2>> item_band; // ==== props ==== a prop's / belt's / piercing's picture: its mesh's band of the skater
+    std::optional<std::array<float,2>> item_band; // ==== props ==== a prop's / piercing's picture: its mesh's band of the skater
     // the picture cameras set up in Blender (tools/blender/cosmetic_picture_cameras.py read, --cosmetic-thumbnail-cameras FILE):
     // slot -> eye x y z, look-at x y z, up x y z, vertical fov degrees, the game's world space as the scene was exported (the
     // Edit Skater set, the skater unturned in the picture pose). HOST, user 2026-11-27: "give me a blender file with the models
@@ -947,6 +947,7 @@ static std::array<float,2> cosmetic_thumbnail_band(std::string_view slot){
     if(slot=="Jewellery")return {.1f,.36f};
     if(slot=="WristItem")return {.42f,.6f};
     if(slot=="Accessory")return {.46f,.62f};
+    if(slot=="Belt")return {.385f,.525f}; // (P, by eye) the navel to the pockets, the belt in the middle
     return {0.f,1.f};
 }
 static float cosmetic_thumbnail_head_pitch(std::string_view slot){return slot=="Hat"?40.f:0.f;}
@@ -1149,9 +1150,13 @@ static void cosmetic_preview_frame(viewer::DebugViewer& viewer){
             if(_dupenv_s(&e,&n,"SKATE3_PREVIEW_BODY")==0&&e&&*e){cas.set_body(std::string_view(e)=="skate1"?assets::CosmeticSource::skate1:assets::CosmeticSource::skate2);++cas.revision;}
             std::free(e);
         }
+        if(p.thumbnail&&slot=="Belt")worn.insert(worn.begin(),"bare"); // (user 2026-12-28, the belts' pictures: "render with the stomach out")
         for(const auto& w:worn){ // ==== waists ==== what else it is worn with (above)
             if(w=="bare"){cas.record=cas.built();if(!cas.bare_torso())cosmetic_preview_log("no bare torso");}
-            else if(const auto* q=coded(w)){cas.record.installed[static_cast<std::size_t>(q->slot)]=static_cast<int>(q-cas.parts.parts.data());++cas.revision;}
+            else if(const auto* q=coded(w)){
+                auto on=assets::cac::multi_slot(q->slot)?cas.record.worn(q->slot):std::vector<int>{};
+                on.push_back(static_cast<int>(q-cas.parts.parts.data()));
+                cas.record.set_worn(q->slot,on);++cas.revision;}
             else cosmetic_preview_log("no item "+w);
         }
         { // HOST diagnostic SKATE3_PREVIEW_HAIR_COLOUR=#RRGGBB: the new skater's hair colour (==== hair depth ==== checks on a dyed cut)
@@ -1160,11 +1165,11 @@ static void cosmetic_preview_frame(viewer::DebugViewer& viewer){
             std::free(e);
         }
         { // HOST diagnostic SKATE3_PREVIEW_HAT=<picture name>: that hat on too (==== marquee items ==== a marquee cut under a hat, user
-          // 2026-12-21); SKATE3_PREVIEW_LIST=1: every hair and hat's picture name in the log, once (PREVIEW_PART <slot> <source> <name>)
+          // 2026-12-21); SKATE3_PREVIEW_LIST=1: every hair, hat and belt's picture name in the log, once (PREVIEW_PART <slot> <source> <name>)
             char* e=nullptr;std::size_t n=0;
             if(_dupenv_s(&e,&n,"SKATE3_PREVIEW_LIST")==0&&e&&*e=='1'){static bool listed=false;
                 if(!std::exchange(listed,true))for(const auto& q:cas.parts.parts){const std::string_view s=assets::cac::slot_name(q.slot);
-                    if(s=="Hair"||s=="Hat")std::cout<<"PREVIEW_PART "<<s<<' '<<static_cast<int>(q.source)<<' '<<q.thumbnail<<'\n';}}
+                    if(s=="Hair"||s=="Hat"||s=="Belt")std::cout<<"PREVIEW_PART "<<s<<' '<<static_cast<int>(q.source)<<' '<<q.thumbnail<<'\n';}}
             std::free(e);e=nullptr;
             if(_dupenv_s(&e,&n,"SKATE3_PREVIEW_HAT")==0&&e&&*e){const std::string hat=e;bool on=false;
                 for(const auto& q:cas.parts.parts)if(q.thumbnail.size()>hat.size()&&q.thumbnail.ends_with("/"+hat)){
@@ -1174,11 +1179,11 @@ static void cosmetic_preview_frame(viewer::DebugViewer& viewer){
         }
         cas.camera_key=p.thumbnail&&!cosmetic_board_slot(slot)&&!p.slot_camera.value_or(false)?0xAD454A0ECD0E2EDFull:cosmetic_preview_camera(slot);
         cas.rotation=p.thumbnail&&!cosmetic_user_camera(slot)?p.turn.value_or(cosmetic_thumbnail_turn(slot))*3.14159265f/180.f:0.f;
-        // ==== props ==== (HOST, user 2026-12-04) a pack mesh in a list without a picture band of its own (props, belts, piercings): the
+        // ==== props ==== (HOST, user 2026-12-04) a pack mesh in a list without a picture band of its own (props, piercings): the
         // band of the skater its mesh spans (the skater stands about 1.76 m), a little more around it, at least 10 % of the height
         p.item_band.reset();
         if(p.retail.empty()&&p.item<items.size()&&!items[p.item].mesh.empty()&&
-           (slot=="Equipment"||slot=="Belt"||slot=="Piercings"))
+           (slot=="Equipment"||slot=="Piercings"))
             if(const auto h=assets::custom_cosmetic_mesh_heights(items[p.item].mesh)){
                 constexpr float tall=1.76f;
                 float a=(tall-(*h)[1])/tall,b=(tall-(*h)[0])/tall;
@@ -5598,7 +5603,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         // window and the monitor are; no vsync, no frame cap, no live pad. The sound is mixed by the video's clock (paced mixing:
         // each video frame's samples after its picture) and nothing reaches the speakers.
         const bool demo_render=demo_play_path&&!demo_verify&&(render_size||render_fps||render_out||export_blend_dir);
-        const bool demo_short=demo_verify||(demo_render&&party_play_arg.empty()); // ==== demo start ==== may begin at the last marked teleport (a party's video shows the party: from the load)
+        const bool demo_short=demo_verify||demo_render,demo_party_video=demo_render&&!party_play_arg.empty(); // ==== demo start ==== may begin at the last marked teleport (a party's video shows the party: it plays the opening, then goes on there)
         const auto render_refused=[](const std::string& why){g_exit_problem="The video cannot be rendered.\n\n"+why;return std::invalid_argument(why);};
         if(!demo_render&&(render_size||render_fps||render_out))throw render_refused("--render, --fps and -o render a demo: they go with -demo-play FILE.s3demo");
         if(demo_render){
@@ -7516,7 +7521,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         std::cout<<"DEMO props from the demo: "<<header.world.size()<<" line(s)\n";
                         if(demo_short&&!g_demo_from_load){ // ==== demo start ==== a render or a check from a teleport: the street objects where the run had left them by then
                             const auto file=replay::demo::read(*demo_play_path);
-                            if(const auto start=replay::demo::clean_start(file))for(const auto& [id,place]:replay::demo::start_props(file,*start)){
+                            if(const auto start=replay::demo::clean_start(file,demo_party_video))for(const auto& [id,place]:replay::demo::start_props(file,*start)){
                                 const auto r=split(place,',');if(r.size()!=12)continue;assets::ParkRows rows{};const auto locator=std::stoull(id,nullptr,16);
                                 for(std::size_t k=0;k<12;++k)rows[k/3][k%3]=word(r[k]);demo_records[locator]=rows;
                                 std::erase_if(dropper_live::drops[stem],[&](const dropper_live::Drop& d){return d.locator==locator;}); // (the header's place for it)
@@ -17426,7 +17431,11 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         // user that it was before seals and so could be suspicous"); make Seal::none a problem once the old demos are gone.
         std::string demo_seal_problem,demo_seal_warning;
         const auto demo_unverifiable=[&]()->const std::string&{return demo_file->header.unverifiable.empty()?demo_seal_problem:demo_file->header.unverifiable;};
-        std::optional<std::uint64_t> demo_started_at; // ==== demo start ==== a render or a check that began at this teleport, not at the map load
+        std::optional<std::uint64_t> demo_started_at,demo_party_start; // ==== demo start ==== a render or a check that began at this teleport, not at the map load; the one a party's video goes on at once its first run is on
+        const auto demo_begin_at=[&](std::uint64_t start){
+            demo_started_at=start;demo_tick=start-replay::demo::start_warm;presentation_ticks=static_cast<std::uint32_t>(demo_tick);
+            std::cout<<"DEMO "<<(demo_verify?"check":"render")<<" begins at the teleport at tick "<<start<<", "<<replay::demo::length_text(demo_file->header.clip->first-start)<<" before the clip (the run-up is "
+                     <<replay::demo::length_text(demo_file->header.clip->first)<<")\n";};
         bool demo_round_applied=false; // a playback has put a round's values in: they go when its rows end
         const auto demo_played_tick=[&]()->bool{
             if(!demo_file||demo_tick>=demo_file->rows.size()){
@@ -17554,10 +17563,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 <<" (the ticks before it run unseen)\n";
             std::cout<<"DEMO play "<<demo_play_path->string()<<": "<<demo_file->rows.size()<<" ticks ("<<replay::demo::length_text(demo_file->rows.size())<<"), build "
                      <<demo_file->header.build<<", map "<<demo_file->header.map<<", "<<demo_file->header.physics<<", "<<demo_file->teleports.size()<<" teleport(s)\n";
-            if(const auto start=replay::demo::clean_start(*demo_file);!std::exchange(g_demo_from_load,false)&&demo_short&&start){ // ==== demo start ====
-                demo_started_at=start;demo_tick=*start-replay::demo::start_warm;presentation_ticks=static_cast<std::uint32_t>(demo_tick);
-                std::cout<<"DEMO "<<(demo_verify?"check":"render")<<" begins at the teleport at tick "<<*start<<", "<<replay::demo::length_text(demo_file->header.clip->first-*start)<<" before the clip (the run-up is "
-                         <<replay::demo::length_text(demo_file->header.clip->first)<<")\n";}
+            if(const auto start=replay::demo::clean_start(*demo_file,demo_party_video);!std::exchange(g_demo_from_load,false)&&demo_short&&start){ // ==== demo start ====
+                if(demo_party_video)demo_party_start=start;else demo_begin_at(*start);}
             demo_notice_text=tas_run_arg?std::string():g_demo_notice_next.empty()?std::string("Playing demo"):std::exchange(g_demo_notice_next,std::string()); // (a render's result first)
         }else if(demo_record_path){
             std::cout<<"DEMO recording the whole run into "<<demo_record_path->string()<<" (written when the run ends)\n";
@@ -20265,7 +20272,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     hom->set(d);}
             }
             party_marker_mask=0; // ==== Better Party Play ==== set again below while a party round runs
-            if(menu&&!party_play_arg.empty()&&!demo_started_at){ // ==== Party Play ==== (party_play_host.hpp; ==== demo validate ==== none in a check from a teleport: the file has the round's teleports, holds and rules)
+            if(menu&&!party_play_arg.empty()&&(!demo_started_at||demo_party_video)){ // ==== Party Play ==== (party_play_host.hpp; ==== demo validate ==== none in a check from a teleport: the file has the round's teleports, holds and rules)
                 // ==== demo files v2: Party Play ==== a playback: the party starts on the file's tick ("party_start"), whatever the disk
                 const auto* party_start_due=!party&&demo_round_playing()?demo_party_pending():nullptr;
                 const bool party_start_by_file=party_start_due&&party_start_due->kind=="party_start";
@@ -20674,7 +20681,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             else if(!tw::is_1up(pctx)&&tw::can_restart(party->runtime(),pctx)){pctx.results.dialog.clear();party->reset_round_plan();tw::restart(party->runtime());party->begin_fast_reset();
                                 challenge_run.restart();pb_watch.player=-1; // ==== demo files v2 ==== F10: the attempt going on is no run (user, 2026-12-13: shxsta), nor one for the PB Leaderboard
                                 std::cout<<'['<<viewer.presented_frames()<<"] PARTY_PLAY round reset: the event again from "<<was<<" (Better Party Play)\n";}
-                            else std::cout<<'['<<viewer.presented_frames()<<"] PARTY_PLAY round reset not available in "<<was<<'\n';
+                            else{std::cout<<'['<<viewer.presented_frames()<<"] PARTY_PLAY round reset not available in "<<was<<'\n';
+                                if(demo_started_at){std::cout<<"DEMO from the teleport comes out otherwise at tick "<<demo_tick<<": again from the map load\n"<<std::flush;g_demo_from_load=g_demo_again=true;}} // ==== demo start ==== (its screens would be the first run's)
                         }
                     }
                     for(const auto& l:std::exchange(party->log,{}))std::cout<<'['<<viewer.presented_frames()<<"] "<<l<<'\n';
@@ -23687,8 +23695,11 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 const auto near_clip=[&]{return !demo_verify&&demo_tick<clip_start&&demo_tick+replay::demo::start_settle>=clip_start&&party_play_arg.empty();};
                 while ((demo_verify || demo_tick < clip_start || accumulator >= step) && steps < (near_clip() ? 30 : demo_verify || demo_tick < clip_start ? 600 : 8) && !demo_hold && !g_demo_again) {
 #if defined(SKATE3_HAS_MISSIONS)
+                    if(demo_party_start&&party&&party->running()&&party_play::tweaks::in_play(party->runtime())&&party_play::tweaks::can_restart(party->runtime(),party->context())){ // ==== demo start ==== the first run is on: a reset can be asked
+                        if(const auto start=*std::exchange(demo_party_start,std::nullopt);demo_tick+replay::demo::start_warm<start){demo_begin_at(start);
+                            while(demo_next_party_note<demo_file->notes.size()&&demo_file->notes[demo_next_party_note].tick<start)++demo_next_party_note;}}
                     if(const auto* due=demo_party_pending()){ // ==== demo files v2: Party Play ==== the frame applies the party's event before this tick
-                        if(demo_started_at){++demo_next_party_note;continue;} // ==== demo validate ==== (no party runs)
+                        if(demo_started_at&&!demo_party_video){++demo_next_party_note;continue;} // ==== demo validate ==== (no party runs)
                         const bool can=menu&&!party_play_arg.empty()&&options.game_big_dir&&(due->kind=="party_start"?!party:party&&party->running());
                         if(can)break;
                         std::cout<<"DEMO party event tick "<<demo_tick<<": "<<due->kind<<" not applied (no party to take it)\n";++demo_next_party_note;continue;}
@@ -24776,6 +24787,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     if(cp.pose_locals.size()==cas_locals.size())
                         for(std::size_t b=0;b<cas_locals.size();++b)cas_locals[b]=cas_photo_matrix(cp.pose_locals[b]);
                     if(crouch)cosmetic_bend(cas_locals,cas_parents,cas_names,{{"SPINE",14.f},{"SPINE1",14.f},{"SPINE2",10.f},{"LEFTUPLEG",-80.f},{"RIGHTUPLEG",-80.f},{"LEFTLEG",95.f},{"RIGHTLEG",95.f}});
+                    if(cp.slot=="Belt")cosmetic_bend(cas_locals,cas_parents,cas_names,{{"LEFTARM",180.f},{"RIGHTARM",180.f}}); // up, off the belt and the chain at its side
                     cosmetic_bow_head(cas_locals,cas_parents,cas_names,cp.head_pitch.value_or(cosmetic_thumbnail_head_pitch(cp.slot)));
                     if(!cosmetic_user_camera(cp.slot))cosmetic_tip_toward_camera(cas_locals,cas_parents,cas_names,cp.elevation.value_or(cosmetic_thumbnail_elevation(cp.slot)));
                 }
