@@ -22,6 +22,16 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+PARTY PLAY VIDEOS START AT THE LAST RETRY (2026-12-28, branch `party-render-start`, not merged, not pushed; worktree
+  `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session CE New Mods; user: "Yes, do it", when asked "Make Party Play renders start from the last restart too?")
+- Rendering a Party Play clip played the whole session first. Now it plays the opening until the first run is on, then goes on one second before the last
+  LB + Up retry at least 5 s before the clip. The party runs as before, so its own screens are drawn by the same code (`replay::demo::clean_start(file, true)`,
+  `demo_begin_at` in main.cpp; research/DEMO_FILES.md "Party Play videos").
+- The whole run-up stays for 1-Up, for two or more players, for demos without marks (before build 373976), and when a clip comes out otherwise.
+- The user's marked clips are all solo Session Spots: 6 to 20 s of run-up instead of up to 5,999 s.
+- Checked: ctest 302 of 302 with both discs; `demo_file_tests` has the rule.
+- NOT checked yet: a real render (it waits for the user's game to be closed): the short video against the whole one, picture by picture.
+
 LEADERBOARDS: EASY, NORMAL AND HARDCORE BOARDS (2026-12-27, MERGED into CE main (user: "Merge it"), not pushed; branch `records-difficulty`, worktree
   `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "Add them", when asked whether the game should get the site's new boards).
 - SKATE.RECORDS has Skate 3's physics as three since today: `skate-3` (Easy, every score so far), `skate-3-normal` and `skate-3-hardcore`.
