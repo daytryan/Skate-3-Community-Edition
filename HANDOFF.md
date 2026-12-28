@@ -33,6 +33,8 @@ EDIT SKATER: NO WAY OUT OF EDIT CLOTHING ON A PROP (2026-12-28, MERGED into CE m
   has no B), so the player closed the game. Since the Custom Texture row (2026-12-23): v.0.5.2 and V.0.5.3 have it.
 - Fix: Edit Clothing has B Back, to the grid it was opened from, with that grid's camera and pose (`CreateSkaterScreen::pop`; A from a multi-select list uses it too).
 - Test: `picked_first`, the player's presses on the real movie; it fails without the fix.
+- Joined with the belts and Drifty's curled city (a4397a30): full build, ctest 306 of 307. `video_writer_tests` crashed once (SegFault) beside two hidden games and
+  a build of other sessions; 23 runs after it passed, six at a time too. Cause not found; no video code had changed. Rings and Belts: B and A give their camera back (tested).
 - NOT checked: by hand in the game.
 
 SEVERAL BELTS AT ONCE, AND PICTURES OF THE BELTS (2026-12-28, MERGED into CE main (user: "Merge it"), not pushed; branch `multi-belts` on top of `party-render-start`; worktree
