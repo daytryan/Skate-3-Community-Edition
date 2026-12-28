@@ -1196,6 +1196,8 @@ look, which a Skate 2 game cannot read ("Other players' skaters" above). Now the
 - **This port's look rides along.** A Skate 2 game drops user-generated stamps before use (`shared()`), so the 'S' '3' look
   goes in as one: path `S3LOOK1:` + base64, user-generated flag set. `decode_look` takes it back out (format Skate 3), so this
   port's players still see the exact skater (pros, cloth, every tint). A catalog without it is a Skate 2 player's, as before.
+- **A pro of Skate 1 or Skate 2** goes by name as a Skate 3 pro does (`s2_mike_carroll`, SKATE1_SKATE2_PROS.md). A game without that
+  game's files shows Skate 3's version of him or the default skater, an older game the default skater.
 - **A pro** (Skate 3's marquee.big files, which no Skate 2 game mounts) keeps this port's look alone: Skate 2 players see their
   default skater.
 - **CHECKED** (scratchpad `syph/cmp_looks.py`): the default skater's bytes (test aid `SKATE3_ONLINE_LOOK_DUMP=<file>`) against

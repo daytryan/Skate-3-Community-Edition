@@ -146,7 +146,7 @@ namespace party_ghost = skate3::viewer::party_ghost;
 #include "realistic_screen.hpp" // ==== Realistic Mod ==== the mod's settings window
 #include "tournament_screen.hpp" // ==== tournament ==== the bracket over the game
 #include "../../viewer/src/win32_window.hpp"
-#include "marquee_skater.hpp" // ==== Free Play characters ====
+#include "marquee_skater.hpp" // ==== Free Play characters ==== (and Skate 1's / 2's pros: skate3/assets/foreign_pros.hpp)
 #include "living_world_data.hpp" // ==== retail direct ==== the living world's district files from the world streams
 #include "audio_region_data.hpp" // ==== retail direct ==== the district's audio region packs from its world stream
 #include "hand_props.hpp"     // ==== peds ==== the tazer a woman draws (tasergun_lw from worlddmo.big)
@@ -2488,9 +2488,12 @@ static std::optional<std::filesystem::path> marquee_recipe_model(const std::stri
     // his own board (S3SKTR09) takes the stock board's four physics settings (global physics_skeleton values, not per character)
     const auto board_settings=stock_board_settings(game_big_dir);
     if(!board_settings)std::cout<<"MARQUEE_SKATER no stock board settings: the pros hold the stock board\n";
-    const auto built=viewer::host::marquee_skater_cached(recipe,marquee,
+    // ==== Skate 1 / 2 pros ==== one of theirs ("s2_mike_carroll") from his own game's marquee.big, on Skate 3's joints
+    const auto* pro=assets::find_foreign_pro(recipe);const auto own=pro?assets::foreign_marquee(pro->game()):nullptr;
+    if(pro&&!own){std::cout<<"MARQUEE_SKATER "<<recipe<<": "<<assets::cosmetic_source_title(pro->game())<<" is not set up here\n";return std::nullopt;}
+    const auto built=viewer::host::marquee_skater_cached(recipe,own?own->path():marquee,
         [&]()->const assets::CasBankContext*{if(banks)return banks();return open_cas_live(game_big_dir)?cas_live_skater().banks():nullptr;},
-        std::filesystem::path("private/cas/marquee"),board_settings);
+        std::filesystem::path("private/cas/marquee"),board_settings,"marquee",marquee);
     if(built)std::cout<<"MARQUEE_SKATER "<<recipe<<" from marquee.big ("<<built->string()<<")\n";
     return built;
 }
@@ -2599,6 +2602,7 @@ static bool freeplay_model_available(const std::filesystem::path& model,const st
     static std::filesystem::path opened_from;static std::unique_ptr<assets::BigArchive> marquee;
     const auto big=marquee_big_path(game_big_dir);
     if(big.empty())return false;
+    if(const auto* pro=assets::find_foreign_pro(model.stem().string()))return assets::foreign_pro_available(*pro); // ==== Skate 1 / 2 pros ====
     if(opened_from!=big){
         opened_from=big;marquee.reset();
         try{marquee=std::make_unique<assets::BigArchive>(big);}catch(const std::exception& e){std::cout<<"MARQUEE_SKATER "<<big.string()<<" unreadable: "<<e.what()<<'\n';}
@@ -5646,6 +5650,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 {skate3::io::ifstream roster(viewer::host::freeplay_roster_path());
                  for(std::string line;std::getline(roster,line);){if(!line.empty()&&line.back()=='\r')line.pop_back();std::vector<std::string> row;std::istringstream cells(line);for(std::string c;std::getline(cells,c,'|');)row.push_back(c);
                     if(row.size()==6)stances[row[1]]=row[4]=="1";}}
+                for(const auto& p:assets::foreign_pros())stances[std::string(p.recipe)]=p.regular; // ==== Skate 1 / 2 pros ====
                 for(const auto& [recipe,regular]:lw_cast_regular)stances[recipe]=regular; // the cast's own records (db.big)
                 lw_system->set_skater_stances(std::move(stances));
                 if(const auto scorables=session.retail_executable?lw::load_scorables(*session.retail_executable):std::unordered_map<int,lw::Scorable>{};!scorables.empty()){
@@ -25539,6 +25544,10 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             std::filesystem::path online_pro; // a pro: his picker path, once marquee.big is known to hold the recipe (this thread)
                             if(online_look.format==OnlineFormat::Skate3&&online_look.skate3.kind==OnlineKind::Marquee){
                                 online_pro=std::filesystem::path("private/npcs/pros_f")/(online_look.skate3.text+".s3skater");
+                                // ==== Skate 1 / 2 pros ==== a pro of a game that is not set up here: Skate 3's own version of him, where it has one
+                                if(const auto* pro=assets::find_foreign_pro(online_look.skate3.text);pro&&!pro->skate3.empty()&&!freeplay_model_available(online_pro,options.game_big_dir)){
+                                    online_pro=std::filesystem::path("private/npcs/pros_f")/(std::string(pro->skate3)+".s3skater");
+                                    std::cout<<"ONLINE look of "<<view.name<<": "<<assets::cosmetic_source_title(pro->game())<<" is not set up here: Skate 3's "<<pro->skate3<<" stands in\n";}
                                 if(!freeplay_model_available(online_pro,options.game_big_dir)){std::cout<<"ONLINE look of "<<view.name<<": no recipe "<<online_look.skate3.text<<" in this game's marquee.big\n";online_pro.clear();}
                             }
                             const bool online_created=online_look.format==OnlineFormat::Skate3&&online_look.skate3.kind==OnlineKind::Created;

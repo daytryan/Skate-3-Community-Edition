@@ -1151,6 +1151,11 @@ prop sits in your skater's right hand. Mike's backpack sits against your skater'
 is drawn as cloth (the original game draws it with Mike's skin material, which made it shiny). Each item has a picture taken in this game. Online, a
 Skate 2 player sees the slot's default item in place of a marquee one.
 
+**Skate 2's and Skate 1's pros.** The same files also bring those games' pros and story characters as whole skaters, 36 from Skate 2 and
+28 from Skate 1: in Free Play's picker, Call Skater and the players' skaters of Party Play, after Skate 3's own. A game switched off in
+Edit Skater's Y filter is not listed there either. Online, a player without that game's files sees Skate 3's version of the pro, or the
+default skater.
+
 **Skate 2's and Skate 1's marquee items.** With Skate 2's (its DLC included) or Skate 1's files set up, Edit Skater also lists what
 *their* pros and story characters wear: about 150 items from Skate 2 and 130 from Skate 1 (tops, pants, shoes, hats, some haircuts, boards, rings and
 props), named after the character, with an **MQ2** or **MQ1** badge. They are read from your own copy of that game when Edit Skater

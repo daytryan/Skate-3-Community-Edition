@@ -22,6 +22,14 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+THE PROS OF SKATE 1 AND SKATE 2 AS WHOLE SKATERS (2026-12-28, branch `claude/s1-s2-pros-68dcf9`, side session; user: "Can u port the marquee and
+  pros from skate 1 and 2"). research/SKATE1_SKATE2_PROS.md.
+- 36 of Skate 2's and 28 of Skate 1's in Free Play, Call Skater and Party Play, after Skate 3's, built at run time from the player's own discs.
+- NOT COMPILED, NO TEST RUN, NOT SEEN IN THE GAME: all builds and tests were stopped ("yo stop all tests"). Only the disc files were measured
+  and drawn by script. Next: build, `ctest -R "foreign_pro|marquee|freeskate|foreign_cosmetics|cas_"`, then the full tests, then look at them.
+- Touches Edit Skater: Skate 1 hair reads its cut-out at its first UV pair now (it was the wrong one); look at its Skate 1 cuts too.
+- State: committed on its branch, not merged, NOT pushed.
+
 THE CURLED CITY BENDS TIGHTER AND ITS TEXTURES SLIDE; THE POINTS ON THE ROOFS ARE GONE (2026-12-28, side session; user: "add scrolling uvs make the map
   bending stronger and get rid off the spike", then "Push it"). research/MAP_BEND.md 1, 5.
 - Up to three times as tight a tube. The first UV of the map's plain materials slides (map.vert, `MapBend::scroll`); the roofs' code is deleted.

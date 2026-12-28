@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// ==== Skate 1 / 2 pros ==== (foreign_pros.hpp) the list, its maps in Skate 3's terms, and nothing without the other games' files. With
+// the player's own Skate 2 / Skate 1 (SKATE2_DATA / SKATE1_DATA): every one listed is in his game, his stance the one his game gives him.
+#include "skate3/assets/attrib_vlt.hpp"
+#include "skate3/assets/cas_parts.hpp"
+#include "skate3/assets/foreign_cosmetics.hpp"
+#include "skate3/assets/foreign_pros.hpp"
+#include "skate3/assets/skate2_data.hpp"
+#include "skate3/assets/skate2_world.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <iostream>
+#include <set>
+#include <stdexcept>
+#include <string>
+
+using namespace skate3::assets;
+
+namespace {
+unsigned checks = 0;
+void require(bool ok, const std::string& what) {
+    ++checks;
+    if (!ok) throw std::runtime_error(what);
+}
+SkateTexture flat(std::array<std::uint8_t, 4> c) {
+    SkateTexture t;
+    t.width = t.height = 1;
+    t.rgba.assign(c.begin(), c.end());
+    return t;
+}
+const SkateTexture& map_of(const std::vector<std::pair<std::string, SkateTexture>>& maps, std::string_view channel) {
+    const auto at = std::find_if(maps.begin(), maps.end(), [&](const auto& m) { return m.first == channel; });
+    require(at != maps.end(), "no " + std::string(channel) + " map");
+    return at->second;
+}
+} // namespace
+
+int main() {
+    try {
+        std::set<std::string_view> seen;
+        const ForeignPro* before = nullptr;
+        for (const auto& p : foreign_pros()) {
+            const std::string who(p.recipe);
+            require(seen.insert(p.recipe).second, who + " is listed twice");
+            require(p.recipe.starts_with("s2_") || p.recipe.starts_with("s1_"), who + " names no game");
+            require(p.recipe.size() <= 48 && std::all_of(p.recipe.begin(), p.recipe.end(), [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; }),
+                    who + " cannot go online (online::valid_look_name)");
+            require(!p.recipe.ends_with("_prop") && p.source_recipe() != "dem_bones" && !p.source_recipe().starts_with("z_") && !p.source_recipe().starts_with("security"), who + " is not a skater");
+            require(find_foreign_pro(p.recipe) == &p, who + " is not found by name");
+            if (before && before->game() == p.game()) {
+                require(before->pro || !p.pro, who + ": the pros come before the others");
+                if (before->pro == p.pro) require(before->name < p.name, who + " is out of order");
+            } else if (before) require(p.game() == CosmeticSource::skate1, "Skate 2 comes before Skate 1");
+            before = &p;
+        }
+        require(foreign_pros().size() == 64, "36 of Skate 2 and 28 of Skate 1");
+        require(!find_foreign_pro("mike_carroll") && !find_foreign_pro("s2_") && !find_foreign_pro(""), "a Skate 3 recipe is none of them");
+
+        // Skate 1's strands have no colour picture: the map is both, and keeps its colours
+        std::vector<std::pair<std::string, SkateTexture>> hair{{"transparency", flat({90, 60, 30, 200})}, {"specular", flat({100, 100, 100, 255})}};
+        skate1_maps_to_skate3(hair, Skate1Maps::hair, true);
+        require(map_of(hair, "diffuse").rgba[0] == 90 && map_of(hair, "diffuse").rgba[2] == 30 && map_of(hair, "alpha").rgba[0] == 255, "hair keeps its colour and gets a cut-out");
+        std::vector<std::pair<std::string, SkateTexture>> cloth{{"diffuse", flat({9, 9, 9, 255})}, {"specular", flat({40, 40, 40, 255})}, {"normal", flat({10, 20, 255, 255})}};
+        auto skin = cloth;
+        skate1_maps_to_skate3(cloth, Skate1Maps::cloth);
+        require(map_of(cloth, "diffuse").rgba[3] == 40 && map_of(cloth, "normal").rgba[1] == 20 && map_of(cloth, "normal").rgba[3] == 10, "cloth: gloss in the alpha, the normal repacked");
+        skate1_maps_to_skate3(skin, Skate1Maps::skin);
+        require(map_of(skin, "diffuse").rgba[3] == 255 && map_of(skin, "specular").rgba[0] == 40, "skin: the alpha stays, the shine is the specular map");
+        std::vector<std::pair<std::string, SkateTexture>> skin2{{"diffuse", flat({50, 60, 70, 33})}};
+        skate2_skin_to_skate3(skin2);
+        require(map_of(skin2, "diffuse").rgba[3] == 255 && map_of(skin2, "specular").rgba[0] == 33, "Skate 2's skin: its alpha is the shine");
+
+        for (const auto game : {CosmeticSource::skate2, CosmeticSource::skate1}) {
+            const auto big = foreign_marquee(game);
+            if (!big) { std::cout << "SKIP " << cosmetic_source_title(game) << " is not set up\n"; continue; }
+            for (const auto& p : foreign_pros()) if (p.game() == game) require(foreign_pro_available(p), std::string(p.recipe) + " is not in his game");
+        }
+        if (const auto data = find_skate2_data(); data && foreign_marquee(CosmeticSource::skate2)) { // his stance: Skate 2's own record
+            const auto db = skate2_vault(*data);
+            for (const auto& p : foreign_pros()) {
+                if (p.game() != CosmeticSource::skate2) continue;
+                bool found = false;
+                for (const auto& c : db->collections()) {
+                    if (c.class_key != attrib_hash64("characters_marquee")) continue;
+                    const auto recipe = db->resolve_field(c, "recipe"), regular = db->resolve_field(c, 0xA43E91B7F8380244ull);
+                    if (!recipe || !recipe->value || recipe->value->text() != p.source_recipe() || !regular || !regular->value) continue;
+                    found = true;
+                    require((regular->value->raw[0] != 0) == p.regular, std::string(p.recipe) + " stands the other way in Skate 2");
+                }
+                require(found, std::string(p.recipe) + " has no characters_marquee record");
+            }
+        }
+        if (const auto big = foreign_marquee(CosmeticSource::skate1)) { // Mark Gonzales' dark grey, and a white class
+            const auto tint = [&](const std::string& who) {
+                for (const auto& e : big->entries())
+                    if (e.path.find("marquee/model/" + who + "/Hair/") != std::string::npos || e.path.find("marquee/model/" + who + "/hair/") != std::string::npos) return skate1_hair_tint(big->read(e))[0];
+                throw std::runtime_error(who + " has no hair in Skate 1's marquee.big");
+            };
+            require(tint("mark_gonzales") < 0.6f && tint("jerry_hsu") == 1.f, "Skate 1's own hair colours");
+        }
+
+        // without the files: none of them, nothing thrown
+#ifdef _WIN32
+        _putenv_s("SKATE2_DATA", "no such folder"), _putenv_s("SKATE1_DATA", "no such folder");
+#else
+        setenv("SKATE2_DATA", "no such folder", 1), setenv("SKATE1_DATA", "no such folder", 1);
+#endif
+        require(!foreign_marquee(CosmeticSource::skate1), "Skate 1 is gone");
+        if (!find_skate2_data()) // (a "skate 2 data" folder above the test's is found without the setting)
+            for (const auto& p : foreign_pros()) require(!foreign_pro_available(p), std::string(p.recipe) + " is offered without his game");
+        std::cout << "PASS " << checks << " Skate 1 / 2 pro checks\n";
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "FAIL " << e.what() << '\n';
+        return 1;
+    }
+}

@@ -3898,6 +3898,74 @@ void skate1_gloss_to_diffuse_alpha(SkateTexture& diffuse, const SkateTexture& sp
         }
 }
 
+// Skate 1's own shaders: "skate 1 codebase\Skate 1 Shaders\Source\xbox2", charactercloth.psh / hairnormalspec.psh. Its RGB normal map is
+// repacked as Skate 3's .ag; its cloth gloss, the specular map's red (two Blinn lobes there), made the diffuse alpha Skate 3's cloth reads
+// as gloss (Skate 1's diffuse alpha is 255: read as gloss it made every Skate 1 part shiny). The specular map stays for the variants that
+// sample one (skin: its red, as Skate 3's skin).
+void skate1_maps_to_skate3(std::vector<std::pair<std::string, SkateTexture>>& textures, Skate1Maps kind, bool own_colour) {
+    for (auto& [channel, t] : textures)
+        if (channel == "normal") skate1_normal_to_skate3(t);
+    const auto find = [&](std::string_view channel) { return std::find_if(textures.begin(), textures.end(), [&](const auto& t) { return t.first == channel; }); };
+    const auto spec = find("specular");
+    const std::optional<SkateTexture> gloss = spec != textures.end() ? std::optional<SkateTexture>(spec->second) : std::nullopt;
+    if (kind == Skate1Maps::hair) {
+        // Skate 1's hair is a coloured diffuse whose alpha is the cut-out ("transparency" names that same map; a marquee cut has only that
+        // one). Skate 3's hair is a grey diffuse (the Hair screen's colour tints it; its alpha a dim shine, 0..111) and an "alpha" map whose
+        // RGB is the cut-out: made so
+        if (find("diffuse") == textures.end())
+            if (const auto strands = find("transparency"); strands != textures.end()) strands->first = "diffuse";
+        std::erase_if(textures, [](const auto& t) { return t.first == "transparency" || t.first == "alpha"; });
+        const auto d = find("diffuse");
+        if (d == textures.end()) return;
+        auto& diffuse = d->second;
+        SkateTexture mask;
+        mask.name = diffuse.name + "_cutout";
+        mask.width = diffuse.width;
+        mask.height = diffuse.height;
+        mask.rgba.resize(diffuse.rgba.size());
+        std::vector<std::uint8_t> cut_out(diffuse.rgba.size() / 4);
+        for (std::size_t i = 0; i + 3 < diffuse.rgba.size(); i += 4) {
+            const auto a = diffuse.rgba[i + 3];
+            cut_out[i / 4] = a;
+            // Skate 1 blends its hair (hairnormalspec.psh: out alpha = the diffuse alpha); Skate 3 cuts its alpha map at a threshold: the
+            // soft edges are strengthened (x 2.5) so a fringe stays hair
+            const auto cut = static_cast<std::uint8_t>(std::min(255u, a * 5u / 2u));
+            mask.rgba[i] = mask.rgba[i + 1] = mask.rgba[i + 2] = cut;
+            mask.rgba[i + 3] = 255;
+            const auto grey = static_cast<std::uint8_t>((diffuse.rgba[i] * 77u + diffuse.rgba[i + 1] * 150u + diffuse.rgba[i + 2] * 29u) >> 8);
+            if (!own_colour) diffuse.rgba[i] = diffuse.rgba[i + 1] = diffuse.rgba[i + 2] = grey;
+            diffuse.rgba[i + 3] = static_cast<std::uint8_t>(a * 111u / 255u);
+        }
+        // the hair's shine: Skate 1's specular mask (its anisotropic lobes' weight) where there is hair, not a flat one
+        if (gloss) {
+            skate1_gloss_to_diffuse_alpha(diffuse, *gloss);
+            for (std::size_t i = 0; i + 3 < diffuse.rgba.size(); i += 4)
+                diffuse.rgba[i + 3] = static_cast<std::uint8_t>(diffuse.rgba[i + 3] * cut_out[i / 4] / 255u);
+        }
+        textures.emplace_back("alpha", std::move(mask));
+    } else if (kind == Skate1Maps::cloth) {
+        // a cloth's gloss: Skate 1's specular mask (no map: Skate 3's cloth average, 34 of 255)
+        for (auto& [channel, t] : textures)
+            if (channel == "diffuse") {
+                if (gloss) skate1_gloss_to_diffuse_alpha(t, *gloss);
+                else for (std::size_t i = 3; i < t.rgba.size(); i += 4) t.rgba[i] = 34;
+            }
+    }
+}
+
+void skate2_skin_to_skate3(std::vector<std::pair<std::string, SkateTexture>>& textures) {
+    if (std::any_of(textures.begin(), textures.end(), [](const auto& t) { return t.first == "specular"; })) return;
+    const auto d = std::find_if(textures.begin(), textures.end(), [](const auto& t) { return t.first == "diffuse"; });
+    if (d == textures.end()) return;
+    SkateTexture shine = d->second;
+    shine.name += "_shine";
+    for (std::size_t i = 0; i + 3 < shine.rgba.size(); i += 4) {
+        shine.rgba[i] = shine.rgba[i + 1] = shine.rgba[i + 2] = shine.rgba[i + 3];
+        shine.rgba[i + 3] = d->second.rgba[i + 3] = 255;
+    }
+    textures.emplace_back("specular", std::move(shine));
+}
+
 std::optional<SkateTexture> load_foreign_cosmetic_thumbnail(std::string_view key, std::uint32_t width, std::uint32_t height) {
     if (!is_foreign_thumbnail(key) || !width || !height) return std::nullopt;
     // ("marquee2" / "marquee1": Skate 2's / Skate 1's marquee characters' items, foreign_cosmetics.hpp)

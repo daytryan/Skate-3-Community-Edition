@@ -28,6 +28,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace skate3::assets {
@@ -391,5 +392,13 @@ void skate1_normal_to_skate3(SkateTexture& normal);
 // strands (the 95th percentile, 22 .. 220 of 255 across the pros) at one brightness, so black hair takes a light colour. Alpha kept.
 void marquee_hair_to_grey(SkateTexture& diffuse);
 void skate1_gloss_to_diffuse_alpha(SkateTexture& diffuse, const SkateTexture& specular, float gloss_scale = 1.f);
+// A Skate 1 material's maps in Skate 3's terms (channel, decoded), for what draws it: cloth (boards too), skin (Skate 3's skin program
+// reads its shine from the specular map alone, its diffuse alpha is 255), or hair (gets an "alpha" map; `own_colour`: the cut keeps
+// its colours, else it is made grey for the hair colour to tint).
+enum class Skate1Maps { cloth, skin, hair };
+void skate1_maps_to_skate3(std::vector<std::pair<std::string, SkateTexture>>& textures, Skate1Maps kind, bool own_colour = false);
+// Skate 2's skin has no specular map: its diffuse alpha is the shine Skate 3's skin reads from one (INFERRED: the same head in both games,
+// Skate 2's alpha follows Skate 3's specular map, correlation 0.6 to 0.7 over three pros; research/SKATE1_SKATE2_PROS.md).
+void skate2_skin_to_skate3(std::vector<std::pair<std::string, SkateTexture>>& textures);
 
 } // namespace skate3::assets

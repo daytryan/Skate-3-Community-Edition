@@ -211,6 +211,9 @@ void tint_cas_albedo(SkateTexture& albedo, const std::array<float, 3>& base);
 // ==== online ==== the maps (of "normal", "specular", "alpha") the part's program samples that `in` does not bind:
 // build_cas_part_material throws for one. Empty when the variant or its program is unknown.
 std::vector<std::string> cas_part_missing_channels(const CasPartMaterialInput& in, const CasBankContext& ctx);
+// Another game's part: a flat 1 x 1 map in place of each of those (a flat normal, a dim specular, an opaque alpha), so the part keeps its
+// native bank, lit and shadowed like the rest. Returns the channels filled. PROVISIONAL: their values.
+std::vector<std::string> fill_missing_maps(CasPartMaterialInput& in, const CasBankContext& ctx);
 struct CasPartMaterial {
     std::vector<MaterialMap> maps;
     SkateTexture albedo;
