@@ -26019,6 +26019,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             if(online.name_wanted()){online.cancel_sign_in();std::cout<<"ONLINE no name given: offline until the player picks an online row\n";
                                 if(menu->active())menu->show_park_popup("ID_ONLINE_SIGNIN_CANCELLED",{"ID_COMMON_OK"},0,{},"ID_EANATION");}
                         }
+                        if(menu&&online.name_refused()&&menu->rename_online)menu->rename_online(online.nickname()); // ==== live rename ====
                         if(auto online_notice=online.take_sign_in_notice()){
                             std::cout<<"ONLINE EA Nation popup: "<<*online_notice<<'\n';
                             if(online_popups){online_signin->open=false;online_signin->closing=true; // takes the connecting popup's place when it is up

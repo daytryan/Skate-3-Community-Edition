@@ -315,6 +315,38 @@ void textures_off_tests() {
     check(exchange.take_requests().size() == 1, "switched on again: asked for now");
 }
 
+// ==== live rename ==== when the second connection, under the new name, takes over from the player's old self (user 7).
+void rename_tests() {
+    using Next = op::Rename::Next;
+    using Kind = online::ServerMessage::Kind;
+    const auto signed_in = [] { online::ClientEvent e; e.kind = online::ClientEvent::Kind::SignedIn; e.user_id = 8; return e; };
+    const auto said = [](Kind kind, std::uint64_t who, std::uint8_t code = 0) {
+        online::ClientEvent e;
+        e.message.kind = kind;
+        e.message.code = code;
+        e.message.user_id = e.message.host = who;
+        return e;
+    };
+    const auto closed = [](online::Disconnect::Kind kind, std::uint8_t code) {
+        online::ClientEvent e;
+        e.kind = online::ClientEvent::Kind::Disconnected;
+        e.disconnect = {kind, code, {}};
+        return e;
+    };
+    op::Rename free{"New", 0};
+    check(free.hear(signed_in(), 7) == Next::done && free.user_id == 8, "in no game: once signed in");
+    op::Rename member{"New", 3};
+    check(member.hear(signed_in(), 7) == Next::join && member.hear(said(Kind::PlayNowResult, 0, online::play_now::JOINED), 7) == Next::wait && member.hear(said(Kind::GameJoined, 5), 7) == Next::done &&
+          !member.handing && member.heard.size() == 3, "in another player's game: once in it, with all it was told");
+    op::Rename host{"New", 3};
+    host.hear(signed_in(), 7);
+    check(host.hear(said(Kind::GameJoined, 7), 7) == Next::ask_host && host.handing && host.hear(said(Kind::HostChanged, 5), 7) == Next::wait && host.hear(said(Kind::HostChanged, 8), 7) == Next::done,
+          "in the player's own game: once it hosts that");
+    check(op::Rename{"New", 3}.hear(said(Kind::PlayNowResult, 0, online::play_now::FULL), 7) == Next::failed && op::Rename{"New"}.hear(closed(online::Disconnect::Kind::Unreachable, 0), 7) == Next::failed,
+          "a full game or no answer: the old name stays");
+    check(op::Rename{"New"}.hear(closed(online::Disconnect::Kind::Closed, online::leave::KICKED_FOR_NICKNAME), 7) == Next::refused, "and so it does when the server refuses the new one");
+}
+
 // ==== AFK ==== ten minutes without input, a warning before; the next input ends it, but never one set by hand.
 void afk_tests() {
     using Event = op::Afk::Event;
@@ -353,6 +385,7 @@ int main(int argc, char** argv) {
         round_pace_tests();
         textures_off_tests();
         afk_tests();
+        rename_tests();
         auto bank = std::make_shared<anim::abin::Bank>(anim::abin::Bank::load(argv[1]));
         bank->validate_positional_parts();
         const auto pres = anim::AnimationFrames::from_banks(anim::AnimationBanks{{bank}, {"SkaterPresentationDB"}});

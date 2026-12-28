@@ -1391,6 +1391,19 @@ each with OK. No "Signed in as" line.
   connection closed, offline until asked) and `ID_ONLINE_DISCONNECT_BY_USER` "You have signed out of EA Nation." with OK.
   INFERRED: when TU3's row shows which label (the strings are the game's own; found by decoding english-global.bin against
   the ID names in the TU3 image).
+- Change Name while signed in (HOST, 2026-12-28, the user: "make change name on the edit skater, make it like live update cause atm
+  you gotta disconnect from ea nation cause we got rid of the button"; the row above is Check for Updates since 2026-12-19): the
+  server knows a player's name from `Hello` alone and ignores a second one (0.3.8, 0.3.9 and the port's main). So the new name
+  signs in on a second connection beside the old one (`Session::rename`, `rename_step`, `Rename`), joins the same game
+  (`join_lobby`, a private one by its lobby code), is handed it with MAKE_HOST when the old self hosts it, and takes over once that
+  is heard; the old connection closes. `GameJoined` for the game the player is in (`renamed`) leaves what they chose there, the
+  other skaters and the skater's place alone. The others read "<new> joined.", "<new> is now the host" and "<old> left.", and
+  their games build the skater again for the new player. No server change.
+  It waits for the end of a round or the game's challenge, a tournament, a move or a proposal, and until the player is back from
+  Edit Skater's set or the Replay Editor; the session needs room for one more, and a private one's code (its host and who joined
+  by it have that). A popup tells the player who waits for a challenge, a tournament or for leaving the session. A name the
+  server refuses: "Nickname not permitted.", and the old one is back in config.ini (`name_refused`) and on Edit Skaters' card. No
+  answer, or a session that takes nobody in: still the old one, tried again a minute later.
 - Session `wait_for_player` / `sign_in` / `cancel_sign_in` / `sign_out` / `signing_in` / `take_sign_in_notice`, main.cpp's
   online block. Test hook: `SKATE3_TEST_SIGNIN_POPUP=1` makes a hidden run wait for the player and show the popups.
 
