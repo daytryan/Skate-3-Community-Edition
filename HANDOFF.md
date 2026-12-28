@@ -41,6 +41,43 @@ CHOWDER MOD: THE TEXTURES STAND STILL ON THE SCREEN (2026-12-28, branch `chowder
 - Known: a face is patchy from the front (its picture is read from the screen too; the user was told).
 - NOT checked: played by hand, online, the Replay Editor, a rendered video, an AMD or Intel card, frame time with the mod on.
 
+TEAM MODE: SKATE 3'S RED TEAM AGAINST BLUE TEAM (2026-12-28, MERGED into CE main (user: "After the test"), not pushed; branch `team-mode`, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-team-mode`, online session; user: "were missing all of skate 3s team mode, could you add that").
+- Online Challenge Map > Team, the first tab as in retail: Join Team Lobby, Quick Match, Spot Battle, Hall of Meat, Street Contests, Tranny Contests,
+  Deathrace, Domination, 1-Up (TU3 has no team S.K.A.T.E.). Pause > Switch Team in a team challenge's lobby. Team banners, standings and result screen are the
+  game's own. Domination and the two contests are new to CE online, as team games only. Skate 1, custom map and challenge pack games have team games too.
+- No server change: a team game is a challenge of its own (`<game>~team`, own key), so only builds that have it meet in it. A player's pick travels in two free
+  bits of the lobby frames and a note on the round's first facts. Contests and Domination go as a Death Race, the only server type that fits them.
+- All of it, with TU3's rules and what is a choice of ours (HOST): research/ONLINE.md "Team mode". Pause row: docs/rendering/PAUSE_MENU.md "Switch Team".
+  Code: tools/deck_viewer/online_teams.hpp (new), online_challenge.hpp, online_play.hpp, main.cpp, missions/src/challenge_natives.cpp, assets/src/{challenge_map,
+  crossbar_menu,end_challenge,hud_central,hud_leaderboard,hud_party}.cpp.
+- Left out: ranked matches, lasting teams with a name and records and lobby against lobby (the servers know no teams), Own the Lot (its activities are not ported),
+  the minimap's spots in Domination, the teams' intro and outro scenes. The Versus tab still has no contests and no Domination.
+- Checked: full build without a warning; ctest 303 of 305 (collar_fit and waist_fit skipped: no Skate 1 / 2 discs), new `online_team_games` and
+  `online_team_leaver`; all 116 team games of the disc played to their end headless with 2, 3, 5 and 8 players; two round hosts side by side on every contest and
+  Domination map; console players over a local server (no game window; session notes `team-netplay\`), 36 cases, compared on all games: teams, states, lines, spots,
+  tables and results, with Switch Team, leavers, latecomers, AFK, second rounds and a host who moves everybody from type to type; pictures of the Team tab, pause
+  lists, banners, standings and results drawn on the processor.
+- Found with them and fixed: a latecomer restarted a running team round; a race went on to its time limit when its last racer on the track left (`Race.IsInRace` was
+  missing, so in every online race before this too); a leaver whose score does not count read "(D_RACE_DNF)" in the result.
+- Seen in the real game (two hidden games on a local server, 2026-12-28; the same states on both sides in every run, no error): the Team tab with its seven kinds,
+  Join Team Lobby (none there: the question, No, again and Yes, then the other player joins it), a host who moves the lobby to a game on another map and then to the
+  next, Switch Team with its question, the two boxes, the banners with their logos, and one whole round each of team 1-Up, Spot Battle, Hall of Meat, a Street and a
+  Tranny contest (ramps and fences on the map, tricks that count on its spot only, the table between two rounds), Deathrace and Domination (arrows over the free
+  spots, a crown in the owner's colour over a taken one, "Red Team Jacked Your Spot!"), with the result screens. "Score" and "Points" touch in Domination's result:
+  the game's own movie puts them there. A tied Spot Battle or Hall of Meat says "Red Team Wins!" before the result screen's DRAW: the game's own script.
+- Found there and fixed: a team game's lobby left everybody where the map had put them, not at the game's place; Domination moved nobody to its start
+  (`dom_*_locator` is one of the world's own locators, `assets::add_global_locators`); the names over the heads take the team's colour (TU3 0x824FF8A8); both
+  questions list Yes first with Yes picked, and B does nothing (TU3's popups 0xB5 and 0x2E; they had No first).
+- Also found there and fixed, for Party Play and every online round: the challenge HUD had ONE message line, Skate 3 has three (plain, a lower one, a team's banner:
+  research/ONLINE.md "Message lines"). So "Round 1" took the first turn's banner away, a banner could stay up for a whole race, and in S.K.A.T.E. "Set the trick!"
+  took "You are the new leader" away. Messages such as "Round 1" and "Bailed!" now stand about 75 lines lower, where the game has them. A team race's Position box
+  follows the race (TU3 0x82560468); it read 1 all the time. On Skate 2's HUD (HUD Style) a celebration never showed: its movie has none, so that text, and a
+  banner's, stands in its plain message now. Still with one line: single-player challenges
+  (main.cpp, `challenge_bridge->take_central`) and skate 3 cpp's Party Play.
+- NOT checked: a round between real players over the internet; the three message lines in the running game in S.K.A.T.E. and Party Play (seen on the movie alone,
+  tests/rendering/hud_colour_check.cpp).
+
 SKATE 1'S HD TEXTURE PACK FINISHED (2026-12-28, MERGED into CE main, not pushed; branch `hd-textures-skate12`, worktree `.CLAUDE WORKSPACES\skate3-ce-hd-textures`; user: "start, im
   heading out again", "Merge it").
 - `Skate1HD textures.sce`, 4.9 GB, in Distributable mods: the city (1,127 pictures, 968 MB) and the clothes (2,962 pictures, 3,937 MB). Opened by your
