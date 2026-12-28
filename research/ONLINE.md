@@ -3315,13 +3315,15 @@ alone (825BCE90): players level on it share a place. HOST: TU3's script marks th
 row when the teams' players alternate; here it is on the player's. The team logo is TU3's (825A5B20): class `challenge_team_logos`, eight for each colour, by the session's
 number.
 
-**As TU3 has it, though it looks odd.** With teams on, a race's standings have no times (the movie's own rule). The assignment and winning banners hide
-themselves after 1.3 s (their clips run to the end), the plain one stays for the host's 3 s.
+**As TU3 has it, though it looks odd.** A tied Spot Battle or Hall of Meat says "Red Team Wins!", then the result screen says DRAW: the scripts' `challenge_finished`
+takes team 1 unless team 2 ranks first, and a tie ranks both second. With teams on, a race's standings have no times (the movie's own rule). The assignment
+and winning banners hide themselves after 1.3 s (their clips run to the end), the plain one stays for the host's 3 s.
 
 **Not the same as TU3, or not there.** No ranked team matches, no persistent teams with names, logos and records, no lobby against lobby (all need a
 server), no Own the Lot (its activities are not ported), no minimap spots in Domination, no team intro or outro scene. HOST: how a team is picked, the
 team lobby, the tab's Sessions row wording. The Versus tab still leaves out contests and Domination, which TU3 has there too. `dom_dwgh_01`, `street_dwgh_01`
-and `vert_dwgh_01` need Danny Way's Hawaiian Dream: a game without that pack does not list them.
+and `vert_dwgh_01` (and five Versus games) play in `dist_dannywaydlc`, a world neither the disc nor a pack holds: they are never listed. Danny Way's
+Hawaiian Dream has its own (`dom_dwmc_01`, `vert_dwmc_01` ...).
 
 **Checks.** ctest `online_team_games`: every team game of the disc plays itself to its end without the game (skate3_challenge_lab `none --party-all N --online
 --teams --auto --game-mode 5`), `online_team_leaver` the same with an opponent who stands idle and leaves (`--leave FRAME`); `online_places` for teams, lists

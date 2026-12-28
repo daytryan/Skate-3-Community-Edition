@@ -26085,7 +26085,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                                 const auto online_create=[online_ms=online_menu_state,online_lobby](int online_i){if(online_i==1)online_ms->picked="free:"+online_lobby;};
                                 std::cout<<"ONLINE no team lobby: "<<(online_lobby.empty()?"none to create on the maps here":online_lobby)<<'\n';
                                 if(online_lobby.empty())online_notices.push_back("No team lobby to join right now");
-                                else if(menu&&menu->has_park_popup()&&!options.hidden)menu->show_park_popup("ID_ONLINE_TEAM_FREESKATE_REQUEST_CREATE",{"ID_COMMON_NO","ID_COMMON_YES"},1,online_create);
+                                else if(menu)menu->show_park_popup("ID_ONLINE_TEAM_FREESKATE_REQUEST_CREATE",{"ID_COMMON_NO","ID_COMMON_YES"},1,online_create);
                                 else online_create(1);}
                             else{std::cout<<"ONLINE quick match: no game\n";online_notices.push_back("No game to join right now: pick a spot to start one");}
                         }
