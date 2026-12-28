@@ -711,6 +711,15 @@ if(TARGET skate3_missions)
     target_compile_options(skate3_online_places_tests PRIVATE /bigobj)
   endif()
   add_test(NAME online_places COMMAND skate3_online_places_tests)
+  # ==== online ==== the edge of the play area of every online place (online_boundary_files.hpp): made-up areas, and with the game data
+  # (and the player's Skate 1 / Skate 2) each place's own: the arrival spots inside it, and rides over all of its edges and corners
+  add_executable(skate3_online_edges_tests online_edges_tests.cpp offboard_contacts.cpp air_trajectory.cpp)
+  target_link_libraries(skate3_online_edges_tests PRIVATE skate3_challenge skate3_missions skate3_assets skate3_debug_viewer skate3_anim_host skate3_core skate3_online_release Xinput9_1_0)
+  target_compile_definitions(skate3_online_edges_tests PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+  if(MSVC)
+    target_compile_options(skate3_online_edges_tests PRIVATE /bigobj)
+  endif()
+  add_test(NAME online_edges COMMAND skate3_online_edges_tests)
   # ==== walk-in doors ==== Skate 1's, Skate 2's and Skate 3's walk-in teleporters in Free Play; with the player's Skate 1 / 2 their doors
   add_executable(skate3_old_city_doors_tests old_city_doors_tests.cpp)
   target_link_libraries(skate3_old_city_doors_tests PRIVATE skate3_missions skate3_assets skate3_debug_viewer Xinput9_1_0)
@@ -721,6 +730,7 @@ if(TARGET skate3_missions)
   add_test(NAME old_city_doors COMMAND skate3_old_city_doors_tests)
   if(SKATE3_GAME_DATA_DIR AND EXISTS "${SKATE3_GAME_DATA_DIR}/big/db.big")
     add_test(NAME online_places_retail COMMAND skate3_online_places_tests "${SKATE3_GAME_DATA_DIR}")
+    add_test(NAME online_edges_retail COMMAND skate3_online_edges_tests "${SKATE3_GAME_DATA_DIR}")
     add_test(NAME challenge_db_retail COMMAND skate3_challenge_db_check "${SKATE3_GAME_DATA_DIR}" WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
     # ==== career story ==== the first challenges of the career through the game-side flow (MissionHost + ChallengeBridge on the retail
     # state graph, objectives forced, the end dialog answered with Continue): each must end Owned

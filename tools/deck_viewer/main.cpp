@@ -97,7 +97,7 @@ namespace party_ghost = skate3::viewer::party_ghost;
 #include "skate3/online/spectate_cycle.hpp" // ==== online ==== LB + B spectate cycling
 #include "skate3/online/demo_owner.hpp" // ==== demo owner ==== who recorded a demo, sealed
 #include "board_wheel_spin.hpp" // ==== online ==== the other players' boards roll their wheels
-#include "online_boundary.hpp" // ==== online ==== an online game's play-area boundary (static near its edge, sent back outside)
+#include "online_boundary_files.hpp" // ==== online ==== an online game's play-area boundary (static near its edge, sent back outside)
 #if defined(SKATE3_HAS_MISSIONS)
 #include "skate2_online_places.hpp" // ==== skate 2 world ==== Skate 2's own online places in San Vanelona
 #include "old_city_doors.hpp" // ==== walk-in doors ==== Skate 1's and Skate 2's walk-in teleporters
@@ -7771,31 +7771,18 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         // while this game's skater plays (not while it waits for another player's turn).
         skate3::viewer::online_boundary::Boundaries online_bounds;std::string online_bounds_name;
         bool online_bounds_active=false;float online_bounds_static=0.f;
-        // the play area of an online game's place (miscload.big data/boundary/<place>.xml), read when the place changes (the frame's
+        // the play area of an online game's place (online_boundary_files.hpp area_of), read when the place changes (the frame's
         // online block; a playback: its "bounds" notes)
         const auto online_bounds_load=[&](const std::string& place){
-            online_bounds_name=place;online_bounds={};
-            if(!place.empty()&&options.game_big_dir)try{
-                const skate3::assets::BigArchive online_misc(*options.game_big_dir/"miscload.big");
-                if(const auto* online_be=online_misc.find("data/boundary/"+place+".xml")){
-                    const auto online_bytes=online_misc.read(*online_be);
-                    if(auto online_poly=skate3::viewer::online_boundary::parse(std::string_view(reinterpret_cast<const char*>(online_bytes.data()),online_bytes.size())))
-                        online_bounds.polygons.push_back(std::move(*online_poly));}
-                // ==== skate 3 dlc free skates ==== a DLC world's place: its play area is in its pack (freeskate_dlc_maloof_nyc.xml in the
-                // Maloof pack, freeskate_dlc_dwmc.xml in Danny Way's ...), not in miscload.big
-                else for(const auto& online_pack:assets::find_dlc_bigs())try{
-                    const skate3::assets::BigArchive online_dlc(online_pack);
-                    if(const auto* online_dlc_be=online_dlc.find("data/boundary/"+place+".xml")){
-                        const auto online_bytes=online_dlc.read(*online_dlc_be);
-                        if(auto online_poly=skate3::viewer::online_boundary::parse(std::string_view(reinterpret_cast<const char*>(online_bytes.data()),online_bytes.size())))
-                            online_bounds.polygons.push_back(std::move(*online_poly));
-                        break;}
-                }catch(const std::exception&){} // (a pack that cannot be read has no play area to give)
+            online_bounds_name=place;online_bounds={};std::string online_from;
+            if(!place.empty()&&options.game_big_dir)try{ // the place's file under its own or another name, else an area of our own (online_boundary_files.hpp)
+                if(auto online_area=skate3::viewer::online_boundary::area_of(place,options.map.stem().string(),*options.game_big_dir);online_area.polygon){
+                    online_bounds.polygons.push_back(std::move(*online_area.polygon));online_from=" ("+online_area.source+")";}
             }catch(const std::exception& online_e){std::cout<<"ONLINE_BOUNDARY "<<place<<": "<<online_e.what()<<'\n';}
             if(!place.empty())std::cout<<"ONLINE_BOUNDARY "<<place<<": "<<(online_bounds.empty()?std::string("no play area"):
                 "play area of "+std::to_string(online_bounds.polygons.front().size())+" points, x "+[&]{float a=1e9f,b=-1e9f,c=1e9f,d=-1e9f;
                     for(const auto& q:online_bounds.polygons.front()){a=std::min(a,q[0]);b=std::max(b,q[0]);c=std::min(c,q[1]);d=std::max(d,q[1]);}
-                    return std::to_string(static_cast<int>(a))+".."+std::to_string(static_cast<int>(b))+", z "+std::to_string(static_cast<int>(c))+".."+std::to_string(static_cast<int>(d));}())<<'\n';
+                    return std::to_string(static_cast<int>(a))+".."+std::to_string(static_cast<int>(b))+", z "+std::to_string(static_cast<int>(c))+".."+std::to_string(static_cast<int>(d));}())<<online_from<<'\n';
         };
         std::unique_ptr<viewer::audio::AemsFlipAudio> remote_trick_audio;
         std::function<std::unique_ptr<viewer::audio::AemsFlipAudio>()> remote_trick_audio_make;bool remote_trick_audio_failed=false;
