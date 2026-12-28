@@ -811,7 +811,8 @@ public:
         }
         if (!seat.order.next(stint, tick, notes.syncing)) return;
         if (notes.syncing) seat.syncing = std::make_pair(stint, tick);
-        seat.frames[{stint, tick}] = Facts{std::move(*frame), notes};
+        Facts& facts = seat.frames[{stint, tick}] = Facts{std::move(*frame), notes};
+        if (team_game_) std::erase_if(facts.notes.votes, [&](const auto& vote) { return vote.first != index; }); // ==== team mode ==== a player picks a team for themself alone
         while (seat.frames.size() > 1800) seat.frames.erase(std::prev(seat.frames.end())); // the furthest ahead goes first
     }
 
