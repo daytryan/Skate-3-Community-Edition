@@ -2230,8 +2230,8 @@ and leaves the challenge only". DESIGN, this port's own (`online_play::Afk`):
   the server starts the round without them; they stay in the session. No server change: 0.3.8 does the same. A host's Start Challenge counts
   the AFK players out ("Waiting for more skaters"), since the server would call a load off that too few finish.
 - **What the others see.** Bit 0x0400 of the frames' flags word (`Afk::FLAG`; 0x0800 beside it is the turn wait): "(AFK)" after the name in the lobby panel and
-  the Player List, "X is AFK." / "X is back." in the chat box. Older builds and the Rust port do not read the bit, and the server passes the
-  word on as it is.
+  the Player List, "X is AFK." / "X is back." in the chat box (one change in two seconds at most, team picks too: `Remote::takes`). Older builds
+  and the Rust port do not read the bit, and the server passes the word on as it is.
 - **Never in a tournament**: its players wait long for their match, and the server starts it.
 - A load given up before its round began (called off, gone on without this game, the session left) now ends as a round does, in `end_round` for every
   way out: the round made ready used to stay, and hid the lobby panel until the next one.
