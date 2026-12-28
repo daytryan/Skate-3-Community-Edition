@@ -22,6 +22,29 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+TEAM MODE: SKATE 3'S RED TEAM AGAINST BLUE TEAM (2026-12-28, commit 361a86e1 on branch `team-mode`, NOT merged, not pushed; worktree
+  `.CLAUDE WORKSPACES\skate3-ce-team-mode`, online session; user: "were missing all of skate 3s team mode, could you add that").
+- Online Challenge Map > Team, the first tab as in retail: Join Team Lobby, Quick Match, Spot Battle, Hall of Meat, Street Contests, Tranny Contests,
+  Deathrace, Domination, 1-Up (TU3 has no team S.K.A.T.E.). Pause > Switch Team in a team challenge's lobby. Team banners, standings and result screen are the
+  game's own. Domination and the two contests are new to CE online, as team games only. Skate 1, custom map and challenge pack games have team games too.
+- No server change: a team game is a challenge of its own (`<game>~team`, own key), so only builds that have it meet in it. A player's pick travels in two free
+  bits of the lobby frames and a note on the round's first facts. Contests and Domination go as a Death Race, the only server type that fits them.
+- All of it, with TU3's rules and what is a choice of ours (HOST): research/ONLINE.md "Team mode". Pause row: docs/rendering/PAUSE_MENU.md "Switch Team".
+  Code: tools/deck_viewer/online_teams.hpp (new), online_challenge.hpp, online_play.hpp, main.cpp, missions/src/challenge_natives.cpp, assets/src/{challenge_map,
+  crossbar_menu,end_challenge,hud_central,hud_leaderboard,hud_party}.cpp.
+- Left out: ranked matches, lasting teams with a name and records and lobby against lobby (the servers know no teams), Own the Lot (its activities are not ported),
+  the minimap's spots in Domination, the teams' intro and outro scenes. The Versus tab still has no contests and no Domination.
+- Checked: full build without a warning; ctest 302 of 304 (collar_fit and waist_fit skipped: no Skate 1 / 2 discs), new `online_team_games` and
+  `online_team_leaver`; all 116 team games of the disc played to their end headless with 2, 3, 5 and 8 players; two round hosts side by side on every contest and
+  Domination map; console players over a local server (no game window; session notes `team-netplay\`), 36 cases, compared on all games: teams, states, lines, spots,
+  tables and results, with Switch Team, leavers, latecomers, AFK, second rounds and a host who moves everybody from type to type; pictures of the Team tab, pause
+  lists, banners, standings and results drawn on the processor.
+- Found with them and fixed: a latecomer restarted a running team round; a race went on to its time limit when its last racer on the track left (`Race.IsInRace` was
+  missing, so in every online race before this too); a leaver whose score does not count read "(D_RACE_DNF)" in the result.
+- NOT checked: team mode in the RUNNING GAME, not once: the user's own game was open all day, and hidden runs wait for that. To look at: the Team tab, Switch Team in the
+  pause menu, the lobby's two boxes, the banners, a contest's ramps on the map (log `MISSION_HULLS online round set ... (loaded)`), Domination's ribbon colours, the
+  result screens. Nor a round between real players over the internet.
+
 LEADERBOARDS: EASY, NORMAL AND HARDCORE BOARDS (2026-12-27, MERGED into CE main (user: "Merge it"), not pushed; branch `records-difficulty`, worktree
   `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "Add them", when asked whether the game should get the site's new boards).
 - SKATE.RECORDS has Skate 3's physics as three since today: `skate-3` (Easy, every score so far), `skate-3-normal` and `skate-3-hardcore`.
