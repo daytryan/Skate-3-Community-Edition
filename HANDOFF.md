@@ -22,6 +22,16 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+SKATE 1'S HD TEXTURE PACK FINISHED (2026-12-28, branch `hd-textures-skate12`, worktree `.CLAUDE WORKSPACES\skate3-ce-hd-textures`; user: "start, im
+  heading out again").
+- `Skate1HD textures.sce`, 4.9 GB, in Distributable mods: the city (1,127 pictures, 968 MB) and the clothes (2,962 pictures, 3,937 MB). Opened by your
+  own Skate 1 files alone. It needs a build from CE main b84804f2 or later, as Skate 2's does. No game code changed for it.
+- Checked: all 2,974 clothes against the game's own, the 119 oddest by eye, 12 left out (whitish grain on folds, made-up glints and wrinkles on skin; in
+  `SOFT` of tools/hd_textures/upscale.py); the .sce installed, on and off through the launcher's own code; upscale.py self-check. Skate 2's clothes were
+  seen on a skater in the game (one outfit in San Vanelona, hidden run): right, +0.4 GB of video memory, +0.1 ms a frame.
+- NOT checked: Skate 1's finished clothes on a skater in the game (only a green test pack was), by hand, online, a card with little memory.
+- State: the 12 left out ids and the docs are on the branch, not merged, not pushed. The .sce does not need them.
+
 DAYTRYAN'S PULL REQUESTS 9 TO 20: FASTER STARTS AND LOADS, SMALLER SHADERS, FIVE FIXES (2026-12-28, branch `daytryan-prs-dec28` on CE main 61bc01ee,
   worktree `.CLAUDE WORKSPACES\skate3-ce-pb-rounds`, session "bug shi"; user: "look at daytryan PRs and check all the code hes doing then merge if it
   looks good, dont half ass it check it all yk").
@@ -117,7 +127,7 @@ HD TEXTURE PACKS FOR SKATE 1 AND SKATE 2, SKATE 2'S FINISHED (2026-12-27, MERGED
 - Code (60c4b98c): Skate 1's sky goes through the packs; another game's clothes are found by the picture the game makes of them
   (`hd::best_picture`, cas_originals.cpp); the builder reads both disc images and makes those pictures with the game's own code (`worn`).
 - Skate 2: `Skate2HD textures.sce`, 4.1 GB (2,203 city pictures, 1,899 clothes, 2,019 MB of it), in Distributable mods. It needs a build from this main.
-- Skate 1: city done (1,127 pictures, 968 MB), clothes 596 of 2,974. The rest is about 2 to 3 hours on the graphics card, only on the user's word.
+- Skate 1: city done (1,127 pictures, 968 MB), the clothes the day after (entry above).
 - Checked: full build with main 6b7b28c3, ctest 295 of 295 (collar_fit and waist_fit ran), launcher tests 345 of 345; every Skate 2 picture against its original, the oddest by eye, 14 left out;
   New San Van, San Van and all five DLC worlds in hidden runs (1 to 2 % of the frame rate, 0.3 / 0.9 GB more video memory); the Skate 2 .sce
   through the launcher's own code. How it is made, numbers: research/modding/HD_TEXTURES.md "Skate 1 and Skate 2".
