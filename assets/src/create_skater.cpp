@@ -90,6 +90,14 @@ bool stamp_zone_text(const std::string& t) { return t.size() == 1 && t[0] >= '0'
 
 const char* slot_name(int slot) { return slot >= 0 && slot < slot_count ? kSlotNames[static_cast<std::size_t>(slot)] : "?"; }
 std::string extra_slot_name(int slot, std::size_t k) { return std::string(slot_name(slot)) + "_" + std::to_string(k); } // ==== multi-select ==== (HOST)
+bool is_slot_name(std::string_view name) {
+    for (int slot = 0; slot < slot_count; ++slot) {
+        if (name == slot_name(slot)) return true;
+        if (multi_slot(slot) && name.starts_with(slot_name(slot)))
+            for (std::size_t k = 1; k < 64; ++k) if (name == extra_slot_name(slot, k)) return true;
+    }
+    return false;
+}
 std::vector<int> Record::worn(int slot) const {
     std::vector<int> out;
     if (installed[static_cast<std::size_t>(slot)] >= 0) {

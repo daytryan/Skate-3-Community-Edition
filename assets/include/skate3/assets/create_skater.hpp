@@ -44,6 +44,7 @@ const char* slot_name(int slot);
 // each place's row lists its own)
 constexpr bool multi_slot(int slot) { return slot == accessory || slot == jewellery || slot == equipment || slot == wrist_item || slot == piercings; }
 std::string extra_slot_name(int slot, std::size_t k);
+bool is_slot_name(std::string_view name); // slot_name's or extra_slot_name's (a look's part lines)
 // ==== hex colours ==== (HOST, user 2026-11-28: "have proper hex selector instead of just preset colours") A record colour may be
 // "#RRGGBB" instead of a cac_colour name: picked with Edit Skater's Colour sliders or typed.
 std::optional<std::array<float, 3>> hex_colour(std::string_view name); // "#RRGGBB" -> 0..1 RGB, else none
