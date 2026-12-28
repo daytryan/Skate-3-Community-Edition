@@ -3331,7 +3331,8 @@ One function shows a script's message for all three (`PauseMenuHost::show_centra
   such banner and writes them in green, 0x82BE19 of its screenmanager.apt. Until 2026-12-28 they were plain white.
 - **Sound**, by `HUD2.eMessageAudioHook`: Default `FE_SOUND_CENTRAL_MESSAGE_DEFAULT` (was left out), Fail `FE_SOUND_CHALLENGE_FAILED`, Owned
   `FE_SOUND_OWNED_DOM_MESSAGE` (the career had Success for it), Success `FE_SOUND_CHALLENGE_SUCCESS`, a name the game's sound data does not have: silent in TU3
-  too. The lower message and a team's banner have none, the movie asks for none.
+  too. The lower message and a team's banner have none, the movie asks for none. NOT KNOWN: the game keeps one setting for a plain message and a banner (central
+  HUD +640, both sent to the movie in the script's order, 0x82663F38 / 0x826642C8), so when a spot owned also takes the lead it may play Default; here it is Owned.
 - **Values.** "+{0:time} added!" is "+5.0 s added!" (0x824FE900: seconds with their unit; INFERRED: one digit).
 - `HUD2.ShowChallengeFailedMessage` (0x82850E28) sends the movie SetState 7, a state it does not have: a lost race shows no red line, here neither.
 
