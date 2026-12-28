@@ -176,6 +176,10 @@ void steady_tests() {
     const auto swing = [](double hz, double steps) { return [=](int frame) { return std::vector<float>{static_cast<float>(steps * std::sin(frame / 60. * hz * 6.283185)), 0.f}; }; };
     check(hidden(swing(2., 40.)) == 0 && hidden(swing(20., .4)) == 0, "a swing twice a second is shown, and one smaller than a step");
     check(hidden(swing(5., 4.)) > 200 && hidden(swing(12., 40.)) > 240, "one five or twelve times a second is not");
+    Steady lenient{10};
+    int lenient_hidden = 0;
+    for (int frame = 0; frame < 300; ++frame) lenient_hidden += lenient({static_cast<float>(4. * std::sin(frame / 60. * 4.5 * 6.283185))}, frame / 60.) ? 0 : 1;
+    check(lenient_hidden == 0, "nine turns a second are shown where ten are");
     check(hidden([](int frame) { return std::vector<float>{(frame / 3 % 2 ? 1.f : -1.f) * (4.f + frame), 0.f}; }) > 240, "nor one that grows");
     check(hidden([](int frame) { return std::vector<float>{frame * 6.f, 0.f}; }) == 0, "a ride at 90 m/s is shown");
     check(hidden([](int frame) { return std::vector<float>{frame / 3 * 40.f, 0.f}; }) > 240, "jumps ahead of 10 m, twenty a second, are not");
@@ -197,6 +201,7 @@ void steady_tests() {
             const float along = frame * .2f;
             view.root = op::rigid({}, along, 0.f, 0.f);
             view.pose.assign(op::wire_bones, online::Bone{1.f, 1.f, 1.f, 1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f});
+            for (std::size_t k = 2; k <= 8; ++k) view.pose[k][9] = .1f; // (spine and neck: the head is 70 cm over the hips)
             view.camera = op::rigid({}, along - 3.f, 1.5f, 0.f);
             view.camera_fov = 60.f;
             change(view, frame / 3 % 2 == 1);
@@ -209,6 +214,11 @@ void steady_tests() {
     check(watch([](op::RemoteView&, bool) {}) == Seen{60, 60}, "a rider and their camera are shown");
     check(watch([](op::RemoteView& v, bool odd) { v.pose[1][9] = odd ? 2.f : 0.f; }) == Seen{0, 0}, "a skater going up and down is not");
     check(watch([](op::RemoteView& v, bool odd) { v.pose[25][9] = odd ? 2.f : 0.f; }) == Seen{0, 0}, "nor one whose board does");
+    check(watch([](op::RemoteView& v, bool odd) { if (odd) v.pose[2][8] = .5f; }) == Seen{0, 0}, "nor one whose upper body does");
+    check(watch([](op::RemoteView& v, bool odd) { if (odd) { v.pose[1][6] = 1.f; v.pose[1][7] = 0.f; } }) == Seen{0, 0}, "nor one turned over and back");
+    const auto no_board = [](op::RemoteView& v) { v.pose[25][0] = v.pose[25][1] = v.pose[25][2] = 0.f; };
+    check(watch([&](op::RemoteView& v, bool odd) { if (odd) no_board(v); }) == Seen{0, 0}, "nor one whose board blinks");
+    check(watch([&](op::RemoteView& v, bool) { no_board(v); }) == Seen{60, 60}, "one who has none is shown");
     check(watch([](op::RemoteView& v, bool odd) { if (odd) v.pose.clear(); }) == Seen{0, 0} && watch([](op::RemoteView& v, bool odd) { v.turn_wait = odd; }) == Seen{0, 0}, "nor one who comes and goes");
     check(watch([](op::RemoteView& v, bool odd) { if (odd) (*v.camera)[13] = 4.f; }) == Seen{60, 0}, "a camera going up and down is not used, its skater is shown");
     check(watch([](op::RemoteView& v, bool odd) { if (odd) *v.camera = op::rigid({0.f, 1.f, 0.f, 0.f}, (*v.camera)[12], 1.5f, 0.f); }) == Seen{60, 0}, "nor one looking to and fro");

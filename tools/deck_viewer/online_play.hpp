@@ -576,6 +576,8 @@ struct PuppetPose {
     bool board_hidden = false; // ==== Bhop online ==== the board came at scale 0 (a T-posing plugin player's): not drawn
 };
 
+inline bool scaled_away(const net::Bone& b) { return std::fabs(b[0]) < 0.25f && std::fabs(b[1]) < 0.25f && std::fabs(b[2]) < 0.25f; } // a hidden board (tpose_wire)
+
 inline PuppetPose to_puppet(const Rig& rig, const SkinBinding& skin, const Mat4& root, const std::vector<net::Bone>& pose) {
     PuppetPose out;
     const std::size_t count = rig.names.size();
@@ -608,10 +610,8 @@ inline PuppetPose to_puppet(const Rig& rig, const SkinBinding& skin, const Mat4&
     for (std::size_t k = 0; k < 2; ++k)
         if (const int truck = rig.truck[k]; truck >= 0)
             out.trucks[k] = mul(local_matrix(local[static_cast<std::size_t>(truck)]), inverse_affine(local_matrix(rig.bind[static_cast<std::size_t>(truck)])));
-    if (rig.board >= 0 && rig.wire[static_cast<std::size_t>(rig.board)] >= 0) { // ==== Bhop online ==== (tpose_wire)
-        const net::Bone& board = pose[static_cast<std::size_t>(rig.wire[static_cast<std::size_t>(rig.board)])];
-        out.board_hidden = std::fabs(board[0]) < 0.25f && std::fabs(board[1]) < 0.25f && std::fabs(board[2]) < 0.25f;
-    }
+    if (rig.board >= 0 && rig.wire[static_cast<std::size_t>(rig.board)] >= 0) // ==== Bhop online ==== (tpose_wire)
+        out.board_hidden = scaled_away(pose[static_cast<std::size_t>(rig.wire[static_cast<std::size_t>(rig.board)])]);
     const std::size_t joints = skin.joint_bone.size();
     out.palette.assign(joints, identity());
     for (std::size_t j = 0; j < joints; ++j)
@@ -1122,6 +1122,7 @@ struct Remote {
     bool audio_following = false;
     std::uint32_t audio_tick = 0;
     std::array<Steady, 4> steady; // its skater's place, its board's, its camera's from the skater and the camera's aim (keep_steady)
+    Steady head{10}; // its skater's head: a fast flip or a hard bail swings it to and fro seven times a second
 };
 
 // What the game draws for one remote this frame.
@@ -1153,20 +1154,22 @@ struct RemoteView {
     std::optional<net::SkaterAudioRecord> audio;
 };
 
-// ==== steady ==== What would flash on this screen is not shown (steady.hpp): another player's skater while it or its board goes to and
-// fro or comes and goes, and the view through its camera while that does. The camera stays within 15 m of its skater, its field of view
+// ==== steady ==== What would flash on this screen is not shown (steady.hpp): another player's skater while it, its head or its board goes to
+// and fro or comes and goes, and the view through its camera while that does. The camera stays within 15 m of its skater, its field of view
 // what a game has. (160,000 recorded frames, bails included: five turns a second at most, 4.2 m away and 60 to 77 degrees.)
 inline void keep_steady(Remote& remote, RemoteView& view, double now) {
     const bool posed = view.pose.size() == wire_bones, drawn = posed && !view.turn_wait;
-    const auto place = [&](std::size_t bone) { // the hips' (wire bone 1) or the board's (25): under the root and TRAJECTORY, as to_puppet has them
-        const auto local = [&](std::size_t k) { const net::Bone& b = view.pose[k]; return rigid(normalized({b[4], b[5], b[6], b[7]}), b[8], b[9], b[10]); };
-        const Mat4 m = posed ? mul(view.root, mul(local(0), local(bone))) : identity();
+    const auto place = [&](std::size_t first, std::size_t last) { // of the wire's bones, each under the one before it, as to_puppet has them
+        Mat4 m = identity();
+        const auto under = [&](std::size_t k) { const net::Bone& b = view.pose[k]; m = mul(m, rigid(normalized({b[4], b[5], b[6], b[7]}), b[8], b[9], b[10])); };
+        if (posed) { m = view.root; under(0); for (std::size_t k = first; k <= last; ++k) under(k); }
         return std::array<float, 3>{m[12], m[13], m[14]};
     };
-    const auto body = place(1), board = place(25);
-    const std::vector<float> nowhere{0.f, -1e6f, 0.f};
-    const bool body_steady = remote.steady[0](drawn ? std::vector<float>{body[0] * 4.f, body[1] * 4.f, body[2] * 4.f} : nowhere, now);
-    const bool board_steady = remote.steady[1](drawn ? std::vector<float>{board[0] * 4.f, board[1] * 4.f, board[2] * 4.f} : nowhere, now);
+    const auto body = place(1, 1), head = place(1, 8), board = place(25, 25); // the hips, the head by way of spine and neck, the board
+    const auto seen = [](bool there, const std::array<float, 3>& at) { return there ? std::vector<float>{at[0] * 4.f, at[1] * 4.f, at[2] * 4.f} : std::vector<float>{0.f, -1e6f, 0.f}; };
+    const bool body_steady = remote.steady[0](seen(drawn, body), now);
+    const bool head_steady = remote.head(seen(drawn, head), now);
+    const bool board_steady = remote.steady[1](seen(drawn && !scaled_away(view.pose[25]), board), now);
     if (!posed) view.camera.reset(); // (not a skater's pose: never drawn, to_puppet)
     if (view.camera) {
         Mat4& c = *view.camera;
@@ -1182,7 +1185,7 @@ inline void keep_steady(Remote& remote, RemoteView& view, double now) {
         const bool aim_steady = remote.steady[3]({c[4] * ten_degrees, c[5] * ten_degrees, c[6] * ten_degrees, c[8] * ten_degrees, c[9] * ten_degrees, c[10] * ten_degrees, view.camera_fov * .1f}, now);
         if (!place_steady || !aim_steady) view.camera.reset(); // (who watches it has their own camera until then)
     }
-    if (!posed || !body_steady || !board_steady) view.pose.clear();
+    if (!posed || !body_steady || !head_steady || !board_steady) view.pose.clear();
 }
 
 class Session {
@@ -3139,7 +3142,9 @@ private:
             // A freeskate activity waits for every skater in the world. This game cannot play one and leaves it as it loads (GameReset
             // below) for the others to play, and until they are done the lobby stays where it is: so its player is asked, on the
             // challenge proposals' bar and poster (TU3's one overlay for both).
-            if (m.code == net::proposal::BROADCAST && m.user_id != user_id_ && !proposal_) {
+            if (m.code == net::proposal::BROADCAST && m.user_id != user_id_ && afk()) {
+                client_->send(net::client_message::game_proposal(net::proposal::ACCEPT, m.activity)); // (nobody there to ask)
+            } else if (m.code == net::proposal::BROADCAST && m.user_id != user_id_ && !proposal_) {
                 Proposal asked;
                 asked.activity = true;
                 asked.id = static_cast<std::uint32_t>(m.activity) | 1u;

@@ -82,7 +82,8 @@ The build prints the build id (`online: release 0.3.4, build 6342bfb2`); the ser
   each as the skater its player sent ("Other players' skaters" below) under its name in its player colour; hidden after
   three seconds without frames.
 - Joins, leaves, chat lines and connection notices show as hudcentral messages.
-- Freeskate activities are not played. A proposed activity is accepted and left as it loads (`LeaveChallenge`),
+- Freeskate activities are not played. The player is asked about a proposed one, on the challenge proposals' bar (an AFK
+  player's game says yes by itself): it is accepted and left as it loads (`LeaveChallenge`),
   because a proposal waits for every skater in the game's world: the other players can still play it and this game
   watches from the lobby.
 - Challenges: see "Challenges" below.

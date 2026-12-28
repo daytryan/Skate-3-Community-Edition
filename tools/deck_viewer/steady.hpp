@@ -10,8 +10,9 @@
 
 class Steady {
 public:
-    // `at`: what is seen now, in steps (less than one step is no change); `now`: seconds. False: not to be shown now, from the seventh turn
-    // within a second until two seconds after the last such second. A jump of more than 20 steps since the last frame is a turn too.
+    explicit Steady(std::size_t most = 6) : most_(most) {} // the turns a second that are shown
+    // `at`: what is seen now, in steps (less than one step is no change); `now`: seconds. False: not to be shown now, from one turn more than
+    // that within a second until two seconds after the last such second. A jump of more than 20 steps since the last frame is a turn too.
     bool operator()(const std::vector<float>& at, double now) {
         if (from_.empty()) from_ = far_ = last_ = at;
         const auto apart = [](const std::vector<float>& a, const std::vector<float>& b) { // squared
@@ -24,7 +25,7 @@ public:
         if ((back > 0.f && back * back > apart(far_, from_)) || apart(at, last_) > 400.f) {
             from_ = std::exchange(far_, at);
             turns_.push_back(now);
-            if (turns_.size() > 6) {
+            if (turns_.size() > most_) {
                 if (now - turns_.front() < 1.) until_ = now + 2.;
                 turns_.pop_front();
             }
@@ -34,6 +35,7 @@ public:
     }
 
 private:
+    std::size_t most_;
     std::vector<float> from_, far_, last_; // the place of the last turn, the furthest one from it since, and the last frame's
     std::deque<double> turns_;
     double until_ = -1e9;
