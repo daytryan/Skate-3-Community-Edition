@@ -103,6 +103,14 @@ The Online Team row (EA's teams: nothing answers it) is renamed Join By Code (`C
 first when it has to, then asks for the friend's six digits over the crossbar and joins (`PauseMenuHost::open_lobby_code`, the same
 entry the Online Challenge Map's Sessions tab has). research/ONLINE.md "Lobby codes and the session list".
 
+## Switch Team (a team challenge's lobby; Community Edition, 2026-12-28)
+
+TU3's ONLINE_CHALLENGE chooser has two lists of its own for a team challenge's lobby, the host's (Start Challenge, Online Challenge
+Map, Player List, Switch Team, Host Actions, Edit Skaters, Quit Session) and a guest's: `CrossbarMenuModel` takes them while the
+session's game is a team game (`PauseMenuHost::set_online_mode`'s last argument), with the title "Online Team Challenge > Xbox
+LIVE". Switch Team asks first (TU3's popup 0xB5 `ID_ONLINE_CONFIRM_SWITCH_TEAM`: Yes first, B does nothing), then `online_play::Session::switch_team`. During a round the plain
+list stands, as in the other games. research/ONLINE.md "Team mode"; ctest `asset_loading` (crossbar_tests.cpp).
+
 ## skate.Feed (Career > skate.Feed; Community Edition, 2026-12-24)
 
 TU3 opened EA's web page here (0x8261C644: the online check 0x825DF898, popup 82, then the `skatefeed` web content). The port
