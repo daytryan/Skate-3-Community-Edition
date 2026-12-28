@@ -43,7 +43,7 @@ DAYTRYAN'S PULL REQUESTS 9 TO 20: FASTER STARTS AND LOADS, SMALLER SHADERS, FIVE
   A lobby of two on this PC: Spectate Player in the LB menu where the old game has a grey Object Dropper, the list gone after Quit Session (9 itself by its
   own test only). Six demos re-run bit for bit.
 - NOT checked: an AMD or Intel graphics card, a slow PC's first start (17), a real controller.
-- State: for CE main on the user's word ("merge if it looks good"), not pushed. GitHub shows the twelve as merged once main is pushed.
+- State: MERGED into CE main as 4045b99a (user: "merge if it looks good"), not pushed. GitHub shows the twelve as merged once main is pushed.
 
 LEADERBOARDS: EASY, NORMAL AND HARDCORE BOARDS (2026-12-27, MERGED into CE main (user: "Merge it"), not pushed; branch `records-difficulty`, worktree
   `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "Add them", when asked whether the game should get the site's new boards).
