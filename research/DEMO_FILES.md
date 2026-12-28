@@ -80,6 +80,9 @@ sticks, the subtype-7 bit), push / steer / brake, the camera basis in effect bef
 unchanged) and an FNV-1a 64 checksum of every board body and skater part after it. `e <tick> teleport ...` rows for teleports
 asked for from outside a tick. `end <ticks>`. About 8 KB a second. Only the inputs: no state track yet (see "Not done").
 
+A reader refuses what no recording has (since 2026-12-28): more than 1,000 `set` lines, more than two days of ticks, a packed part that
+is cut short, unpacks to more than 1 GB or to over a thousand times its size, and a track of more than 524,288 frames.
+
 ### Recording and the clean start
 
 - `lab` is built once; `lab.reset()` restarts `lab.ticks()` at 0. `drop()` / `drop_at(deck)` place the skater; later resets go

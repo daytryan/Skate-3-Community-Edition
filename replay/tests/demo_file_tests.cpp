@@ -298,6 +298,17 @@ int main() {
         check(throws(dir / "broken.s3demo"), "damaged packed ticks are refused");
         std::ofstream(dir / "cutv2.s3demo", std::ios::binary) << v2text.substr(0, v2text.find('\n', data_at) + 40);
         check(throws(dir / "cutv2.s3demo"), "a v2 file cut inside its ticks is refused");
+        const auto sized = [&](const std::string& sizes) { // the same file with other sizes for its ticks
+            std::ofstream(dir / "sizes.s3demo", std::ios::binary) << v2text.substr(0, data_at) << "data lzms " << sizes << v2text.substr(v2text.find('\n', data_at));
+            return throws(dir / "sizes.s3demo");
+        };
+        check(sized("1000000000 100") && sized("100 18446744073709551615"), "sizes no recording has are refused");
+        std::ofstream(dir / "settings.s3demo", std::ios::binary) << [] {
+            std::string text = "S3DEMO 1\nbuild 1\nmap University.skate\nphysics easy\n";
+            for (std::size_t i = 0; i <= demo::most_settings; ++i) text += "set key" + std::to_string(i) + " 1\n";
+            return text + "ticks\n";
+        }();
+        check(throws(dir / "settings.s3demo"), "more settings than any recording has are refused");
 
         { // ==== demo mod options ==== the Mods > Other switches a run had on, and the search for an older file's
             namespace mo = demo::mod_option;
