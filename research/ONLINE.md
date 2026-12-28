@@ -3264,9 +3264,9 @@ retail scripts' own: every online challenge script has a team side, on when `Onl
 team and to give the scripts the calls they make there.
 
 **What is there.**
-- Online Challenge Map > **Team**, the first tab, as TU3's `online` map listing has it: Join Team Lobby, Quick Match, then Spot Battle, Hall of Meat,
-  Street Contests, Tranny Contests, Deathrace, Domination, 1-Up. TU3 has no team S.K.A.T.E. In a session the rows are the Versus tab's Move to Challenge /
-  Propose. Freeskate tab: Join Team Lobby Here.
+- Online Challenge Map > **Team**, the first tab, as TU3's `online` map listing has it: Join Team Lobby (none there: TU3's popup
+  0x2E asks to create one, Yes first, B does nothing), Quick Match, then Spot Battle, Hall of Meat, Street Contests, Tranny Contests, Deathrace, Domination,
+  1-Up. TU3 has no team S.K.A.T.E. In a session the rows are the Versus tab's Move to Challenge / Propose. Freeskate tab: Join Team Lobby Here.
 - A team challenge's lobby: the retail pause lists with **Switch Team** (it asks first, then says it to everybody), the players in two boxes, two team colours.
 - In a round: the team banners of `hud2/hudcentral`, the standings with both teams' scores, the result screen `hudComponents/endchallenge_teams`.
   A score that does not count for its team stands in brackets (`ID_SCORE_NOT_COUNTED`), in the standings and in the result.
@@ -3341,3 +3341,5 @@ and result rows; `asset_loading` (crossbar_tests.cpp) for the pause lists. By ha
   `team-netplay\`): every kind of team game with 2 to 8 players, compared on all games: teams, states at their ticks, lines, spots, tables, results. With
   Switch Team, someone leaving (the only opponent, the host, a team's extra player, the last racer on the track), leaving the challenge only, joining in the
   middle (waits for the next round), AFK, and a team lobby whose host moves everybody.
+- Two hidden real games on a local server (session notes `team-netplay\two-games\`): the Team tab, a team lobby and its move, one whole round of each kind; the
+  same states on both sides, pictures looked at. Only this showed that `<game>~team` had no arrival place and that Domination's start is a world's own locator.

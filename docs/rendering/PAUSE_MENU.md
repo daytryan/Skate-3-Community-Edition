@@ -108,7 +108,7 @@ entry the Online Challenge Map's Sessions tab has). research/ONLINE.md "Lobby co
 TU3's ONLINE_CHALLENGE chooser has two lists of its own for a team challenge's lobby, the host's (Start Challenge, Online Challenge
 Map, Player List, Switch Team, Host Actions, Edit Skaters, Quit Session) and a guest's: `CrossbarMenuModel` takes them while the
 session's game is a team game (`PauseMenuHost::set_online_mode`'s last argument), with the title "Online Team Challenge > Xbox
-LIVE". Switch Team asks first (`ID_ONLINE_CONFIRM_SWITCH_TEAM`), then `online_play::Session::switch_team`. During a round the plain
+LIVE". Switch Team asks first (TU3's popup 0xB5 `ID_ONLINE_CONFIRM_SWITCH_TEAM`: Yes first, B does nothing), then `online_play::Session::switch_team`. During a round the plain
 list stands, as in the other games. research/ONLINE.md "Team mode"; ctest `asset_loading` (crossbar_tests.cpp).
 
 ## skate.Feed (Career > skate.Feed; Community Edition, 2026-12-24)
