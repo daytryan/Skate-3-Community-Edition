@@ -20406,13 +20406,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             if(m.serial==party_central_serials[k])continue;
                             party_central_serials[k]=m.serial;
                             if(!m.serial)continue; // a new game: it has said nothing yet
-                            const std::string text=m.id.starts_with("ID_")?menu->localize_utf8(m.id):m.id;
-                            std::vector<std::string> args(m.args.begin(),m.args.end());
-                            static constexpr const char* hooks[]={"kAUDIOHOOK_NONE","kAUDIOHOOK_FAIL","kAUDIOHOOK_SUCCESS","kAUDIOHOOK_OWNED"};
-                            const auto line=assets::fe_format(text,args);
-                            if(k)central->show({.text="#"+line,.colour=m.type==1?1:0,.modified=true,.stays=m.audio!=0},false); // it ends by its own clock
-                            else{central->show({"#"+line,m.type==1?1:0,hooks[std::clamp(m.audio,0,3)]},false);party_central_hide=hud_clock+3.0;}
-                            party_shot("central",40);
+                            const auto line=menu->show_central_message({.text=m.id,.colour=m.type,.modified=k==1,.stays=k==1&&m.audio!=0},m.audio,{m.args.begin(),m.args.end()});
+                            if(!k)party_central_hide=hud_clock+3.0; // (a modified one ends by its own clock)
+                            party_shot(m.type==2?"central_green":"central",40);
                             std::cout<<"PARTY_PLAY central \""<<line<<"\"\n";
                         }
                         if(!ctx.hud.modified_visible)central->hide(assets::HudCentralScreen::Line::modified); // HUD2.ClearModifiedCentralMessage
@@ -21261,28 +21257,14 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     // ==== career story ==== the object dropper is not a pause: a challenge's objectives drive the dropper (DIY Skate Park's
                     // "Open the Park Editor" completes inside it and its next objective opens New Object; diy-park-report.md)
                     if(!menu||!menu->holds_game()||menu->end_challenge_active()||menu->object_dropper_open())challenge_bridge->advance(static_cast<std::uint64_t>(lab.ticks()),static_cast<float>(frame_seconds));
-                    while(const auto message=challenge_bridge->take_central()){ // HUD2.Show*CentralMessage (eMessageColour Red 1; eMessageAudioHook Fail 1, Success 2, Owned 3)
-                        if(menu&&menu->hud_central_screen()&&!message->key.empty()){
-                            // A text with {0}, {1:points} ... placeholders (ShowCustomCentralMessage and the argument forms): the game's
-                            // own string with the graph's values put in, shown as a literal.
-                            std::string shown=message->key;
-                            if(!message->args.empty())if(const auto text=menu->localize(message->key)){
-                                std::string utf8;for(const char16_t c:*text){
-                                    if(c<0x80)utf8.push_back(static_cast<char>(c));
-                                    else if(c<0x800){utf8.push_back(static_cast<char>(0xC0|(c>>6)));utf8.push_back(static_cast<char>(0x80|(c&0x3F)));}
-                                    else{utf8.push_back(static_cast<char>(0xE0|(c>>12)));utf8.push_back(static_cast<char>(0x80|((c>>6)&0x3F)));utf8.push_back(static_cast<char>(0x80|(c&0x3F)));}}
-                                std::string filled;bool replaced=false;
-                                for(std::size_t at=0;at<utf8.size();){
-                                    const auto close=utf8[at]=='{'?utf8.find('}',at):std::string::npos;
-                                    if(close!=std::string::npos&&at+1<close&&std::isdigit(static_cast<unsigned char>(utf8[at+1]))){
-                                        const std::size_t index=static_cast<std::size_t>(std::atoi(utf8.c_str()+at+1));
-                                        if(index<message->args.size())filled+=message->args[index];
-                                        replaced=true;at=close+1;continue;}
-                                    filled.push_back(utf8[at++]);}
-                                if(replaced)shown="#"+filled;}
-                            menu->hud_central_screen()->show({shown,message->colour==1?1:0,message->audio==1?"kAUDIOHOOK_FAIL":message->audio>=2?"kAUDIOHOOK_SUCCESS":"kAUDIOHOOK_NONE"},false);
-                            central_hide_at=hud_clock+3.0;}
-                        std::cout<<"HUD_CENTRAL "<<message->key<<" (retail state graph"<<(message->modified?", modified":"")<<")"<<std::endl;}
+                    while(const auto message=challenge_bridge->take_central()){ // HUD2.Show*CentralMessage; a modified one without a key clears that line
+                        if(auto* central=menu?menu->hud_central_screen():nullptr){
+                            if(message->key.empty()){if(message->modified)central->hide(assets::HudCentralScreen::Line::modified);}
+                            else{const int team=message->team;
+                                menu->show_central_message({.text=message->key,.colour=message->colour,.team=team,.logo=team<0?std::string{}:menu->career_team_logo(team,challenge_bridge->team_label(static_cast<std::size_t>(team))),
+                                    .modified=message->modified,.stays=message->stays},message->audio,message->args);
+                                if(!message->modified&&team<0)central_hide_at=hud_clock+3.0;}} // (the other two end by their own clocks)
+                        std::cout<<"HUD_CENTRAL "<<message->key<<" (retail state graph"<<(message->modified?message->key.empty()?", modified cleared":", modified":message->team>=0?", team banner":"")<<")"<<std::endl;}
                     for(const auto& [frame,score]:challenge_test_sequences)if(frame==viewer.presented_frames()&&challenge_bridge->running()){ // (test hook)
                         challenge_bridge->test_sequence(score);std::cout<<"CHALLENGE_TEST sequence "<<score<<" at presented frame "<<frame<<std::endl;}
                     if(const auto dialog=challenge_bridge->take_end_dialog()){ // FrontEnd.OpenContinueRetryDialog(won, killed) with the graph's own slots
@@ -26848,13 +26830,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                                     if(m.serial==online_central_serials[k])continue;
                                     online_central_serials[k]=m.serial;
                                     if(!m.serial)continue; // a new game: it has said nothing yet
-                                    const std::string text=m.id.starts_with("ID_")?menu->localize_utf8(m.id):m.id;
-                                    std::vector<std::string> args(m.args.begin(),m.args.end());
-                                    static constexpr const char* online_hooks[]={"kAUDIOHOOK_NONE","kAUDIOHOOK_FAIL","kAUDIOHOOK_SUCCESS","kAUDIOHOOK_OWNED"};
-                                    const auto line=assets::fe_format(text,args);
-                                    if(k==2)central->show({.text="#"+line,.colour=m.type,.team=m.team,.logo=menu->unranked_team_logo(m.team,online.game())},false); // ==== team mode ==== a team's banner
-                                    else if(k==1)central->show({.text="#"+line,.colour=m.type==1?1:0,.modified=true,.stays=m.audio!=0},false); // (these two end by their own clocks)
-                                    else{central->show({"#"+line,m.type==1?1:0,online_hooks[std::clamp(m.audio,0,3)]},false);online_central_hide=hud_clock+3.0;
+                                    const auto line=menu->show_central_message({.text=m.id,.colour=m.type,.team=k==2?m.team:-1,.logo=k==2?menu->unranked_team_logo(m.team,online.game()):std::string{}, // ==== team mode ==== a team's banner
+                                        .modified=k==1,.stays=k==1&&m.audio!=0},m.audio,{m.args.begin(),m.args.end()});
+                                    if(!k){online_central_hide=hud_clock+3.0; // (the other two end by their own clocks)
                                         online_notice_shown=false;online_notice_at=online_central_hide+1.0/3.0;central_hide_at=online_central_hide;} // the notices wait for it
                                     std::cout<<"ONLINE_CHALLENGE central \""<<line<<"\"\n";
                                 }
