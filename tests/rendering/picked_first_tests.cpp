@@ -180,6 +180,22 @@ int main() try {
         press(FeInput::select);
         check(!host->create_skater()->popup.has_value() && menu() == logo_grid && fe.local_graphics.size() == 2, "No: both pictures stay");
 
+        // ---- B cancels (user 2026-12-28: "allow the user to backout of a logo adding on a item by pressing B")
+        const auto graphics_now = [&] { return std::tuple(r.stamps, r.locations, r.placements, r.tattoos, r.colours); };
+        const auto move = [&] { for (int i = 0; i < 4; ++i) { cas.shown_revision = cas.revision; host->cas_analog(0, 0, 0, 0, 0, 1.f, 0, 0); } };
+        const auto before = graphics_now();
+        press(FeInput::select);
+        move();
+        check(menu() == hat_adjust && r.stamp(0)->path == "local-png:b.png" && others() == 1, "A puts it on over the other, and it is moved");
+        press(FeInput::back);
+        check(menu() == logo_grid && current() == 0 && graphics_now() == before, "B: it is off again, the other as it was");
+        tile(1);
+        press(FeInput::option);
+        move();
+        check(menu() == hat_adjust && r.placements[4] != second, "X on the one that is on: it is moved");
+        press(FeInput::back);
+        check(menu() == logo_grid && current() == 1 && graphics_now() == before, "B: back where it was");
+
         // ---- and the player's pictures on an item, whatever it is
         const auto pictures = [&] {
             std::string out;
@@ -200,15 +216,23 @@ int main() try {
         const auto first = fe.local_graphics[0].substr(10, 1), next = fe.local_graphics[1].substr(10, 1);
         press(FeInput::select);
         check(menu() == texture_adjust && pictures() == first, "one goes on");
+        press(FeInput::back);
+        check(menu() == logo_grid && pictures().empty(), "B: it is off again");
+        press(FeInput::select);
         press(FeInput::select);
         tile(1);
         press(FeInput::select);
         check(menu() == texture_adjust && pictures() == first + next, "a second one over it");
-        press(FeInput::back);
-        check(menu() == logo_grid, "B: the list again");
+        press(FeInput::select);
+        check(menu() == logo_grid && pictures() == first + next, "A: the list again, both on");
         tile(0);
+        const auto two = graphics_now();
         press(FeInput::option);
+        move();
         check(menu() == texture_adjust && pictures() == next + first, "X on the first: it is adjusted, on top");
+        press(FeInput::back);
+        check(menu() == logo_grid && graphics_now() == two, "B: under the other again, where it was");
+        press(FeInput::option);
         press(FeInput::select);
         press(FeInput::select);
         check(menu() == logo_grid && pictures() == next, "A on it: off, the other stays");
@@ -218,6 +242,30 @@ int main() try {
         press(FeInput::back);
         row(remove_textures);
         check(pictures().empty(), "Remove Custom Textures: the item as it was");
+        for (const char* file : {"local-png:a.png", "local-png:b.png"}) host->create_skater()->local_graphic_imported(file); // (what files dropped into the window end in)
+        run(40);
+        check(menu() == texture_adjust && pictures() == "ab", "two files dropped on Edit Clothing: both on, the last one is adjusted");
+        press(FeInput::back);
+        check(menu() == edit_clothing && pictures().empty(), "B: both off, back in Edit Clothing");
+
+        // ---- and the griptape
+        constexpr int skateboards = 3, griptape = 126, grip_graphic = 128, grip_adjust = 39;
+        open({merchandise, skateboards, griptape});
+        row(grip_graphic);
+        row(logos);
+        const auto bare = graphics_now();
+        press(FeInput::select);
+        check(menu() == grip_adjust && !r.colours[grip_graphic_slot].empty(), "a picture on the griptape");
+        press(FeInput::back);
+        check(menu() == logo_grid && graphics_now() == bare, "B: it is off again");
+        press(FeInput::select);
+        press(FeInput::select);
+        const auto kept = graphics_now();
+        press(FeInput::option);
+        move();
+        check(menu() == grip_adjust && graphics_now() != kept, "X on it: it is moved");
+        press(FeInput::back);
+        check(menu() == logo_grid && graphics_now() == kept, "B: back where it was");
     }
     { // ---- a tattoo
         open({body_mods, upper_tattoo, left_arm});
@@ -231,6 +279,13 @@ int main() try {
         press(FeInput::back);
         press(FeInput::select);
         check(menu() == tattoo_grid && fe.stamps[0] == remove && fe.stamps[1] == plain[2] && fe.stamps[2] == plain[1], "opened again: Remove, then the one that is on");
+        const auto own = r.stamp(3)->path;
+        const auto others = r.tattoos.size();
+        tile(2);
+        press(FeInput::select);
+        check(r.stamp(3)->path != own && r.tattoos.size() == others + 1, "a second one");
+        press(FeInput::back);
+        check(menu() == tattoo_grid && r.stamp(3)->path == own && r.tattoos.size() == others, "B: it is off again");
     }
     host.reset();
     fs::current_path(started);
