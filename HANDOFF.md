@@ -33,7 +33,8 @@ LEADERBOARDS: EASY, NORMAL AND HARDCORE BOARDS (2026-12-27, MERGED into CE main 
 - Checked: the page's boards are the site's on all 20 pairs of game and physics; ctest `records_page_units`; pictures of the real menu drawn on
   the processor, 16:9 and 4:3, with made-up Normal and Hardcore scores. Full build without a warning,
   ctest 300 of 302 (collar_fit and waist_fit skipped: no Skate 1 / 2 discs).
-- NOT checked: the running game (the user was playing), a real Normal or Hardcore score (the site has none yet).
+- Seen in the running game after the merge (2026-12-28, hidden, 0 validation messages; the same made-up scores): X by the pad and the menu, a 1-Up,
+  a Skate 2 spot's Classic on Hardcore, no X on the Skate 1 tab. NOT checked: a real Normal or Hardcore score (the site has none yet).
 
 AFK IN ONLINE LOBBIES, BY HAND OR AFTER 10 MINUTES (2026-12-27, MERGED into CE main (user: "Merge it"), not pushed; branch `online-afk`, worktree
   `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "add a way to set yourself to afk so when you set it you never join the challenge, and if you
