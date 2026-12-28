@@ -8,7 +8,7 @@
 //                                    each enabled plugin pack: launcher/backend/plugins.py; only signed ones)
 //   else <exe folder>\plugins, local\plugins   a dev run (the build puts its plugins beside the exe)
 // Each folder there (and a folder that is itself a pack) whose info.json says "type": "plugin" is loaded once a process, in folder
-// order; a second pack with an id already loaded is skipped, and so is one whose code is not signed in a public build.
+// order; a second pack with an id already loaded is skipped.
 #include "skate3/modding/plugin_abi.h"
 
 #include <array>
@@ -53,7 +53,8 @@ private:
 };
 
 std::vector<std::filesystem::path> roots(const std::vector<std::filesystem::path>& given, const std::filesystem::path& exe_dir);
-// Finds and loads the plugins once a process (the first call's folders count; data_root: local\, for each plugin's mod-data).
+// Finds and loads the plugins once a process (the first call's folders count; data_root: local\, for each plugin's mod-data). In a
+// public build one whose code is not signed is left out.
 const std::vector<std::unique_ptr<Plugin>>& load(const std::vector<std::filesystem::path>& folders, const std::filesystem::path& data_root);
 // The world the plugins' sweeps go through (this scene's collision; nullptr: none, every way is free).
 void set_world(const CollisionWorld* world);
