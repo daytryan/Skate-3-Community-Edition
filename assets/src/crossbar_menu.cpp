@@ -844,6 +844,7 @@ std::u16string CrossbarMenuModel::option_helper_description() const { // 0x8261E
                 return localize("##A double elimination bracket for up to 32 players, one against one, a match at a time");
             return localize("##Friends join with this code: Join By Code in their pause menu. A copies it");
         }
+        if (const auto* mod = help_mod(sub_option_)) return localize("##Turn the " + mod->name + (mod->on ? " off" : " on")); // ==== plugins ====
         if (kind >= 0 && static_cast<std::size_t>(kind) < tables_->sub_option_helpers.size() && sub_option_ >= 0 && sub_option_ < 6)
             return localize(tables_->sub_option_helpers[static_cast<std::size_t>(kind)][static_cast<std::size_t>(sub_option_)]);
         return {};
@@ -871,13 +872,22 @@ int CrossbarMenuModel::num_sub_options() const { // GetNumSubOptions 0x8261DB48:
     // Kind 0 (skate.Park) drops the last entry (Tutorial) unless the game-mode word 0x830B7AE8 is 1.
     // INFERRED: mode 1 is the career game mode (crossbar mode "Career").
     if (kind == 0 && mode_->key != "Career") --n;
+    // ==== plugins ==== the mods' lines under On Screen Help's own; core_menu's picker has 5 (GetMaxSubOptions 6 - NULL_ITEM)
+    if (kind == 4) n = std::min(n + static_cast<int>(facts.help_mods.size()), std::max(n, 5));
     return n;
+}
+const CrossbarFacts::HelpMod* CrossbarMenuModel::help_mod(int sub_option) const { // ==== plugins ====
+    if (sub_option_kind() != 4 || tables_->sub_option_labels.size() <= 4 || sub_option >= num_sub_options()) return nullptr;
+    const auto& own = tables_->sub_option_labels[4];
+    const int index = sub_option - static_cast<int>(std::count_if(own.begin(), own.end(), [](const std::string& l) { return !l.empty(); }));
+    return index >= 0 && index < static_cast<int>(facts.help_mods.size()) ? &facts.help_mods[static_cast<std::size_t>(index)] : nullptr;
 }
 std::u16string CrossbarMenuModel::sub_option_name(int index) const { // GetSubOptionName 0x8261DE88
     const int kind = sub_option_kind();
     if (kind < 0 || static_cast<std::size_t>(kind) >= tables_->sub_option_labels.size() || index < 0 || index >= 6) return {};
     if (kind == 4 && index == 0 && facts.trick_analyzer) return localize("ID_CROSSBAR_TRICK_ANALYZER_OFF");
     if (kind == 4 && index == 1 && facts.manual_meter) return localize("ID_CROSSBAR_MANUAL_METER_OFF");
+    if (const auto* mod = help_mod(index)) return localize("##" + mod->name + (mod->on ? " Off" : " On")); // ==== plugins ==== what A does next, as TU3's two
     if (kind == 2 && !mode_->variants.empty() && index == facts.online_physics_row()) // ==== custom physics ==== what the row does next, as the privacy row
         return localize(facts.online_custom_physics > 0 ? "##Disable Custom Physics" : "##Allow Custom Physics");
     if (kind == 2 && !mode_->variants.empty() && index == facts.online_tournament_row()) return localize("##Start a Tournament"); // ==== tournament ====
