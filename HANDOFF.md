@@ -22,6 +22,19 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+THE CURLED CITY BENDS TIGHTER AND ITS TEXTURES SLIDE; THE POINTS ON THE ROOFS ARE GONE (2026-12-28, by Drifty, joined on the user's "Merge it"; side session; user: "add scrolling uvs make the map
+  bending stronger and get rid off the spike", then "Push it"). research/MAP_BEND.md 1, 5.
+- Up to three times as tight a tube. The first UV of the map's plain materials slides (map.vert, `MapBend::scroll`); the roofs' code is deleted.
+- Checked: all targets; ctest 295 (collar_fit, waist_fit skipped); hidden runs on DownTown at 200 and 300 %, 0 validation messages.
+- NOT checked: the sliding in replays and videos, on Skate 1 / 2 maps, its frame rate, a real controller.
+
+EDIT SKATER: NO WAY OUT OF EDIT CLOTHING ON A PROP (2026-12-28, MERGED into CE main (user: "Merge it"), not pushed; branch `edit-clothing-back`; a player's log sent as "crash from a user").
+- The game had not crashed: X on a prop opened Edit Clothing with one row, Custom Texture. A only opened the pictures, B did nothing there (retail's menu
+  has no B), so the player closed the game. Since the Custom Texture row (2026-12-23): v.0.5.2 and V.0.5.3 have it.
+- Fix: Edit Clothing has B Back, to the grid it was opened from, with that grid's camera and pose (`CreateSkaterScreen::pop`; A from a multi-select list uses it too).
+- Test: `picked_first`, the player's presses on the real movie; it fails without the fix.
+- NOT checked: by hand in the game.
+
 SEVERAL BELTS AT ONCE, AND PICTURES OF THE BELTS (2026-12-28, MERGED into CE main (user: "Merge it"), not pushed; branch `multi-belts` on top of `party-render-start`; worktree
   `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session CE New Mods; user: "make it so you can wear multiple belts cause otherwise you cant wear the chains alongside
   otherstuff also add proper thumbnails for them", "render with the stomach out")
