@@ -2315,6 +2315,10 @@ public:
                                   [this](bool on) { storage.load(); storage.set("countdown", on); storage.save(); }));
         rows.push_back(toggle_row("Press A to Start", [this] { storage.load(); return storage.flag("press_a", true); },
                                   [this](bool on) { storage.load(); storage.set("press_a", on); storage.save(); }));
+        // the spot's online play area in Party Play too: static near its edge, sent back outside (online_boundary_files.hpp). HOST; user
+        // 2026-12-28: "add it to party play". Read as a game starts
+        rows.push_back(toggle_row("Play Area Edge", [this] { storage.load(); return storage.flag("edge", true); },
+                                  [this](bool on) { storage.load(); storage.set("edge", on); storage.save(); }));
         // a Spot Battle's own scoring boxes drawn in the world, Party Play and online rounds (scoring_boxes.hpp; display only, at once).
         // User 2026-12-07; online too 2026-12-10
         rows.push_back(toggle_row("Scoring Boxes", [this] { storage.load(); return storage.flag("show_boxes", false); },

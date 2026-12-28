@@ -300,6 +300,7 @@ int main(int argc, char** argv) try {
     const auto first = [](std::string_view place) { const auto names = ob::file_names(place); return names.empty() ? std::string() : names.front(); };
     Result names;
     names.check(first("ots_indu_02_ol~manual") == "ots_indu_02_ol", "a (Manual) row has its game's area");
+    names.check(first("skate2_f_1a_28_ots_svm05_funpark_ol") == "f_1a_28_ots_svm05_funpark_ol", "Party Play's name of a Skate 2 game");
     names.check(first("skate1_mp_fp_u1_ownspot01") == "ol_fp_u1_ownspot01" && first("skate1_mp_fp_u1_ownspot_09") == "ol_fp_u1_ownspot09", "a Skate 1 battle's online twin");
     names.check(first("skate1_free_z_xgames") == "freeskate_financial_xgames", "the X Games' free skate");
     names.check(first("freeskate_university_central") == "freeskate_university_central", "a retail place's own file");

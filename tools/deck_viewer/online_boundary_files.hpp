@@ -20,10 +20,11 @@ namespace skate3::viewer::online_boundary {
 inline std::vector<std::string> file_names(std::string_view place) {
     place = place.substr(0, place.find('~')); // "<game>~manual" (party_play::kManualVariants) is played at <game>'s spot
     constexpr std::string_view free_skate = "skate1_free_", battle = "skate1_mp_";
+    if (constexpr std::string_view party = "skate2_"; place.starts_with(party)) place.remove_prefix(party.size()); // Party Play's name of a Skate 2 online game
     if (place.starts_with(free_skate)) {
-        // San Van's free skates are at the Z_ locators (skate1_free_skate.hpp), Skate 1's at its own records' locations: each place
-        // has the Skate 1 free skate area it lies in, the one that reaches farthest round it where two overlap. The DIY park's
-        // arrival is 3 m outside the DIY free skate's area (and inside nothing else of the free skates): its Death Race's.
+        // San Van's free skates are at the Z_ locators (skate1_free_skate.hpp), Skate 1's at its own records' locations: each place has the
+        // free skate area Skate 1 made for that spot, or the one it lies in. The DIY park's arrival is 3 m outside the DIY free skate's
+        // area (and inside no other free skate's): its Death Race's.
         static constexpr std::array<std::pair<std::string_view, std::string_view>, 22> areas{{
             {"z_artgallery", "dist_urbanres_freeskate"}, {"z_cathedral", "oldtown_freeskate_cityhall"}, {"z_cityhall", "oldtown_freeskate_cityhall"},
             {"z_community", "freeskate_suburbs_communitycenter"}, {"z_diypark", "deathrace_diy"}, {"z_dyrdek", "freeskate_financial_matrix"},
