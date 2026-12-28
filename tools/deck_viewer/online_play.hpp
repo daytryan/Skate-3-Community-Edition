@@ -1141,6 +1141,12 @@ struct Remote {
     std::string name;
     bool afk = false; // ==== AFK ==== its newest frame says so (Afk::FLAG)
     int team_pick = 0; // ==== team mode ==== the same: 0 none, 1 red, 2 blue
+    double told_at = -2.0; // when either changed last
+    // Whether to take what its newest frame says of the two now: a line tells everyone, so one change every two seconds, as the server lets five chat lines through in ten.
+    bool takes(std::uint32_t flags, double now) {
+        const bool changed = ((flags & Afk::FLAG) != 0) != afk || online_teams::pick_of_flags(flags) != team_pick;
+        return changed && now >= told_at + 2.0 && (told_at = now, true);
+    }
     std::map<std::uint32_t, net::NetFrame> frames; // by tick (ticks of one stream never wrap in a session's lifetime here)
     std::optional<std::uint32_t> newest;
     Playout playout;           // when its frames are shown
@@ -2851,10 +2857,12 @@ private:
                 }
                 if (!from->newest || *from->newest < tick) {
                     const bool first = !std::exchange(from->newest, tick);
-                    if (const bool away = (event.frame.header[48] & Afk::FLAG) != 0; away != std::exchange(from->afk, away)) // ==== AFK ====
-                        events_.push_back({"", from->name, from->name + (away ? " is AFK." : " is back.")});
-                    if (const int pick = online_teams::pick_of_flags(event.frame.header[48]); pick != std::exchange(from->team_pick, pick) && !first && pick) // ==== team mode ====
-                        switched_team(from->name, pick - 1);
+                    if (const std::uint32_t flags = event.frame.header[48]; from->takes(flags, now_)) {
+                        if (const bool away = (flags & Afk::FLAG) != 0; away != std::exchange(from->afk, away)) // ==== AFK ====
+                            events_.push_back({"", from->name, from->name + (away ? " is AFK." : " is back.")});
+                        if (const int pick = online_teams::pick_of_flags(flags); pick != std::exchange(from->team_pick, pick) && !first && pick) // ==== team mode ====
+                            switched_team(from->name, pick - 1);
+                    }
                 }
                 if (frame_log()) // diagnostic SKATE3_ONLINE_FRAME_LOG: every frame received, as it came
                     std::cout << "ONLINE_FRAME in " << from->name << " tick " << tick << " at " << playout_ticks() << " root "

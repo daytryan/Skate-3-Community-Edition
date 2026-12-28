@@ -330,6 +330,12 @@ void afk_tests() {
     check(afk.step(5003.0, true) == Event::none && afk.on() && afk.step(9000.0, false) == Event::none && afk.on(), "one set by hand stays, whatever the player does");
     afk.by_hand = false;
     check(afk.step(9001.0, true) == Event::none && !afk.on(), "until it is turned off");
+    op::Remote other;
+    int taken = 0;
+    for (int frame = 0; frame < 600; ++frame) // AFK, back, AFK ... in every frame for ten seconds
+        if (const std::uint32_t flags = frame % 2 ? 0u : op::Afk::FLAG; other.takes(flags, frame / 60.0)) other.afk = flags != 0, ++taken;
+    check(taken == 5, "a player's changes are told five times in ten seconds at most: " + std::to_string(taken));
+    check(!other.takes(other.afk ? op::Afk::FLAG : 0u, 20.0) && other.takes((other.afk ? op::Afk::FLAG : 0u) | online_teams::pick_flags(1), 20.0), "one that stays is not told, the next one is");
 }
 
 } // namespace
