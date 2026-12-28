@@ -8,7 +8,7 @@
 //                                    each enabled plugin pack: launcher/backend/plugins.py; only signed ones)
 //   else <exe folder>\plugins, local\plugins   a dev run (the build puts its plugins beside the exe)
 // Each folder there (and a folder that is itself a pack) whose info.json says "type": "plugin" is loaded once a process, in folder
-// order; a second pack with an id already loaded is skipped.
+// order; a second pack with an id already loaded is skipped, and so is one whose code is not signed in a public build.
 #include "skate3/modding/plugin_abi.h"
 
 #include <array>

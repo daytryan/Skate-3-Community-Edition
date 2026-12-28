@@ -10,6 +10,7 @@
 #include "skate3/online/demo_owner.hpp"
 #include "skate3/online/facts.hpp"
 #include "skate3/online/frames.hpp"
+#include "skate3/online/plugin_signature.hpp"
 #include "skate3/online/protocol.hpp"
 #include "skate3/online/range.hpp"
 #include "skate3/online/remote_look.hpp"
@@ -111,6 +112,43 @@ void crypto_vectors() {
         const Key32 scalar = key32("a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4");
         const Key32 point = key32("e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c");
         check(to_hex(x25519(scalar, point)) == "c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552", "X25519 RFC 7748 5.2 vector 1");
+    }
+    { // Ed25519, RFC 8032 7.1: tests 1 to 3
+        const std::string_view vectors[][3] = {
+            {"d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", "",
+             "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"},
+            {"3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", "72",
+             "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00"},
+            {"fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025", "af82",
+             "6291d657deec24024827e69c3abe01a30ce548a284743a445e3680d7db5ac3ac18ff9b538d16f290ae67f760984dc6594a7c15e9716ed28dc027beceea1ec40a"}};
+        for (const auto& [public_key, message, good] : vectors) {
+            const Key32 key = key32(public_key);
+            const Bytes said = unhex(message), signature = unhex(good);
+            check(ed25519_verify(key, said, signature), "Ed25519 RFC 8032 takes a good signature");
+            for (std::size_t bit = 0; bit < 512; bit += 7) {
+                Bytes altered = signature;
+                altered[bit / 8] ^= std::uint8_t(1 << (bit % 8));
+                check(!ed25519_verify(key, said, altered), "Ed25519 refuses an altered signature");
+            }
+            Key32 other = key;
+            other[3] ^= 1;
+            Bytes longer = said;
+            longer.push_back(0);
+            check(!ed25519_verify(other, said, signature) && !ed25519_verify(key, longer, signature) && !ed25519_verify(key, said, ByteSpan(signature).first(63)), "Ed25519 refuses another key, message or length");
+            // the same signature with the group's order added to its second half is not one (RFC 8032 5.1.7)
+            const Key32 order = key32("edd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010");
+            Bytes wrapped = signature;
+            for (unsigned i = 0, carried = 0; i < 32; ++i) { carried += unsigned(wrapped[32 + i]) + order[i]; wrapped[32 + i] = std::uint8_t(carried); carried >>= 8; }
+            check(!ed25519_verify(key, said, wrapped), "Ed25519 refuses a second half past the order");
+        }
+        // a plugin's signature as tools/sign_plugin.py writes it, by a key made up for this test
+        const Key32 key = key32("03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8");
+        const std::string file = "sce-plugin-signature 1\nplugin.dll 873b9b406699812cf18b24ee02ac7257773115e88e27d7e2eb9b14d29daf33da\n"
+                                 "sig mZ4YsjP3M91NKL4znJINxEjfmdlAqc6O2B+GUo6+PP4p58wu3wUBUR3BgGxXxUISGDe7OLZyS1MfV0tU41PiAQ==\n";
+        check(plugin_signature_problem("MZ a plugin", file, key).empty(), "a signed plugin");
+        check(!plugin_signature_problem("MZ a plugin.", file, key).empty() && !plugin_signature_problem("MZ a plugin", "", key).empty() &&
+              !plugin_signature_problem("MZ a plugin", file + "more", key).empty() && !plugin_signature_problem("MZ a plugin", file, Key32{}).empty() &&
+              !plugin_signature_problem("MZ a plugin", file.substr(0, file.size() - 3), key).empty(), "a plugin changed, unsigned or signed by another key");
     }
 }
 
