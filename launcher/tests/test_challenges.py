@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import runpy
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -105,3 +106,8 @@ def test_a_launch_puts_the_enabled_pack_in_the_games_challenges_folder(tmp_path:
     sync_challenges(game, mods, [])
     assert not (folder / "smokeys-challenges").exists()
     assert (folder / "my-challenges" / "info.json").is_file()
+    # nor made by a pack of that name, which the next launch would replace or remove with the player's challenges in it
+    shutil.copytree(mods / "smokeys-challenges", mods / "my-challenges")
+    shutil.rmtree(folder / "my-challenges")
+    assert sync_challenges(game, mods, [("my-challenges", "1.0.0")]).blocked == ("my-challenges",)
+    assert not (folder / "my-challenges").exists()

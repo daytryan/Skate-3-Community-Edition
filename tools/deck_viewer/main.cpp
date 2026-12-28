@@ -5563,8 +5563,15 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         if(demo_run&&!ticked_world&&(lw_enabled||!lw_skate_with.empty()))std::cout<<"DEMO: pedestrians, traffic and other skaters stay off while a demo records or plays (they are not replayed yet)\n";
         if(scene_picker||no_living_world||(demo_run&&!ticked_world))lw_enabled=false;
         // A played demo is somebody's recorded run with their skater: nothing of it (stats, spots, settings changed while it
-        // plays) goes into the player's save, for the rest of this process.
-        if(demo_play_path)assets::ProfileSave::set_frozen(true);
+        // plays) goes into the player's save. The way into one and the way back out of it start from the save on the disk, as a fresh start does.
+        const bool save_again=demo_play_path||assets::ProfileSave::frozen(); // (this run plays one, or the one before did)
+        if(auto& own_save=viewer::host::PauseMenuHost::profile_save();save_again&&!own_save.path().empty()){
+            own_save.open(own_save.path().parent_path());
+#if defined(SKATE3_HAS_MISSIONS)
+            session.unlock_component_loaded=session.career_progress_loaded=false;
+#endif
+        }
+        assets::ProfileSave::set_frozen(demo_play_path.has_value());
         // ==== performance mode ==== this launch's choice (the Video Settings row's, else config.ini / --performance-mode), for the
         // renderer (render/host_sky.hpp: the retail look and its cheaper passes)
         render::set_host_performance_mode(g_session_performance_mode.value_or(performance_mode));
@@ -6057,7 +6064,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         menu_options.goofy=camera_goofy;
         if(previous_menu){
             menu_options.crossbar_mode=previous_menu->crossbar_mode(); // Free Play / Career survives the reload
-            menu_options.settings=previous_menu->game_settings();       // the profile settings block too
+            if(!save_again)menu_options.settings=previous_menu->game_settings(); // the profile settings block too
             menu_options.settings.difficulty=static_cast<int>(physics_mode);
         }
         { // ==== skate.Park ==== the park worlds use the crossbar's park modes (CareerPark / FreePlayPark: SavePark, EnterSkatePark ...)
@@ -7366,6 +7373,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         if(!g_custom_map_error.empty()&&menu){ // ==== custom maps ==== the map that could not be shown, in the game's own popup
             menu->show_park_popup("#"+g_custom_map_error,{"ID_COMMON_OK"},0,{});
             g_custom_map_error.clear();}
+        if(static bool told=false;menu&&!told&&!demo_play_path&&!boot_wanted&&!viewer::host::PauseMenuHost::profile_save().problem().empty()){told=true; // ==== saves ====
+            menu->show_park_popup(std::string("#Your saved game could not be read. ")+(viewer::host::PauseMenuHost::profile_save().from_file()?"You go on from the save before it":"A new one is started")
+                +", and the file that does not read is kept beside it.",{"ID_COMMON_OK"},0,{});}
         for (const auto& line : mod_manager.take_log()) std::cout << line << '\n';
         loading_gap_probe("phase viewer");std::cout<<"LOAD_TIMING run="<<load_run<<" viewer t_ms="<<load_timing_now()<<" viewer_ms="<<load_timing_now()-viewer_began<<'\n';
         if(fixed_camera_at||!stream_path.empty())viewer.set_stream_focus(options.stream_focus); // from the first frame (the camera rig starts later)
@@ -27919,7 +27929,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     std::cout<<"UNLOCK_SAVE skate park world "<<here_world->world<<" unloaded: "<<n<<" newly-unlocked marks cleared (828A2A08 -> 82511688)\n";}
         }
 #endif
-        if (stats_profile.statistics().pending()) {
+        if (stats_profile.dirty() || stats_profile.statistics().pending()) { // (a demo's run starts from the save on the disk: save_again)
             try { stats_profile.write(); }
             catch (const std::exception& error) { std::cerr << "STATS_SAVE " << error.what() << '\n'; }
         }
