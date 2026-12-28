@@ -22,6 +22,20 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+B CANCELS THE LOGO BEING PLACED IN EDIT SKATER (2026-12-28, branch `logo-cancel`, CE main 18de5597 in it, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, session "bug shi"; user: "allow the user to backout of a logo adding on a item by pressing B when you do that
+  cancels the thing they were placing").
+- B in Adjust Graphic went back to the list and left the graphic on. It says Cancel now (the game's own word) and puts the graphics back as they were before
+  the A, X or drop that opened the screen: a new one comes off again, one that was on goes back where it was. A keeps it, Y resets it, as before.
+- In every Adjust Graphic screen: tops, decks, hats, the griptape, the player's own pictures on any item, and the tattoos. A dropped picture goes back to the
+  menu it was dropped on. research/CREATE_A_SKATER.md "Several graphics on everything"; code: assets/src/create_skater.cpp, `FeState::before_placing`.
+- skate 3 cpp keeps the real game's B (Change Graphic: the graphic stays on until another is picked).
+- Checked: picked_first (114 checks: a hat's logo, own pictures, two dropped at once, the griptape, a tattoo; new and moved) and ink_menu (148). Full build
+  without a warning and ctest 306 of 306 with `security-fixes-dec28` joined in (not on this branch alone). In the game (hidden): a brand logo on a tee, B: off;
+  again, A: kept; moved, B: back where it was; a picture dropped on the tee and moved, B: off, back in Edit Clothing.
+- NOT checked: a real controller; decks, hats, griptape and tattoos in the game (by the tests only); the join with CE main 18de5597 is not built.
+- State: MERGED into CE main (user: "Merge both"), not pushed.
+
 MADE-UP FILES AND CHANGED GAMES CAN DO LESS (2026-12-28, branch `security-fixes-dec28`, CE main 18de5597 in it, worktree
   `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, session "bug shi"; user: "also some security shi added", then "Fix them"; after a report by daytryan).
 - Files from others (replays, demos, packs, maps, settings, saves, controller files, discs): a name in them stays in its own folder and on this PC, and
