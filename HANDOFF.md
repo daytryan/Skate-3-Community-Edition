@@ -22,6 +22,29 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+DAYTRYAN'S PULL REQUESTS 9 TO 20: FASTER STARTS AND LOADS, SMALLER SHADERS, FIVE FIXES (2026-12-28, branch `daytryan-prs-dec28` on CE main 61bc01ee,
+  worktree `.CLAUDE WORKSPACES\skate3-ce-pb-rounds`, session "bug shi"; user: "look at daytryan PRs and check all the code hes doing then merge if it
+  looks good, dont half ass it check it all yk").
+- Each one merged with its own commits (--no-ff). All read in full; nothing in them changed but one name in 11's own test (it hid another: an error here).
+- Fixes: 9 the player list no longer stays on screen after leaving an online free skate in which Edit Skater was opened. 10 the LB menu's B row says
+  Spectate Player online while somebody can be watched. 11 Skate 1's HUD no longer plays a replay's tricks on after the editor. 12 On Screen Help leaves
+  the screen with the rest of the HUD (new ctest `help_overlay`). 13 the launcher's own refresh keeps what is being typed and the place in the Mods list.
+- Speed: 14 the DLC and Skate 2 mission archives are read once (shorter freeze at the start of online rounds and on Skate 2 map loads). 15 the skater part
+  list. 16 Skate 1's map on several threads. 17 first start and start after an update: hardly any wait for the stand-in shaders. 18 Edit Skater compiles no
+  character shader again. 19, 20 smaller character and world shaders (Performance Mode's programs only in its own sets).
+- 17's price: a PC that needs more than 45 s of compiling at a first start plays meanwhile without lamp light, custom sky, fog and live sun light, but gets
+  in sooner.
+- Checked: full build without a warning; ctest 303 of 303 with SKATE1_DATA and SKATE2_DATA set, none skipped; launcher tests 355 passed.
+  Old and new readers give the same bytes: the missions of Skate 2 (8.7 s to 0.9 s) and Skate 3, the part lists of both (2 s to 0.03 s), nine DLC packs,
+  Skate 1's 61 battles and its whole map (4.6 s to 2.0 s, with 1 to 16 threads). The 28 character programs of 19 have the same text.
+  Hidden runs of the old and the new game side by side, 26 stills on five maps, a custom map and Edit Skater, with and without the graphics overhaul,
+  weather and Performance Mode, the stand-in shaders held on for two of them: the same pictures (23 without one changed pixel, one with 30 off by 2 levels
+  at most, Edit Skater's two as near as two runs of one game). Every scene ended 1 to 8 s sooner.
+  A lobby of two on this PC: Spectate Player in the LB menu where the old game has a grey Object Dropper, the list gone after Quit Session (9 itself by its
+  own test only). Six demos re-run bit for bit.
+- NOT checked: an AMD or Intel graphics card, a slow PC's first start (17), a real controller.
+- State: for CE main on the user's word ("merge if it looks good"), not pushed. GitHub shows the twelve as merged once main is pushed.
+
 LEADERBOARDS: EASY, NORMAL AND HARDCORE BOARDS (2026-12-27, MERGED into CE main (user: "Merge it"), not pushed; branch `records-difficulty`, worktree
   `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "Add them", when asked whether the game should get the site's new boards).
 - SKATE.RECORDS has Skate 3's physics as three since today: `skate-3` (Easy, every score so far), `skate-3-normal` and `skate-3-hardcore`.
