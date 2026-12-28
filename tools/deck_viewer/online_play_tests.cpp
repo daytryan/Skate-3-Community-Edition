@@ -180,6 +180,23 @@ void textures_off_tests() {
     check(exchange.take_requests().size() == 1, "switched on again: asked for now");
 }
 
+// ==== AFK ==== ten minutes without input, a warning before; the next input ends it, but never one set by hand.
+void afk_tests() {
+    using Event = op::Afk::Event;
+    op::Afk afk;
+    afk.last_input = 100.0;
+    check(afk.step(669.9, false) == Event::none && !afk.on(), "nothing for nine and a half minutes");
+    check(afk.step(670.0, false) == Event::warning && afk.step(671.0, false) == Event::none, "then one warning");
+    check(afk.step(680.0, true) == Event::none && afk.step(1249.0, false) == Event::none, "an input starts the ten minutes again");
+    check(afk.step(1251.0, false) == Event::warning && !afk.on() && afk.step(1280.0, false) == Event::away && afk.on(), "ten minutes still: AFK");
+    check(afk.step(5000.0, false) == Event::none && afk.on(), "said once");
+    check(afk.step(5001.0, true) == Event::back && !afk.on() && afk.step(5002.0, false) == Event::none, "the next input ends it");
+    afk.by_hand = true;
+    check(afk.step(5003.0, true) == Event::none && afk.on() && afk.step(9000.0, false) == Event::none && afk.on(), "one set by hand stays, whatever the player does");
+    afk.by_hand = false;
+    check(afk.step(9001.0, true) == Event::none && !afk.on(), "until it is turned off");
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -192,6 +209,7 @@ int main(int argc, char** argv) {
         item_cache();
         picture_tests();
         textures_off_tests();
+        afk_tests();
         auto bank = std::make_shared<anim::abin::Bank>(anim::abin::Bank::load(argv[1]));
         bank->validate_positional_parts();
         const auto pres = anim::AnimationFrames::from_banks(anim::AnimationBanks{{bank}, {"SkaterPresentationDB"}});

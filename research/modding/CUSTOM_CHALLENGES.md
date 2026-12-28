@@ -20,8 +20,17 @@ custom 1-Ups ("sessions") on Joey Brezinski's 1-Up in Party Play: when that 1-Up
 
 Positions are the worlds' own: the Round Loader's John Cardiel round 1 (162.084, 21.205, 263.997) is where CE's Party Play puts the
 retail round (162.09, 21.07, 264.01). The heading is atan2(forward.x, forward.z) of that row (-64.8 degrees there, the retail locator's
-deck heading -62.3: the row's pitch). Some copied rows are the locator's up row or zero (the trainer wrote what it had): those keep
-whatever heading the row gives, as the game did (zero = 0 degrees); a few are garbage (1.2e26), and take the start's heading.
+deck heading -62.3: the row's pitch). The menu writes nothing that turns the player: the game does it as he lands. TeleportPlayerNow
+82DB8998 takes the row without its y and faces along it when it is longer than 0.001 (flt_82063A48), else along +Z (0 degrees). So:
+
+- 36 of the Skate 3 sessions hold the locator's up row (the trainer wrote what it had): the way it leans is the heading.
+- Community, Elementary, Fantasy (the Fantasy Factory's roof) and Parkade hold (-3.26e-7, -8.74e-8, 0), start and waiting spot: 0
+  degrees. The import took the angle of that rest until pack 1.2.1 and had them at -90, a quarter turn left of their spot (user,
+  2026-12-27: "alot of smokey maps spawn you facing the wrong direction").
+- One waiting row is garbage (Hallway, 1.2e26): it takes the start's heading.
+
+All 97 starts were drawn from the worlds' files that day and looked at, each with its heading: they look down their spot. Hard to tell
+by a picture, left as the game's rule has them: Drainage Ditch (1.5), GET FUCKED!!! (-150), Old Pool (91.7), The Mini-Ditch (21).
 
 `tools/comp_sessions/import_comp_menu.py` reads Program.cs (the cases) and Values.cs (the menu's lists and order) and writes
 `assets/mods/smokeys-challenges/mod/challenges.json`. Worlds: the district (Skate 2's map and DLC worlds by stream), else the locator's

@@ -22,6 +22,54 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+LEADERBOARDS: EASY, NORMAL AND HARDCORE BOARDS (2026-12-27, MERGED into CE main (user: "Merge it"), not pushed; branch `records-difficulty`, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "Add them", when asked whether the game should get the site's new boards).
+- SKATE.RECORDS has Skate 3's physics as three since today: `skate-3` (Easy, every score so far), `skate-3-normal` and `skate-3-hardcore`.
+  X on the page goes through all three by the site's names, also while one has no score yet, and a Skate 1 or 2 spot has all its boards
+  on each (`RecordsPage::kSkate3`, `relist`, `categories` in viewer/examples/records_page.hpp; docs/rendering/PAUSE_MENU.md).
+- V.0.5.3 and older show such scores too, but as "Skate 3-hardcore Physics", in no fixed order, and a Skate 1 / 2 spot's Overall only.
+- The site picks a demo's board from its `physics` line (the difficulty at the start of the recording; one switched midway makes the demo
+  unverifiable). Tell the comp website session before that line changes.
+- Checked: the page's boards are the site's on all 20 pairs of game and physics; ctest `records_page_units`; pictures of the real menu drawn on
+  the processor, 16:9 and 4:3, with made-up Normal and Hardcore scores. Full build without a warning,
+  ctest 300 of 302 (collar_fit and waist_fit skipped: no Skate 1 / 2 discs).
+- Seen in the running game after the merge (2026-12-28, hidden, 0 validation messages; the same made-up scores): X by the pad and the menu, a 1-Up,
+  a Skate 2 spot's Classic on Hardcore, no X on the Skate 1 tab. NOT checked: a real Normal or Hardcore score (the site has none yet).
+
+AFK IN ONLINE LOBBIES, BY HAND OR AFTER 10 MINUTES (2026-12-27, MERGED into CE main (user: "Merge it"), not pushed; branch `online-afk`, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-tournament`, online session; user: "add a way to set yourself to afk so when you set it you never join the challenge, and if you
+  sit still for like 10 mins it marks you as afk and leaves the challenge only").
+- Pause > Multiplayer > Player List > "Go AFK" / "Come Back from AFK". In a round it asks first, then leaves it. Ten minutes without pad, keyboard or mouse do
+  the same, with a line 30 seconds before; the next input ends that one. An AFK player stays in the session and every challenge starts without them.
+- Others see "(AFK)" in the lobby panel and the Player List, and "X is AFK." / "X is back." in the chat box. No server change: 0.3.8 and 0.3.9 both do it.
+- A host's Start Challenge does not count AFK players. An AFK host stays host: nobody else can start a challenge meanwhile.
+- Fixed with it: a round the game had made ready but gave up before it began (called off, the session left) stayed behind and hid the lobby panel until the next
+  one. `end_round` ends it for every way out.
+- Files: tools/deck_viewer/online_play.hpp (`Afk`), main.cpp, assets/src/pause_submenus.cpp. research/ONLINE.md "AFK". Test aid `SKATE3_ONLINE_TEST_AFK=<seconds>`.
+- Checked: full build (one warning, in main's old_city_emitters test); ctest 300 of 302, collar_fit + waist_fit skipped (no discs). Two hidden games on a local
+  server, 0 validation messages: AFK by hand in the lobby and in a round, by sitting still, back again both ways; a host refused with too few players left; an
+  older build as host; a challenge called off while it loads, and the session left while it loads. Test script: README in the online session's notes, `afk-test`.
+  The merged state (668db61c) again: full build without a warning, ctest 300 of 302, the same two skipped.
+- NOT checked: the full ten minutes on the clock (the runs used 34 seconds), a real controller or keyboard, more than two players, a tournament.
+
+SMOKEY'S CHALLENGES: FOUR SESSIONS FACED THE WRONG WAY (2026-12-27, MERGED into CE main as 6a517735 (user: "Merge it"), not pushed; branch `smokey-spawn-direction`; worktree
+  `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, session "bug shi"; user: "alot of smokey maps spawn you facing the wrong direction i think his code
+  like turns you after you spawn in so look for that, to make em correct theres one in rob fatansy factory on the roof thats wrong").
+- Cause: the comp menu turns nobody, the game does as he lands. TeleportPlayerNow 82DB8998 faces along the start's forward row without its y, or +Z when
+  that is no longer than 0.001. Fantasy (that roof), Community, Elementary and Parkade hold a row of -3e-7: the import made it -90 degrees, the game
+  faces 0. Fixed in tools/comp_sessions/import_comp_menu.py and the pack written again (1.2.1): only those four differ. The other 93 were right: every
+  start drawn from its world's files and looked at. research/modding/CUSTOM_CHALLENGES.md "The source".
+- Any Party Play game: a skater within 1 m of the start when a turn ended was left as he stood for the next one, turned round or not (apply_placement's
+  "already there" in party_play_host.hpp). A run now ends that rule, so every turn puts him on its start; a round reset still does it once.
+- A played Party Play demo takes its teleports from its file, no longer from the party it runs again: old demos of the four keep playing (without this one
+  of Fantasy differs from tick 167). research/DEMO_FILES.md.
+- Checked: party_play_host_ready's new part fails with the old rule and passes now; the four in the running game (pictures sent to the user); the turned
+  skater starts turn 2 at -88 degrees with one and with two players (before: 1); five demos made by the old game with the old pack, quick restarts
+  and two players among them, VERIFIED by the new one with the new pack; the launcher updates an installed 1.2.0 to 1.2.1.
+  Full build of 6fcb8b2a and ctest: 300 passed, 0 failed, 2 skipped (collar_fit and waist_fit want the discs' variables). Launcher tests: 346 passed.
+- NOT checked: an online game. Both players need pack 1.2.1 there (its version is part of the game's key, as for every pack), so `Smokeys
+  Challenges.sce` has to be handed out again; the build makes it.
+
 CLASSIC LOOK (PULL REQUEST 8) AND CLASSIC EFFECTS IN VIDEO SETTINGS (2026-12-27, MERGED into CE main, not pushed; branch `classic-look` on CE main e1cd3950, worktree
   `.CLAUDE WORKSPACES\skate3-ce-replay-cam`, session "CE New Mods"; user: "remerge from main first so u get the new video settings thing / check this pr over and
   add the effects as a toggle in video settings").
