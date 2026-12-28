@@ -11,7 +11,9 @@
 #include "skate3/assets/attrib_vlt.hpp"
 #include "skate3/assets/big_archive.hpp"
 #include "skate3/assets/cas_sources.hpp"
+#include "skate3/assets/park_world_data.hpp"
 #include "skate3/challenge/retail_catalog.hpp"
+#include "skate3/missions/challenge_data.hpp"
 
 #include <iostream>
 #include <set>
@@ -261,6 +263,23 @@ int main(int argc, char** argv) try {
             }
         check(starts > 5 && !area.polygons.empty(), "Skate School's starts");
     }
+    // ==== team mode ==== the games only teams play: a lobby's start in the world, and Domination's own start locator, which no challenge
+    // group holds (nobody was moved to it before 2026-12-28)
+    assets::MissionSpatialIndex worlds;
+    assets::add_global_locators(worlds, data / "content", packs);
+    std::size_t dominations = 0, contests = 0;
+    for (const auto& c : missions::ChallengeDatabase(data / "big" / "db.big", packs).challenges()) {
+        const bool domination = c.type == 51 && c.name.starts_with("dom_");
+        const auto* m = (domination || c.type == 8 || c.type == 15) && !c.start_locator.empty() ? catalog.find(c.name) : nullptr; // (none: no archive ships its world)
+        if (!m || !online_teams::own_game(c.name)) continue;
+        ++(domination ? dominations : contests);
+        // (vert_skp5_01 is played in the Mega Park, its Location is the career's sign-up spot in University: the lobby stays at the park's start)
+        check(m->start.has_value() || c.name == "vert_skp5_01", c.name + " has a start for its lobby");
+        if (!domination) continue;
+        const auto at = worlds.locations.find(c.start_locator);
+        check(at != worlds.locations.end() && at->second.spawn_slots.size() == 6, c.name + " starts at its world's locator, six places");
+    }
+    check(dominations >= 13 && contests >= 21, "Domination and contests of the disc: " + std::to_string(dominations) + ", " + std::to_string(contests));
     viewer::host::MissionHost host(std::move(catalog), {}, "", "DIST_University", true, true);
     // ==== custom challenges online ==== the packs' games in the Spot Battle list, a group a header (Session Spots under the group's own
     // header), sorted by title; the Game filter by their world

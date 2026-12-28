@@ -3270,6 +3270,8 @@ team and to give the scripts the calls they make there.
 - A team challenge's lobby: the retail pause lists with **Switch Team** (it asks first, then says it to everybody), the players in two boxes, two team colours.
 - In a round: the team banners of `hud2/hudcentral`, the standings with both teams' scores, the result screen `hudComponents/endchallenge_teams`.
   A score that does not count for its team stands in brackets (`ID_SCORE_NOT_COUNTED`), in the standings and in the result.
+- The name over a player's head takes the team's colour, dark red or blue (0x827840E8 draws it, 0x824FF8A8 picks the colour: the player's team, else its
+  number).
 - Skate 1 battles, custom map games and challenge packs have their team games too.
 
 **Teams without the servers' help** (`tools/deck_viewer/online_teams.hpp`). The Skate 2 port's servers know no teams.
@@ -3291,6 +3293,8 @@ wins the round, most rounds win. Domination: most spots at the clock's end.
 condition: every game runs every player's nine conditions from that player's facts (`online_challenge.hpp` `Spots`, the career's `ObjectiveRuntime`) and posts
 `objectivecomplete` for each one a landed line fulfils. `Objective::landing_only` keeps a condition true until the line lands. The script keeps the owners;
 the spot's marker takes the owner's colour (`Map` / `VisualIndicators` calls, records 5D7D090ED988F3D3 red, 54603FFC31D8DBF3 blue). No score multiplier.
+- Its start, `dom_*_locator` with six places, is one of the world's own locators (`content/global_locators`, a pack's too), in no challenge's group:
+  `assets::add_global_locators`. The other games' starts are in the groups; ctest `online_challenges_lab` and `online_team_games` look every one up.
 - A record's key does not survive the trip through Lua as a number (it is cut to 48 bits): natives read it from the value's raw bytes (`record_key`).
 
 **Street and Tranny contests** (types 8 and 15, graph `contest_shared`; 10 and 11 of them on the disc, 12 and 13 with the download packs). One to three rounds,

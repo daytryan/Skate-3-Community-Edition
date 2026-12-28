@@ -19,6 +19,7 @@
 
 #include <fstream>
 #include <iostream>
+#include <set>
 #include <sstream>
 
 using namespace skate3::missions;
@@ -233,6 +234,12 @@ int main(int argc, char** argv) {
             const auto& attrib = db.attrib();
             const auto world_class = skate3::assets::attrib_hash64("world"), stream_field = skate3::assets::attrib_hash64("WorldStream");
             int played = 0, failed = 0;
+            // with --spatial <content folder>: every locator a script moves a player to must be in the game's data (as the online round host reads it)
+            skate3::assets::MissionSpatialIndex index;
+            if (!spatial.empty()) {
+                index = skate3::assets::load_mission_spatial_index(spatial, dlc);
+                skate3::assets::add_global_locators(index, spatial, dlc);
+            }
             for (const auto& c : db.challenges()) {
                 // ==== Death Race ==== with --online the online races too (type 19, race_shared: those AvailableOnline, as the online list)
                 const bool race = online && c.type == 19 && c.graph != "dummy"; // (race_ind_01: a placeholder, not listed online)
@@ -268,11 +275,16 @@ int main(int argc, char** argv) {
                     register_challenge_natives(rt, game, ctx);
                     rt.start();
                     int errors = 0, end = -1;
+                    std::set<std::string> no_place;
                     for (int fr = 0; fr < frames && end < 0; ++fr) {
                         game.frame(rt, fr);
                         rt.tick();
                         for (const auto& l : rt.take_log()) if (l.starts_with("ERROR") || l.starts_with("MISSING")) { ++errors; if (errors < 3) std::cout << "  " << c.name << ": " << l << '\n'; }
-                        game.take_log();
+                        for (const auto& l : game.take_log())
+                            if (const auto to = l.find(" -> "); !spatial.empty() && l.starts_with("teleport player ") && to != std::string::npos) {
+                                const auto locator = l.substr(to + 4, l.find(" (", to) - to - 4);
+                                if (!index.locations.contains(locator) && no_place.insert(locator).second) { ++errors; std::cout << "  " << c.name << ": no locator " << locator << '\n'; }
+                            }
                         if (game.finished()) end = fr;
                     }
                     result = end >= 0 && errors == 0 && !rt.failed() ? "FINISHED at frame " + std::to_string(end) : "NOT FINISHED (state " + rt.state() + ", " + std::to_string(errors) + " errors)";

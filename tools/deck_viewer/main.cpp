@@ -25390,7 +25390,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     // points (a Skate 2 place takes its global locator's spawn point, below). A round moves the skater again at its
                     // sync point and teleports (online_challenge.hpp online_spawn).
                     if(const auto online_arrival=online.take_arrival()){
-                        const std::string online_at_name=online_play::whole_anchor(online_arrival->first); // ==== whole-map free skates ==== a whole map: at its first location
+                        const std::string online_at_name=online_play::whole_anchor(online_teams::without_team(online_arrival->first)); // ==== whole-map free skates ==== a whole map: at its first location; ==== team mode ==== a team game: at the game's
                         auto online_place=mission_host?mission_host->challenge_start(party_play::base_challenge(online_at_name)):std::nullopt; // (==== Rock Blocks (Manual) ==== its game's start)
                         const float side=1.2f*static_cast<float>(online_arrival->second);
                         if(online_place)for(std::size_t axis=0;axis<3;++axis)(*online_place)[12+axis]+=(*online_place)[axis]*side;
@@ -25461,6 +25461,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     // a puppet without a skater this frame is hidden. Names over the hips (TU3 SkaterPresEntity::DrawName's
                     // 1.3 m), in the player colours of the online HUD (PlayersBackEnd kOnlineColours).
                     static constexpr std::array<std::array<float,3>,8> online_colours{{{1.f,.25f,.25f},{.3f,.9f,.3f},{.35f,.55f,1.f},{1.f,.9f,.25f},{.75f,.4f,1.f},{1.f,.6f,.2f},{.25f,.85f,.85f},{.75f,.75f,.75f}}};
+                    // ==== team mode ==== TU3 0x824FF8A8 (the name label's colour): in a team game the player's team's, red or blue
+                    static constexpr std::array<std::array<float,3>,2> online_team_colours{{{128.f/255.f,0.f,0.f},{0.f,83.f/255.f,166.f/255.f}}};
+                    const auto online_lobby_teams=!online_host&&online.team_game()?online.lobby_players():std::vector<online_play::Session::LobbyPlayer>{};
                     std::array<bool,online_play::max_remotes> online_drawn{};
                     std::vector<Mat4> online_decks; // ==== online ==== the drawn players' boards: their floor shade (DebugViewer::set_other_decks)
                     std::vector<render::LabelVertex> online_labels;
@@ -25894,7 +25897,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         if(online_font&&park_editor::label_font_scale){
                             const std::size_t first=online_labels.size();
                             park_editor::append_label(online_labels,*online_font,*park_editor::label_font_scale,{puppet.hips[12],puppet.hips[13]+1.3f,puppet.hips[14]},{online_eye.x,online_eye.y,online_eye.z},view.name);
-                            const auto& colour=online_colours[view.slot%online_colours.size()];
+                            int online_team=online_host&&online_host->team_challenge()&&view.round_index>=0?online_host->player_team(view.round_index):-1; // ==== team mode ====
+                            for(const auto& online_p:online_lobby_teams)if(online_p.slot==view.slot)online_team=online_p.team;
+                            const auto& colour=online_team>=0?online_team_colours[online_team==1]:online_colours[view.slot%online_colours.size()];
                             for(std::size_t v=first;v<online_labels.size();++v)for(std::size_t c=0;c<3;++c)online_labels[v].colour[c]=colour[c];}
                     }
                     if(!online_spectate_camera&&online_spectating>=0){online_spectating=-1;std::cout<<"ONLINE_CHALLENGE view on this game's skater\n";}
