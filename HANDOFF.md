@@ -22,8 +22,9 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
-A CHALLENGE'S MESSAGES AS SKATE 3 SHOWS THEM: THE GLOWING BANNER, THE SOUNDS, SINGLE-PLAYER CHALLENGES TOO (2026-12-28, branch `message-lines` from CE main
-  e5c99150, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`, online session; user: "Fix them too", on the messages in career challenges and skate 3 cpp's Party Play).
+A CHALLENGE'S MESSAGES AS SKATE 3 SHOWS THEM: THE GLOWING BANNER, THE SOUNDS, SINGLE-PLAYER CHALLENGES TOO (2026-12-28, MERGED into CE main 9967b691 (user: "Merge
+  it"), not pushed; branch `message-lines`, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`, online session; user: "Fix them too", on the messages in career
+  challenges and skate 3 cpp's Party Play).
 - What a player sees and hears, in Party Play and online: a message the scripts call "Green" ("One-Upped!", "X Wins!", "Round Over", a spot owned, "New Personal
   Best") stands in Skate 3's big glowing banner, on Skate 2's HUD in green letters; it was plain white. Every plain message has the game's sound for it (most had
   none, the lower one and a team's banner are silent in the game too). "+5.0 s added!" in a race, it was "+5 added!".
@@ -42,7 +43,7 @@ A CHALLENGE'S MESSAGES AS SKATE 3 SHOWS THEM: THE GLOWING BANNER, THE SOUNDS, SI
 - NOT seen there: "Has set" and "Copy the trick" (a trick counts from the marked spot on alone, the test skaters stood beside it).
 - No server change: only what your own game draws and plays. NOT checked: the sounds by ear (the hidden runs are silent; the names the movie asks for are tested),
   Skate 2's HUD style in the running game.
-- Commit 7668d927. Not merged, not pushed.
+- Commit 7668d927; main had not moved, so the merged code is the tested code. Not pushed.
 
 TEAM MODE: SKATE 3'S RED TEAM AGAINST BLUE TEAM (2026-12-28, MERGED into CE main (user: "After the test"), not pushed; branch `team-mode`, worktree
   `.CLAUDE WORKSPACES\skate3-ce-team-mode`, online session; user: "were missing all of skate 3s team mode, could you add that").
