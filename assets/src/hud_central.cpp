@@ -25,18 +25,22 @@ void HudCentralScreen::state(int n) {
     player_->flush_actions();
 }
 void HudCentralScreen::show(HudCentralMessage message, bool celebratory) {
-    message_ = std::move(message);
-    ++serial_; celebratory_ = celebratory; // ==== demo files v2 ====
+    const Line line = message.team >= 0 ? Line::team : message.modified ? Line::modified : Line::plain;
+    if (line == Line::plain) celebratory_ = celebratory;
+    auto& shown = shown_[static_cast<std::size_t>(line)];
+    shown = {std::move(message), true, line == Line::team ? kTeamSeconds : kModifiedSeconds, shown.serial + 1};
     state(1); // Show(true)
-    state(message_.team >= 0 ? (message_.colour == 1 ? 15 : message_.colour == 2 ? 16 : 13) : celebratory ? 17 : 4);
-    showing_ = true;
+    state(line == Line::team ? (shown.message.colour == 1 ? 15 : shown.message.colour == 2 ? 16 : 13) : line == Line::modified ? 10 : celebratory ? 17 : 4);
 }
-void HudCentralScreen::hide() {
-    if (!showing_) return;
-    state(message_.team >= 0 ? 14 : 5);
-    showing_ = false;
+void HudCentralScreen::hide(Line line) {
+    auto& shown = shown_[static_cast<std::size_t>(line)];
+    if (!shown.on) return;
+    shown.on = false;
+    state(line == Line::team ? 14 : line == Line::modified ? 88 : 5);
 }
 void HudCentralScreen::update(double seconds) {
+    for (const auto line : {Line::modified, Line::team})
+        if (auto& shown = shown_[static_cast<std::size_t>(line)]; shown.on && !shown.message.stays && (shown.left -= seconds) <= 0.) hide(line);
     const auto step = std::max(1u, player_->milliseconds_per_frame()) / 1000.;
     clock_ += std::max(0., seconds);
     for (int n = 0; clock_ >= step && n < 16; ++n) { clock_ -= step; player_->advance(); }
@@ -61,12 +65,14 @@ AptValue HudCentralScreen::invoke(const AptValue& object, std::string_view metho
     if (object.text == "_global.ScreenManager" && method == "OnLoaded") { if (args.size() > 1) screen_ = args[1]; return {}; }
     if (object.text == "_global.FELanguage" && method == "GetLanguage") return AptValue::of(apt_language());
     if (object.text == "_global.HUDComponents") {
-        if (method == "Central_GetMessageData" || method == "Central_GetModifiedMessageData")
-            return AptValue::of(AptScript::make_array({AptValue::of(message_.text), AptValue::of(message_.colour)}));
-        if (method == "Central_GetTeamMessageData") return AptValue::of(AptScript::make_array({AptValue::of(message_.text), AptValue::of(message_.team)}));
+        if (method == "Central_GetMessageData" || method == "Central_GetModifiedMessageData") {
+            const auto& m = message(method == "Central_GetMessageData" ? Line::plain : Line::modified);
+            return AptValue::of(AptScript::make_array({AptValue::of(m.text), AptValue::of(m.colour)}));
+        }
+        if (method == "Central_GetTeamMessageData") return AptValue::of(AptScript::make_array({AptValue::of(message(Line::team).text), AptValue::of(message(Line::team).team)}));
         if (method == "Central_GetAudioHook") { // the movie's own constant, so the comparison in ShowMessage matches
             const auto cls = player_->global_member("hudcentral");
-            if (cls.object) if (const auto i = cls.object->props.find(message_.audio_hook); i != cls.object->props.end()) return i->second;
+            if (cls.object) if (const auto i = cls.object->props.find(message().audio_hook); i != cls.object->props.end()) return i->second;
             return {};
         }
     }
@@ -75,7 +81,8 @@ AptValue HudCentralScreen::invoke(const AptValue& object, std::string_view metho
         if (method == "ImageRenderer_ReserveNextFreeIndex") return AptValue::of(next_image_++);
         if (method == "ImageRenderer_Unload" && !args.empty()) { images_.erase(AptScript::number_to_string(args[0].to_number())); return {}; }
         if (method == "ImageRenderer_LoadTeamLogo" && args.size() > 1) {
-            images_[AptScript::number_to_string(args[1].to_number())] = textures && !message_.logo.empty() ? textures(message_.logo) : nullptr;
+            const auto& logo = message(Line::team).logo;
+            images_[AptScript::number_to_string(args[1].to_number())] = textures && !logo.empty() ? textures(logo) : nullptr;
             return {};
         }
     }

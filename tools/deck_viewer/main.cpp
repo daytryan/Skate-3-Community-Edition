@@ -8722,7 +8722,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         std::unique_ptr<online_challenge::Host> online_host;std::int32_t online_last_score_tick=-1;
         double online_dpo_a=-1,online_dpo_b=-1;std::string online_dpo_text_a,online_dpo_text_b;bool online_hom_bail=false; // the round's DPO values and texts, this bail seen (as Party Play's)
         int online_dpo_show_serial=-1; // the script's showing of the bar whose best (B) is held (Dpo::show_serial)
-        int online_central_serial=0,online_letters_serial=0;std::array<int,4> online_abd_serials{};double online_central_hide=0.0; /* hud_clock seconds */int online_countdown_shown=-1;std::uint64_t online_countdown_hide=0;
+        std::array<int,3> online_central_serials{};int online_letters_serial=0;std::array<int,4> online_abd_serials{};double online_central_hide=0.0; /* hud_clock seconds */int online_countdown_shown=-1;std::uint64_t online_countdown_hide=0;
         party_play::Tick online_idle_tick;double online_idle_seconds=0.;bool online_ticked=false;
         std::future<PickerRead> party_read;                                        // a pro's model read for an in-place swap
         std::map<std::string,viewer::DebugViewer::CharacterSwap> party_swaps;      // pros already read, by recipe
@@ -8737,7 +8737,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         const void* party_hud_ctx=nullptr;int party_skate_serial=0;double party_dpo_a=-1,party_dpo_b=-1;std::string party_dpo_text_a,party_dpo_text_b;
         bool party_bail_on=false;int party_bail_score=0;bool party_hom_bail=false; // party_hom_bail: the HUD side has seen this bail start
         viewer::hom::Metrics party_hom_metrics{}; // this bail's metric / bonus pairs for hud2/homscoring
-        int party_central_serial=0;double party_central_hide=0.0;int party_countdown_shown=-1;double party_countdown_hide=0.0;
+        std::array<int,2> party_central_serials{};double party_central_hide=0.0;int party_countdown_shown=-1;double party_countdown_hide=0.0;
         int party_nis_overlay=0; // the NIS overlay id last seen (2 = SpotFound_BottomLeft: challenge/spotfound)
         std::int32_t party_last_score_tick=-1;
         std::set<std::string> party_shots_taken;std::vector<std::pair<std::uint64_t,std::filesystem::path>> party_shots_due; // SKATE3_PARTY_SHOTS
@@ -20376,17 +20376,23 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     // editor's HUD below) on these movies, not this round's; the round's is put back when the editor is left (it sets them every frame)
                     const bool party_hud_to_demo=menu->replay_active()&&editor_demo_file.has_value();
                     if(!party_hud_to_demo){
-                    if(tas_hud_view){if(auto* c=menu->hud_central_screen();c&&c->showing())c->hide();if(auto* c=menu->hud_countdown_screen();c&&c->showing())c->hide();}
+                    if(tas_hud_view){if(auto* c=menu->hud_central_screen())for(const auto line:{assets::HudCentralScreen::Line::plain,assets::HudCentralScreen::Line::modified})c->hide(line);if(auto* c=menu->hud_countdown_screen();c&&c->showing())c->hide();}
                     // central messages: the original hud2/hudcentral movie with the challenge's formatted text (==== Better Party Play ====
                     // the run's "Player N, ..." waits while the host's 1-Up ready screen is up, so it is seen as the run starts)
-                    if(auto* central=menu->hud_central_screen();central&&!tas_hud_view&&ctx.hud.central.serial!=party_central_serial&&!party->ready_held()){
-                        party_central_serial=ctx.hud.central.serial;const auto& m=ctx.hud.central;
-                        const std::string text=m.id.starts_with("ID_")?menu->localize_utf8(m.id):m.id;
-                        std::vector<std::string> args(m.args.begin(),m.args.end());
-                        static constexpr const char* hooks[]={"kAUDIOHOOK_NONE","kAUDIOHOOK_FAIL","kAUDIOHOOK_SUCCESS","kAUDIOHOOK_OWNED"};
-                        const auto line=assets::fe_format(text,args);
-                        central->show({"#"+line,m.type==1?1:0,hooks[std::clamp(m.audio,0,3)]},false);party_central_hide=hud_clock+3.0;party_shot("central",40);
-                        std::cout<<"PARTY_PLAY central \""<<line<<"\"\n";
+                    if(auto* central=menu->hud_central_screen();central&&!tas_hud_view&&!party->ready_held()){
+                        for(std::size_t k=0;k<2;++k){const auto& m=k?ctx.hud.modified:ctx.hud.central;
+                            if(m.serial==party_central_serials[k])continue;
+                            party_central_serials[k]=m.serial;
+                            const std::string text=m.id.starts_with("ID_")?menu->localize_utf8(m.id):m.id;
+                            std::vector<std::string> args(m.args.begin(),m.args.end());
+                            static constexpr const char* hooks[]={"kAUDIOHOOK_NONE","kAUDIOHOOK_FAIL","kAUDIOHOOK_SUCCESS","kAUDIOHOOK_OWNED"};
+                            const auto line=assets::fe_format(text,args);
+                            if(k)central->show({.text="#"+line,.colour=m.type==1?1:0,.modified=true,.stays=m.audio!=0},false); // it ends by its own clock
+                            else{central->show({"#"+line,m.type==1?1:0,hooks[std::clamp(m.audio,0,3)]},false);party_central_hide=hud_clock+3.0;}
+                            party_shot("central",40);
+                            std::cout<<"PARTY_PLAY central \""<<line<<"\"\n";
+                        }
+                        if(!ctx.hud.modified_visible)central->hide(assets::HudCentralScreen::Line::modified); // HUD2.ClearModifiedCentralMessage
                     }
                     if(auto* central=menu->hud_central_screen();central&&central->showing()&&party_central_hide>0.0&&hud_clock>=party_central_hide){central->hide();party_central_hide=0.0;}
                     // the challenge timer (HUD2.StartTimer follows a ChallengeTimer; TimerHUD component 0)
@@ -26497,6 +26503,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         if(menu){if(auto* t=menu->hud_timer_screen())t->set_time(std::nullopt);
                             if(auto* board=menu->hud_leaderboard_screen();board&&board->showing())board->show(false);
                             if(auto* cd=menu->hud_countdown_screen())cd->hide();
+                            if(auto* central=menu->hud_central_screen())for(const auto line:{assets::HudCentralScreen::Line::modified,assets::HudCentralScreen::Line::team})central->hide(line);
                             if(auto* online_abd=menu->hud_abd_screen())online_abd->show(false);
                             menu->set_trick_display_hidden(false);
                             if(online_show_overlay==2||online_show_overlay==6)if(auto* online_banner=menu->hud_spotfound_screen())online_banner->hide();
@@ -26615,7 +26622,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         if(online_host)online_host->set_users(online.round_users()); // ==== online 0.3.6 ==== the carry names players by user id
                         const bool online_started=online_host&&online_host->loaded()&&online_host->loaded_challenge()==online_round->challenge&&online_host->begin(online_round->names,online_round->local,online_round->seed);
                         if(!online_started){std::cout<<"ONLINE_CHALLENGE cannot start "<<online_round->challenge<<": "<<(online_host?online_host->error:std::string("not loaded"))<<'\n';online_host.reset();online.leave_challenge();}
-                        online_last_score_tick=-1;online_central_serial=0;online_letters_serial=0;online_abd_serials={};online_dpo_a=online_dpo_b=-1;online_dpo_show_serial=-1;online_dpo_text_a.clear();online_dpo_text_b.clear();online_hom_bail=false;online_central_hide=0;online_countdown_shown=-1;online_countdown_hide=0;online_idle_seconds=0.;online_idle_tick={};
+                        online_last_score_tick=-1;online_central_serials={};online_letters_serial=0;online_abd_serials={};online_dpo_a=online_dpo_b=-1;online_dpo_show_serial=-1;online_dpo_text_a.clear();online_dpo_text_b.clear();online_hom_bail=false;online_central_hide=0;online_countdown_shown=-1;online_countdown_hide=0;online_idle_seconds=0.;online_idle_tick={};
                     }
                     // ==== online ==== The local player's vote on another player's run (a Skate 2 graph's Spot Battle / Hall of Meat with three
                     // or more players: Online.StartVoting), on the game's voting HUD (hud2/hudonlinevoting, OnlineVotingHUD): it is up for
@@ -26796,15 +26803,21 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                                 if(online_hud_now!=online_hud_state){online_hud_state=online_hud_now;std::cout<<"ONLINE_CHALLENGE hud "<<online_hud_now<<'\n';}
                             }
                             // central messages: the original hud2/hudcentral movie with the challenge's formatted text
-                            if(auto* central=menu->hud_central_screen();central&&ctx.hud.central.serial!=online_central_serial){
-                                online_central_serial=ctx.hud.central.serial;const auto& m=ctx.hud.central;
-                                const std::string text=m.id.starts_with("ID_")?menu->localize_utf8(m.id):m.id;
-                                std::vector<std::string> args(m.args.begin(),m.args.end());
-                                static constexpr const char* online_hooks[]={"kAUDIOHOOK_NONE","kAUDIOHOOK_FAIL","kAUDIOHOOK_SUCCESS","kAUDIOHOOK_OWNED"};
-                                const auto line=assets::fe_format(text,args);
-                                central->show({"#"+line,m.team>=0?m.type:m.type==1?1:0,online_hooks[std::clamp(m.audio,0,3)],m.team,m.team>=0?menu->unranked_team_logo(m.team,online.game()):std::string()},false);online_central_hide=hud_clock+3.0; // (==== team mode ==== a team's banner)
-                                online_notice_shown=false;online_notice_at=online_central_hide+1.0/3.0;central_hide_at=online_central_hide; // the notices wait for it
-                                std::cout<<"ONLINE_CHALLENGE central \""<<line<<"\"\n";
+                            if(auto* central=menu->hud_central_screen()){
+                                for(std::size_t k=0;k<3;++k){const auto& m=k==0?ctx.hud.central:k==1?ctx.hud.modified:ctx.hud.team_banner;
+                                    if(m.serial==online_central_serials[k])continue;
+                                    online_central_serials[k]=m.serial;
+                                    const std::string text=m.id.starts_with("ID_")?menu->localize_utf8(m.id):m.id;
+                                    std::vector<std::string> args(m.args.begin(),m.args.end());
+                                    static constexpr const char* online_hooks[]={"kAUDIOHOOK_NONE","kAUDIOHOOK_FAIL","kAUDIOHOOK_SUCCESS","kAUDIOHOOK_OWNED"};
+                                    const auto line=assets::fe_format(text,args);
+                                    if(k==2)central->show({.text="#"+line,.colour=m.type,.team=m.team,.logo=menu->unranked_team_logo(m.team,online.game())},false); // ==== team mode ==== a team's banner
+                                    else if(k==1)central->show({.text="#"+line,.colour=m.type==1?1:0,.modified=true,.stays=m.audio!=0},false); // (these two end by their own clocks)
+                                    else{central->show({"#"+line,m.type==1?1:0,online_hooks[std::clamp(m.audio,0,3)]},false);online_central_hide=hud_clock+3.0;
+                                        online_notice_shown=false;online_notice_at=online_central_hide+1.0/3.0;central_hide_at=online_central_hide;} // the notices wait for it
+                                    std::cout<<"ONLINE_CHALLENGE central \""<<line<<"\"\n";
+                                }
+                                if(!ctx.hud.modified_visible)central->hide(assets::HudCentralScreen::Line::modified); // HUD2.ClearModifiedCentralMessage
                             }
                             if(auto* central=menu->hud_central_screen();central&&central->showing()&&online_central_hide>0.0&&hud_clock>=online_central_hide){central->hide();online_central_hide=0.0;}
                             // the challenge timer (HUD2.StartTimer follows a ChallengeTimer; TimerHUD component 0)

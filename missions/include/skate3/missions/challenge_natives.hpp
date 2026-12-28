@@ -45,7 +45,7 @@ struct ChallengeHud {
         enum class Kind { Plain, Modified, Custom } kind = Kind::Plain;
         int serial = 0;                 // bumps on every new message
         bool operator==(const Central&) const = default;
-    } central;
+    } central, modified, team_banner; // TU3 keeps the three apart, each with its own clock (0x82664550): Plain / Custom, Modified, a team's banner
     bool modified_visible = false;      // ShowModifiedCentralMessage until ClearModifiedCentralMessage
     struct Countdown { int value = 0; bool on = false; int serial = 0; bool operator==(const Countdown&) const = default; } countdown; // HUD2.StartCountdown -> "countdown"
     // HUD2.StartTimer 0x82850540 (R): the group's "timer" data follows the timer id and the instance becomes visible (+8 = 1);
@@ -516,7 +516,7 @@ private:
     bool finished_ = false;
     int frame_ = 0;
     std::vector<std::string> log_;
-    int last_central_ = 0;
+    std::array<int, 3> last_central_{};
     int dialog_frames_ = 0;
     std::map<int, double> seq_;
     std::set<int> marked_;    // teams: the players whose run it is (HUD2.LeaderboardSetTurn, not exclusive)

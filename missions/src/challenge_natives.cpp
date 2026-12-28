@@ -280,7 +280,7 @@ void register_challenge_natives(ChallengeRuntime& rt, ChallengeGame& g, Challeng
     });
     // ==== team mode ==== `team`: the team message natives, whose second argument is the team (the colour / type and the rest follow it)
     const auto central = [&c, hud_changed](ChallengeHud::Central::Kind kind, Args a, bool team = false) {
-        auto& m = c.hud.central;
+        auto& m = team ? c.hud.team_banner : kind == ChallengeHud::Central::Kind::Modified ? c.hud.modified : c.hud.central;
         m.kind = kind;
         m.id = gets(a, 0);
         m.team = team ? std::clamp(geti(a, 1), 0, 1) : -1;
@@ -790,6 +790,12 @@ void register_challenge_natives(ChallengeRuntime& rt, ChallengeGame& g, Challeng
     rt.after_timers = [&rt, &c, &g] {
         const auto rows = c.race.update([&g](int id) { return g.tester_base(id); },
                                         [&rt](int id) { const auto f = rt.timer_frames(id); return f ? static_cast<float>(*f) * 0.016666668f : -1.0f; });
+        // ==== team mode ==== a team race's "Position" box: this game's own place of all the racers, at every update (TU3 0x82560468)
+        if (c.race.tu3 && c.race.tracking && c.hud.leaderboard.teams)
+            if (const int place = c.race.rank(g.online() ? g.network_local_player() : g.input_player()); c.hud.dpo.a != place) {
+                c.hud.dpo.a = place; c.hud.dpo.b = static_cast<double>(c.race.players.size()); ++c.hud.dpo.params_serial;
+                g.hud_changed();
+            }
         if (rows.empty()) return;
         for (const auto& row : rows) {
             if (row.player < 0 || static_cast<std::size_t>(row.player) >= c.hud.leaderboard.rows.size()) continue;
@@ -1174,9 +1180,10 @@ double HeadlessPartyGame::random(double lo, double hi) {
     return lo + (hi - lo) * ((seed_ >> 8) / 16777216.0);
 }
 void HeadlessPartyGame::hud_changed() {
-    if (context && context->hud.central.serial != last_central_) {
-        last_central_ = context->hud.central.serial;
-        const auto& m = context->hud.central;
+    for (std::size_t k = 0; context && k < last_central_.size(); ++k) {
+        const auto& m = k == 0 ? context->hud.central : k == 1 ? context->hud.modified : context->hud.team_banner;
+        if (m.serial == last_central_[k]) continue;
+        last_central_[k] = m.serial;
         std::string s = "central " + m.id;
         for (const auto& x : m.args) if (!x.empty()) s += " [" + x + "]";
         log_.push_back(s);

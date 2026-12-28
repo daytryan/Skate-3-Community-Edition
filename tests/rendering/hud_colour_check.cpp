@@ -409,6 +409,46 @@ int main() {
             check(race_shown["player_0"].contains(u"407.0 m") && race_shown["player_1"].contains(u"(7.2 m)"), "the same in metres");
             board->show(false);
         }
+        // ==== team mode ==== the central HUD's three messages (TU3 0x82664550), each on its own: a turn's banner with "Round 1" under it
+        // (Spot Battle, both in one tick), a plain message between them; each ends by its own clock, and the plain one when it is hidden
+        for (const auto game : {assets::HudGame::skate3, assets::HudGame::skate2}) {
+            if (!assets::hud_game_available(game)) { std::cout << "    (no " << assets::hud_game_name(game) << ": its messages are skipped)\n"; continue; }
+            assets::set_hud_style(game);
+            host->update_for_test(1. / 60.);
+            auto* central = host->hud_central_screen();
+            check(central != nullptr, std::string(assets::hud_game_name(game)) + "'s central messages");
+            using Line = assets::HudCentralScreen::Line;
+            const auto shown = [&](double seconds) { // the texts seen after that long, with their height on the screen
+                for (int i = 0; i < static_cast<int>(seconds * 60. + .5); ++i) central->update(1. / 60.);
+                std::map<std::u16string, float> out;
+                std::vector<render::UiVertex> v; std::vector<render::UiBatch> b;
+                assets::set_apt_draw_trace([&](const assets::AptDrawTraceItem& drawn) {
+                    if (drawn.text && drawn.rgba[3] > .02f && !drawn.instance->text().empty()) out.emplace(drawn.instance->text(), v.empty() ? 0.f : v.back().y);
+                });
+                central->render(v, b);
+                assets::set_apt_draw_trace({});
+                for (const auto& [text, y] : out) std::cout << "    [" << narrow(text) << "] at " << y;
+                std::cout << '\n';
+                return out;
+            };
+            const bool banners = game == assets::HudGame::skate3; // only Skate 3's movie has them
+            if (banners) central->show({.text = "#Red Team, your turn!", .team = 0}, false);
+            central->show({.text = "#Round 1", .modified = true}, false);
+            central->show({.text = "#Out of time!"}, false);
+            auto seen = shown(1.);
+            check(seen.contains(u"Round 1") && seen.contains(u"Out of time!") && (!banners || seen.contains(u"Red Team, your turn!")), "the messages are seen together");
+            seen = shown(1.6);
+            check(!seen.contains(u"Red Team, your turn!") && !central->showing(Line::team) && seen.contains(u"Round 1") && seen.contains(u"Out of time!"), "after two seconds the team's banner is gone, alone");
+            seen = shown(1.);
+            check(!seen.contains(u"Round 1") && !central->showing(Line::modified) && seen.contains(u"Out of time!"), "after three the lower one");
+            central->show({.text = "#It's Player 2's turn.", .modified = true, .stays = true}, false);
+            central->hide();
+            seen = shown(5.);
+            check(!seen.contains(u"Out of time!") && seen.contains(u"It's Player 2's turn."), "the plain one when hidden; one that stays is still there after five");
+            central->hide(Line::modified);
+            check(shown(1.).empty(), "until it is cleared");
+        }
+        assets::set_hud_style(assets::HudGame::skate3);
         assets::set_apt_hud_palette({});
         std::cout << "PASS hud colour check\n";
         return 0;
