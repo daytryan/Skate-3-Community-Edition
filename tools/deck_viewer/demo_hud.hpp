@@ -114,6 +114,8 @@ inline std::string board_value(const sa::HudLeaderboardScreen& s) {
         f.insert(f.end(), {r.name, std::to_string(r.rank), std::to_string(r.value), std::to_string(r.team), std::to_string(r.index), number(r.fvalue), number(r.fvalue2)});
         f.push_back(std::string() + (r.highlight ? 'h' : '-') + (r.ignored ? 'i' : '-') + (r.turn ? 't' : '-') + (r.flag ? 'f' : '-'));
     }
+    if (d.teams) // ==== team mode ==== the two team lines, after the rows
+        for (const auto& t : d.team) f.insert(f.end(), {t.name, std::to_string(t.value), number(t.number), std::to_string(t.rank), t.highlight ? "1" : "0"});
     return join(f);
 }
 inline std::string hom_value(const sa::HudHomScoringScreen& s) {
@@ -153,7 +155,7 @@ public:
             if (s.central->serial() != central_serial_ && s.central->showing()) {
                 central_serial_ = s.central->serial();
                 const auto& m = s.central->message();
-                std::string value = join({"c", s.central->celebratory() ? "1" : "0", std::to_string(m.colour), m.audio_hook, m.text, std::to_string(central_serial_)});
+                std::string value = join({"c", s.central->celebratory() ? "1" : "0", std::to_string(m.colour), m.audio_hook, m.text, std::to_string(central_serial_), std::to_string(m.team), m.logo});
                 last_["hud_central"] = value;
                 note("hud_central", std::move(value));
             } else if (!s.central->showing()) put("hud_central", "-");
@@ -300,11 +302,16 @@ private:
                     row.turn = flags.find('t') != std::string::npos; row.flag = flags.find('f') != std::string::npos;
                     d.rows.push_back(std::move(row));
                 }
+                if (d.teams)
+                    for (std::size_t t = 0; t < 2; ++t) { // ==== team mode ====
+                        const std::size_t b = 10 + static_cast<std::size_t>(rows) * 8 + t * 5;
+                        d.team[t] = {to_int(f, b + 1), static_cast<float>(to_double(f, b + 2)), to_int(f, b + 3), field(f, b + 4) == "1", field(f, b)};
+                    }
                 s.board->set(d);
             }
             if (on != s.board->showing()) s.board->show(on);
         } else if (kind == "hud_central" && s.central) {
-            if (on && field(f, 0) == "c") s.central->show(sa::HudCentralMessage{field(f, 4), to_int(f, 2), field(f, 3).empty() ? std::string("kAUDIOHOOK_NONE") : field(f, 3)}, field(f, 1) == "1");
+            if (on && field(f, 0) == "c") s.central->show(sa::HudCentralMessage{field(f, 4), to_int(f, 2), field(f, 3).empty() ? std::string("kAUDIOHOOK_NONE") : field(f, 3), f.size() > 6 ? to_int(f, 6) : -1, field(f, 7)}, field(f, 1) == "1");
             else if (!on) s.central->hide();
         } else if (kind == "hud_count" && s.countdown) {
             if (on) s.countdown->show(to_int(f, 0));

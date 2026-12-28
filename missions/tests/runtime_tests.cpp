@@ -54,6 +54,22 @@ int main(int argc, char** argv){try{
         require(!r.group_complete()&&!r.killed_it_complete(),"restart kept the old group score");
     }
     {
+        // ==== team mode ==== a Domination spot: tested as a line lands (landing_only), on the volumes the host tested (Frame::inside)
+        Mission m=synthetic("return ObjectiveTrigger.EnteredVolume(\"7\",\"spot\")");
+        Volume spot;spot.id=7;spot.supported=true;m.volumes.push_back(spot);
+        m.objectives[0].trigger_activation_mode=5;m.objectives[0].landing_only=true;m.owned_objectives={0};
+        ObjectiveRuntime r(m);
+        const auto tick=[&](bool in_line,bool landed,bool over){
+            auto f=known();f.in_sequence=in_line;f.sequence_completed=landed;f.inside.emplace();if(over)f.inside->insert(7);
+            for(const auto& x:r.update(f))require(x.error.empty(),"the spot's condition did not run");
+            return r.status(0)==ObjectiveStatus::complete;};
+        require(!tick(true,false,false)&&!tick(true,false,true)&&!tick(true,false,false),"a spot was won before its line landed");
+        require(!tick(false,false,false)&&!tick(true,false,false)&&!tick(false,true,false),"a lost line's spot counted for the next line");
+        require(!tick(true,false,true)&&tick(false,true,false),"a landed line over the spot did not win it");
+        r.reset_objective(0);
+        require(!tick(false,false,true)&&!tick(true,false,true)&&tick(false,true,true),"a spot won once was not open again");
+    }
+    {
         Mission m=synthetic("return true");
         m.flow_type=1;
         m.objectives.push_back({"reset","reset","",R"(

@@ -52,6 +52,8 @@ int main(int argc, char** argv) {
     bool list = false, trace = false, auto_play = false, all_fields = false, manuals = false;
     std::string strings;
     bool online = false; int game_mode = 2; // ==== online ==== --online: the Online natives answer as in a network game; --game-mode N
+    bool teams = false; // ==== team mode ==== --teams (with --online): a team challenge
+    int leave = -1; // --leave N (with --online): the last player does nothing and leaves at frame N
     std::string fields, script, spatial;
     std::string skate2_db; bool skate2_games = false, skate2_all = false, skate2_own = false; // ==== online ====
     bool one_up_online = false; // ==== online 1-Up turn ====
@@ -67,6 +69,8 @@ int main(int argc, char** argv) {
         else if (a == "--manuals") manuals = true;
         else if (a == "--auto") auto_play = true;
         else if (a == "--online") online = true;
+        else if (a == "--teams") teams = true;
+        else if (a == "--leave" && i + 1 < argc) leave = std::stoi(argv[++i]);
         else if (a == "--strings" && i + 1 < argc) strings = argv[++i]; // "state:message": the handler chunk's text constants
         else if (a == "--game-mode" && i + 1 < argc) game_mode = std::stoi(argv[++i]);
         else if (a == "--spatial" && i + 1 < argc) spatial = argv[++i];
@@ -232,8 +236,10 @@ int main(int argc, char** argv) {
             for (const auto& c : db.challenges()) {
                 // ==== Death Race ==== with --online the online races too (type 19, race_shared: those AvailableOnline, as the online list)
                 const bool race = online && c.type == 19 && c.graph != "dummy"; // (race_ind_01: a placeholder, not listed online)
-                if (c.type != 53 && c.type != 4 && c.type != 33 && c.type != 32 && !race) continue;
-                if (race) {
+                // ==== team mode ==== with --online --teams the games only teams play: contests (8, 15) and Domination (51), those with a start
+                const bool team_only = online && teams && (c.type == 8 || c.type == 15 || (c.type == 51 && c.name.starts_with("dom_"))) && !c.start_locator.empty();
+                if (c.type != 53 && c.type != 4 && c.type != 33 && c.type != 32 && !race && !team_only) continue;
+                if (race || team_only) {
                     const auto self = db.data(c);
                     const auto flag = self ? self->field("AvailableOnline") : std::nullopt;
                     if (!flag || !flag->truthy()) continue;
@@ -251,6 +257,8 @@ int main(int argc, char** argv) {
                     game.auto_play = true;
                     game.self = self;
                     game.online_mode = online; // ==== online ==== --party-all N --online [--game-mode 5]: every one as a network game
+                    game.teams = teams;
+                    game.leave_at = leave;
                     ChallengeRuntime rt(graph, self, c.key);
                     ChallengeContext ctx;
                     ctx.game_mode = game_mode;
@@ -803,6 +811,8 @@ int main(int argc, char** argv) {
         game.rematches = rematches;
         game.self = self;
         game.online_mode = online;
+        game.teams = teams;
+        game.leave_at = leave;
         if (!script.empty()) {
             std::ifstream in(script);
             std::string line;

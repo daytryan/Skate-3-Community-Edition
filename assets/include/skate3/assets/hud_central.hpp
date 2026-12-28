@@ -3,6 +3,7 @@
 #include "skate3/assets/apt_renderer.hpp"
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <set>
 #include <vector>
@@ -14,17 +15,23 @@ namespace skate3::assets {
 // SetState(4) ShowMessage(mcMessageText, Central_GetMessageData(), "center", true, Central_GetAudioHook());
 // SetState(17) ShowCelebratory(Central_GetMessageData(), Central_GetAudioHook()); SetState(5) hides both.
 // Message data: [0] text (an ID_ key or "#" literal), [1] colour (0 off-white, 1 red, 2 = celebratory banner).
+// ==== team mode ==== the movie's own team banners (HUD2.ShowTeamCentralMessage 0x826642C8): SetState 13 / 15 ShowTeamMessage
+// (mTeamMessage / mTeamAssignment), 16 ShowTeamCelebratory (mTeamWinning, the crown), 14 hides mTeamMessage; Central_GetTeamMessageData
+// = [0] text, [1] the team (0 red, 1 blue: the banner's art and the logo, Game.ImageRenderer_LoadTeamLogo). It also asks
+// Mission.GetTeamInfo(team) and leaves the answer unused.
 struct HudCentralMessage {
     std::string text;            // localisation key, or "#literal"
     int colour = 0;
     std::string audio_hook = "kAUDIOHOOK_NONE"; // a hudcentral.kAUDIOHOOK_* name; the movie plays the matching FE sound
+    int team = -1;               // ==== team mode ==== 0 red / 1 blue: a team banner, `colour` its HUD2.eTeamMessageType (0 Normal, 1 Assignment, 2 Winning)
+    std::string logo{};          // ==== team mode ==== the image of that team's logo ("teamlogo:<asset>", `textures` finds it); "" none
 };
 class HudCentralScreen final : public AptHost {
 public:
     explicit HudCentralScreen(std::shared_ptr<const AptMovieContext>);
     ~HudCentralScreen() override;
     void show(HudCentralMessage, bool celebratory); // SetState(17) when celebratory, else SetState(4)
-    void hide();                                     // SetState(5)
+    void hide();                                     // SetState(5), a team banner's 14
     bool showing() const { return showing_; }
     // ==== demo files v2 ==== the message shown, and a count of shows (the HUD a demo keeps, demo_hud.hpp)
     const HudCentralMessage& message() const { return message_; }
@@ -35,6 +42,8 @@ public:
     AptPlayer* player() const { return player_.get(); }
     const std::set<std::string>& missing() const { return missing_; }
     std::vector<std::string> sounds;                 // Audio.PlaySound names the movie asked for, drained by the host
+    std::function<const AptTextureBinding*(std::string_view)> textures; // ==== team mode ==== the logos (the host's image names)
+    const AptTextureBinding* image_texture(std::string_view name) const override { const auto i = images_.find(name); return i == images_.end() ? nullptr : i->second; }
     AptValue global(std::string_view) override;
     AptValue get(const AptValue&, std::string_view) override;
     AptValue invoke(const AptValue&, std::string_view, std::span<const AptValue>) override;
@@ -44,6 +53,8 @@ private:
     std::unique_ptr<AptPlayer> player_;
     AptValue screen_;
     HudCentralMessage message_;
+    std::map<std::string, const AptTextureBinding*, std::less<>> images_; // ==== team mode ==== the banners' image slots
+    int next_image_ = 0;
     bool showing_{};
     std::uint32_t serial_ = 0; // ==== demo files v2 ==== shows so far
     bool celebratory_ = false;

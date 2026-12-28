@@ -28,12 +28,12 @@ void HudCentralScreen::show(HudCentralMessage message, bool celebratory) {
     message_ = std::move(message);
     ++serial_; celebratory_ = celebratory; // ==== demo files v2 ====
     state(1); // Show(true)
-    state(celebratory ? 17 : 4);
+    state(message_.team >= 0 ? (message_.colour == 1 ? 15 : message_.colour == 2 ? 16 : 13) : celebratory ? 17 : 4);
     showing_ = true;
 }
 void HudCentralScreen::hide() {
     if (!showing_) return;
-    state(5);
+    state(message_.team >= 0 ? 14 : 5);
     showing_ = false;
 }
 void HudCentralScreen::update(double seconds) {
@@ -43,7 +43,7 @@ void HudCentralScreen::update(double seconds) {
 }
 void HudCentralScreen::render(std::vector<render::UiVertex>& v, std::vector<render::UiBatch>& b) const { player_->render(v, b); }
 AptValue HudCentralScreen::global(std::string_view name) {
-    for (const char* object : {"ScreenManager", "HUDComponents", "Audio", "Mission", "FELanguage"}) if (name == object) return AptValue::path("_global." + std::string(name));
+    for (const char* object : {"ScreenManager", "HUDComponents", "Audio", "Mission", "FELanguage", "Game"}) if (name == object) return AptValue::path("_global." + std::string(name));
     if (name == "Screen_EdgeOffset") return AptValue::of(apt_hud_edge_offset());
     if (name.starts_with("FE_SOUND_")) return AptValue::of(std::string(name)); // the cue name, as challenge_map.cpp (INFERRED)
     return {};
@@ -63,6 +63,7 @@ AptValue HudCentralScreen::invoke(const AptValue& object, std::string_view metho
     if (object.text == "_global.HUDComponents") {
         if (method == "Central_GetMessageData" || method == "Central_GetModifiedMessageData")
             return AptValue::of(AptScript::make_array({AptValue::of(message_.text), AptValue::of(message_.colour)}));
+        if (method == "Central_GetTeamMessageData") return AptValue::of(AptScript::make_array({AptValue::of(message_.text), AptValue::of(message_.team)}));
         if (method == "Central_GetAudioHook") { // the movie's own constant, so the comparison in ShowMessage matches
             const auto cls = player_->global_member("hudcentral");
             if (cls.object) if (const auto i = cls.object->props.find(message_.audio_hook); i != cls.object->props.end()) return i->second;
@@ -70,6 +71,14 @@ AptValue HudCentralScreen::invoke(const AptValue& object, std::string_view metho
         }
     }
     if (object.text == "_global.Audio" && method == "PlaySound") { if (!args.empty()) sounds.push_back(args[0].to_string()); return {}; }
+    if (object.text == "_global.Game") { // ==== team mode ==== the banner's logo loader (controls/image_renderer: Init, Unload, LoadTeamLogoTexture)
+        if (method == "ImageRenderer_ReserveNextFreeIndex") return AptValue::of(next_image_++);
+        if (method == "ImageRenderer_Unload" && !args.empty()) { images_.erase(AptScript::number_to_string(args[0].to_number())); return {}; }
+        if (method == "ImageRenderer_LoadTeamLogo" && args.size() > 1) {
+            images_[AptScript::number_to_string(args[1].to_number())] = textures && !message_.logo.empty() ? textures(message_.logo) : nullptr;
+            return {};
+        }
+    }
     missing_.insert(object.text + "." + std::string(method));
     return {};
 }

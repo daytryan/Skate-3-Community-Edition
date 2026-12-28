@@ -399,6 +399,14 @@ int main() {
             race.rows[7].flag = true; race.rows[7].fvalue2 = 68.25; // the leader finished
             race_shown = texts();
             check(race_shown["player_0"].contains(u"1:08.25"), "a finished racer's row shows the race time");
+            // ==== team mode ==== a contest scored in metres (RankNameFloatscore 6): the player's unit; a score that does not count in brackets
+            race.layout = 6; race.rows[7].fvalue = 407.24; race.rows[6].fvalue = 7.24; race.rows[6].ignored = true;
+            host->game_settings().units = 1;
+            race_shown = texts();
+            check(race_shown["player_0"].contains(u"1,221.6 ft") && race_shown["player_1"].contains(u"(21.6 ft)"), "a distance in feet, and one that does not count");
+            host->game_settings().units = 0; race.rows[7].fvalue = 407.0;
+            race_shown = texts();
+            check(race_shown["player_0"].contains(u"407.0 m") && race_shown["player_1"].contains(u"(7.2 m)"), "the same in metres");
             board->show(false);
         }
         assets::set_apt_hud_palette({});

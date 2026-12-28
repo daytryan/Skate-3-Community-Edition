@@ -100,6 +100,11 @@ if(BUILD_TESTING)
     # ==== Hall of Meat ==== TU3's online battle (type 33): each turn's bail scores, and the result rows carry those points
     add_test(NAME online_hall_of_meat COMMAND skate3_challenge_lab "${_party_db}" hom_univ_01 --party 2 --online --game-mode 5 --auto --frames 60000)
     set_tests_properties(online_hall_of_meat PROPERTIES PASS_REGULAR_EXPRESSION "online complete \\{\\{0, 1, 5000, .*\\{1, 2, 3500, " FAIL_REGULAR_EXPRESSION "\\] ERROR|\\] MISSING|NOT FINISHED")
+    # ==== team mode ==== every one of them as a team challenge (Online.IsTeamChallenge), three against two: each runs to its end
+    add_test(NAME online_team_games COMMAND skate3_challenge_lab "${_party_db}" x --party-all 5 --online --game-mode 5 --teams)
+    # the same with one opponent, who stands idle and leaves (a race: as its last racer on the track)
+    add_test(NAME online_team_leaver COMMAND skate3_challenge_lab "${_party_db}" x --party-all 2 --online --game-mode 5 --teams --leave 4000)
+    set_tests_properties(online_team_games online_team_leaver PROPERTIES PASS_REGULAR_EXPRESSION "PARTY_ALL [0-9]+ challenges, 0 not finished")
     # ==== Better Party Play ==== the mod's changes on the retail graphs, headless (tools/deck_viewer/party_play_tweaks_tests.cpp:
     # the 3-2-1 removed or kept, the round reset and its spawn hold, 1-Up's turn reload, the rounds). Built by hand until
     # 2026-12-07 (skate 3 cpp build/better-party-play/*.cmd).
