@@ -625,6 +625,8 @@ What a round does to the local skater (main.cpp), now kept as round events (`rep
 | `bail_limit <hex>/-` | the round's wipeout limit (wipeout_owner turn_bail_limit) | as the tick starts (the wipeout reads it before the round steps) | before the tick |
 | `round_set <challenge>/<hulls>` or `-` | a Skate 2 round's set objects (dropper props) and its hull geometry (mission hulls) | where the round's set is read | the same two places |
 | `bounds <place>/-` | the online play area: the out-of-bounds return (State69) and the respawn position filter | as the tick starts (the frame's) | before the tick (`online_bounds_load`, `RespawnOwner::play_bounds`) |
+| `bounds_wait 1/0` (2026-12-28) | the play area is a Party Play game's ("Play Area Edge"): put outside by a round's teleport, he is not sent back until he was inside. A check from a teleport runs no party, so the file says it | as the tick starts | before the tick |
+| `sent_back <x> <z>` (2026-12-28) | the edge sent him back on this tick, from there | after the tick | nothing: the playback works the send-back out from the area again |
 | `online 1/0` | in an online game: no street props on a Skate 3 map (world_dmo_census), no career challenges | after the tick (the props' census reads the frame's) | the census, mission_host |
 
 And the round's teleports themselves were noted on the wrong tick: a round asks for one INSIDE a tick (online_host->sim_tick,

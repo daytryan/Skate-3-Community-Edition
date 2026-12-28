@@ -3847,6 +3847,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             // did; "" = not in the file, this game's own) and the spot ("<mode>|<challenge>|<kind>|<title>|<rules>", demo_spot_text;
             // nothing is done with it: Load Demo's list says what the run was)
             std::string rules,spot;
+            bool bounds_wait=false; // the play area is a Party Play game's (online_bounds_wait)
             unsigned options=0; // ==== demo mod options ==== the Mods > Other switches the tick ran with (replay::demo::mod_option)
             bool operator==(const DemoRound&)const=default;};                         // challenge; hulls: its groups, comma separated
         DemoRound demo_round_noted,demo_round_play; // the values last noted in this history / the file's values so far (a playback)
@@ -7773,6 +7774,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         bool online_bounds_active=false;float online_bounds_static=0.f;
         bool online_bounds_held=false;    // no sending back until the skater is inside again (the tick's guards)
         bool online_bounds_placed=false;  // the area was just loaded, or a teleport has just ended
+        bool online_bounds_wait=false;    // Party Play's rule: put outside by a teleport, he is not sent back until inside (a playback: its "bounds_wait" notes)
+        bool online_bounds_sent=false;    // this recorded tick sent him back (its "sent_back" note)
         bool party_edge_on=false;         // ==== Better Party Play ==== "Play Area Edge", as the party started
         // the play area of an online game's place (online_boundary_files.hpp area_of), read when the place changes (the frame's
         // online block; a playback: its "bounds" notes)
@@ -14300,19 +14303,18 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 // ==== Better Party Play ==== a round's own start can lie outside its area (1up_sksc_01's first two: 10 and 13 m, retail data):
                 // put there by a teleport, the constraint waits the same way.
                 bool border_teleport=false;
-                const bool party_round=party&&party->running();
                 if(online_bounds_active&&state==PS::Teleporting)online_bounds_placed=true;
-                else if(online_bounds_active&&(online_play::Session::instance().in_game()||demo_round_playing()||party_round)){ // ==== round events ==== a playback: the file's play area
+                else if(online_bounds_active&&(online_play::Session::instance().in_game()||demo_round_playing()||online_bounds_wait)){ // ==== round events ==== a playback: the file's play area
                     static std::uint64_t bounds_clock=0,bounds_last_send=0;static int bounds_sends=0;++bounds_clock; // its own clock: lab.ticks() restarts at a teleport
                     const bool bounds_ok=online_bounds.is_position_ok(f(lab.body()[4]),f(lab.body()[6]),0.f);
                     const bool bounds_placed=std::exchange(online_bounds_placed,false);
                     if(bounds_ok){bounds_sends=0;online_bounds_held=false;}
-                    else if(bounds_placed&&party_round){if(!std::exchange(online_bounds_held,true))
+                    else if(bounds_placed&&online_bounds_wait){if(!std::exchange(online_bounds_held,true))
                         std::cout<<"ONLINE_BOUNDARY tick "<<lab.ticks()<<": the round's own start is outside "<<online_bounds_name<<"; not sent back until inside\n";}
                     else if(!online_bounds_held&&!online_roam_hold&&!so.state_69&&!wipeout_teleport_pending&&!wipeout_wiping_out){
                         if(bounds_sends>=2&&bounds_clock-bounds_last_send<180){online_bounds_held=true;
                             std::cout<<"ONLINE_BOUNDARY tick "<<lab.ticks()<<": still outside "<<online_bounds_name<<" after its last breadcrumb; not sent back until inside\n";}
-                        else{so.state_69=border_teleport=true;bounds_sends=bounds_clock-bounds_last_send<180?bounds_sends+1:1;bounds_last_send=bounds_clock;
+                        else{so.state_69=border_teleport=true;online_bounds_sent=demo_ticking;bounds_sends=bounds_clock-bounds_last_send<180?bounds_sends+1:1;bounds_last_send=bounds_clock;
                             std::cout<<"ONLINE_BOUNDARY tick "<<lab.ticks()<<": outside "<<online_bounds_name<<" at "<<f(lab.body()[4])<<','<<f(lab.body()[6])<<": back to the last breadcrumb\n";}}
                 }
                 if(so.state_69&&!border_teleport&&!wipeout_teleport_pending&&!wipeout_wiping_out){physics_respawn_active=true;physics_respawn_teleporting=false;physics_respawn_ticks=0;
@@ -17283,7 +17285,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             // ==== demo files v2: round events ==== what the tick starts with (the wipeout reads the round's limit before the round
             // steps; the play area is the frame's)
             DemoRound round_now;round_now.bail_limit=demo_round_bail_text(wipeout?wipeout->turn_bail_limit:std::optional<float>{});
-            round_now.bounds=online_bounds_active?online_bounds_name:std::string();
+            round_now.bounds=online_bounds_active?online_bounds_name:std::string();round_now.bounds_wait=online_bounds_active&&online_bounds_wait;
             if(std::exchange(demo_start_unnoted,false)){ // ==== demo start ==== (before the tick: a round's teleport is the next tick's)
                 for(const auto& [id,rows]:demo_props_now()){auto& noted=demo_props_noted[id];float off=0.f;
                     for(std::size_t line=0;line<4;++line)for(std::size_t k=0;k<3;++k)off=std::max(off,std::fabs(rows[line][k]-noted[line][k]));
@@ -17291,6 +17293,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     noted=rows;history.note(replay::demo::Note{demo_tick,"start_prop",demo_prop_place(id,rows,' ')});}
                 history.note(replay::demo::Note{demo_tick,"start","2"});}
             demo_ticking=true;run();demo_ticking=false;
+            if(std::exchange(online_bounds_sent,false)){ // the edge sent him back on this tick (a mark for who reads the file; a playback works it out again)
+                char at[48];std::snprintf(at,sizeof at,"%.2f %.2f",static_cast<double>(f(lab.body()[4])),static_cast<double>(f(lab.body()[6])));
+                history.note(replay::demo::Note{demo_tick,"sent_back",at});std::cout<<"DEMO round event tick "<<demo_tick<<": sent_back "<<at<<'\n';}
             round_now.hold=demo_round_tick_hold;round_now.set=demo_round_tick_set;round_now.hulls=demo_round_tick_hulls; // what it ran with
             round_now.online=online_play::Session::instance().in_game(); // (the frame's: the props' census after the tick reads the same)
             round_now.online_physics=lab.online(); // ==== online physics ==== what the tick ran with
@@ -17312,6 +17317,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 if(round_now.bail_limit!=demo_round_noted.bail_limit)note("bail_limit",round_now.bail_limit);
                 if(round_now.set!=demo_round_noted.set||round_now.hulls!=demo_round_noted.hulls)note("round_set",round_now.set.empty()&&round_now.hulls.empty()?"-":round_now.set+"|"+round_now.hulls);
                 if(round_now.bounds!=demo_round_noted.bounds)note("bounds",round_now.bounds.empty()?"-":round_now.bounds);
+                if(round_now.bounds_wait!=demo_round_noted.bounds_wait)note("bounds_wait",round_now.bounds_wait?"1":"0");
                 if(round_now.rules!=demo_round_noted.rules&&!round_now.rules.empty())note("score_rules",round_now.rules);
                 if(round_now.spot!=demo_round_noted.spot)note("spot",round_now.spot.empty()?"-":round_now.spot);
                 demo_round_noted=round_now;}
@@ -17343,7 +17349,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 if(demo_round_play.bail_limit!="-")limit=replay::demo::from_bits(static_cast<std::uint32_t>(std::stoul(demo_round_play.bail_limit,nullptr,16)));
                 if(limit!=wipeout->turn_bail_limit){wipeout->turn_bail_limit=limit;std::cout<<"DEMO round wipeout limit "<<(limit?std::to_string(*limit)+" s":std::string("off"))<<'\n';}}
             if(demo_round_play.bounds!=online_bounds_name)online_bounds_load(demo_round_play.bounds);
-            online_bounds_active=!online_bounds.empty()&&!demo_round_play.bounds.empty()&&lab.skater();
+            online_bounds_active=!online_bounds.empty()&&!demo_round_play.bounds.empty()&&lab.skater();online_bounds_wait=demo_round_play.bounds_wait;
             if(respawn){respawn->bounds=online_bounds_active?&online_bounds:nullptr;respawn->play_bounds=online_bounds_active;}
         };
         // ==== demo seals ==== the played file's seal (demo_file.hpp "seals"): one that does not match makes the demo not verifiable,
@@ -17386,6 +17392,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         demo_round_play.set=n.value=="-"?std::string():n.value.substr(0,bar);
                         demo_round_play.hulls=n.value=="-"||bar==std::string::npos?std::string():n.value.substr(bar+1);}
                     else if(n.kind=="bounds")demo_round_play.bounds=n.value=="-"?std::string():n.value;
+                    else if(n.kind=="bounds_wait")demo_round_play.bounds_wait=n.value=="1";
                     else if(n.kind=="score_rules")demo_round_play.rules=n.value;
                     else if(n.kind=="spot"){demo_round_play.spot=n.value=="-"?std::string():n.value;continue;} // (a label: nothing to do)
                     else continue; // a newer build's kind (and the HUD's, put on by the frame: demo_hud.hpp)
@@ -26846,9 +26853,10 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         else if(!online_host&&!online.round_busy())online_roam_hold=false; // back in free skate, or switched off: the area as ever
                         else if(online_host&&online_host->running()&&lab.skater()&&online_bounds.is_position_ok(f(lab.body()[4]),f(lab.body()[6]),0.f))online_roam_hold=false;
                         if(respawn){respawn->bounds=online_bounds_active?&online_bounds:nullptr;respawn->play_bounds=in_party;}
+                        online_bounds_wait=in_party;
                     }
                     online_bounds_static=0.f;
-                    if(online_bounds_active&&!(online_bounds_held&&party&&party->running())){const auto& online_bb=lab.body();
+                    if(online_bounds_active&&!(online_bounds_held&&online_bounds_wait)){const auto& online_bb=lab.body();
                         if(const auto online_amount=online_bounds.warning_amount(f(online_bb[4]),f(online_bb[6])))online_bounds_static=*online_amount;}
                 }
                 if(menu)menu->replay_editor().recorder.stamp(demo_tick?demo_tick-1:0); // ==== demo player ==== the history tick this frame shows (a clip's track)
