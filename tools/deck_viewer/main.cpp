@@ -389,6 +389,19 @@ using namespace skate3;
 using namespace skate3::render;
 using namespace skate3::research;
 namespace gs = skate3::viewer::graph_skater;
+// ==== plugins ==== a pop for the plugins (S3PluginSkater): the velocity it launched the board with, and how much of that the left stick
+// gave: 82D93618 once more with the stick as it was read and once with it at rest (a pure function of its inputs; nothing of the pop
+// itself changes). Not `jump` less the second: the Realistic Mod has scaled `jump` by then.
+static void plugin_jump(const GroundJumpInputs& in,const GroundJumpWords& jump){
+    auto& s=viewer::plugins::skater();
+    for(unsigned k=0;k<3;++k){s.jump_velocity[k]=std::bit_cast<float>(jump[k]);s.jump_push[k]=0.f;}
+#if defined(SKATE3_HAS_GROUND_JUMP)
+    auto rest=in;rest.processed[2628/4]=rest.processed[2632/4]=0u;
+    const auto ops=reference_joint_build_candidate();
+    const auto with=ground_jump_candidate(in,ops),without=ground_jump_candidate(rest,ops);
+    for(unsigned k=0;k<3;++k)s.jump_push[k]=std::bit_cast<float>(with[k])-std::bit_cast<float>(without[k]);
+#endif
+}
 // ==== trick analyzer ==== 82693EA0's slot test: does the recorded right-stick pattern `gesture` (its FastString<36> name, exact,
 // 82699810's equal_range) map in any of the 7 GestureTrickMapping groups (82BA07F0: +11352, +0, +1892 .. +9460) to the begun trick
 // (the normal or the mirrored name, compared as hashes of the lowercase names with the native identifier's)?
@@ -12122,7 +12135,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     if(ground_jump_active(jump)){
                         audio_launch_velocity=std::abs(f(jump[1]));
                         ground_animation_launched=true;ground_animation_jump=rf::V4{f(jump[0]),f(jump[1]),f(jump[2]),f(jump[3])};
-                        launch_tick=lab.ticks();++launches;launch_y=air_max_y=f(deck[5]);if(!plugin_mods.empty())for(unsigned k=0;k<3;++k)viewer::plugins::skater().jump_velocity[k]=f(jump[k]); // ==== plugins ==== what the pop launched the board with
+                        launch_tick=lab.ticks();++launches;launch_y=air_max_y=f(deck[5]);if(!plugin_mods.empty())plugin_jump(in,jump); // ==== plugins ==== what the pop launched the board with
                         std::cout<<"GRAPH_SKATER pop at tick "<<lab.ticks()<<": strength "<<out.jump.jump_strength<<" velocity y "<<f(jump[1])<<" m/s; COM height "<<rf::dot3(rf::sub(rf::V4{f(com592[0]),f(com592[1]),f(com592[2]),0.f},g480),processed_up_544)
                                  <<" m above the ground (animation COM "<<rf::dot3(rf::sub(rf::transform_point(roots.animation_to_world,rf::V4{f(out.com[0]),f(out.com[1]),f(out.com[2]),1.f}),g480),processed_up_544)
                                  <<" m, deck "<<rf::dot3(rf::sub(rf::V4{f(deck[4]),f(deck[5]),f(deck[6]),0.f},g480),processed_up_544)<<" m) ("<<out.tree<<")\n";
@@ -13112,7 +13125,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 in.processed[2628/4]=std::bit_cast<std::uint32_t>(out.jump.jump_control_x);in.processed[2632/4]=std::bit_cast<std::uint32_t>(out.jump.jump_control_z); // ==== pulldowns ==== jump controls (82BDC5B0..C620)
                 in.processed[2648/4]=deck[37];in.processed[2656/4]=std::bit_cast<std::uint32_t>(surface_speed_2656(out));
                 const auto jump=lab.launch_jump(in);
-                if(ground_jump_active(jump)){audio_launch_velocity=std::abs(f(jump[1]));lab.enter_air();air=Air::air;launch_tick=lab.ticks();++launches;launch_y=air_max_y=f(deck[5]);if(!plugin_mods.empty())for(unsigned k=0;k<3;++k)viewer::plugins::skater().jump_velocity[k]=f(jump[k]); // ==== plugins ==== what the pop launched the board with
+                if(ground_jump_active(jump)){audio_launch_velocity=std::abs(f(jump[1]));lab.enter_air();air=Air::air;launch_tick=lab.ticks();++launches;launch_y=air_max_y=f(deck[5]);if(!plugin_mods.empty())plugin_jump(in,jump); // ==== plugins ==== what the pop launched the board with
                     std::cout<<"GRAPH_SKATER pop at tick "<<lab.ticks()<<": strength "<<out.jump.jump_strength<<" velocity y "<<f(jump[1])<<" m/s; COM height "<<f(com592[1])-f(deck[5])<<" m ("<<out.tree<<")\n";}
                 else std::cout<<"GRAPH_SKATER jump attribute at tick "<<lab.ticks()<<" did not launch (82D93618 inactive)\n";
             }

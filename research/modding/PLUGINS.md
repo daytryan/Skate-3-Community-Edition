@@ -91,8 +91,10 @@ with the header grown, a rebuilt Bhop.sce would refuse older games and need a ne
   the last PrepareJump and a count of those, a count of pops, the board's velocity and the way he faces on it (deck Z x the control sign
   2620, the direction 82D93618 pushes along). `jump_velocity` (2026-12-27; at the struct's end, so an older plugin's shorter
   struct still fills): the velocity the last pop launched the board with, the game's own (what 82D93618 returned and the launch set, written
-  where `jumps` counts it). A mod that wants to know what a pop gave reads this: the board's own velocity is no use for it in the air, a
-  trick throws the board about under him (2.7 .. 7.2 m/s over one kickflip at a steady 4.8).
+  where `jumps` counts it): the board's own velocity is no use in the air, a trick throws the board about under him (2.7 .. 7.2 m/s over
+  one kickflip at a steady 4.8). `jump_push` (after it): what the left stick gave of that, 82D93618 run again on the same inputs with the
+  stick at rest and taken away (pure, nothing of the pop changes). A mod that wants to know what a pop's stick gave reads this one:
+  the launch against the speed before it also counts the hill, a bump or a wall (a perfect pop up a bank read -2.8 m/s that way).
 - `draw(...)`: triangles in flat colours and lines of text for this frame, in the HUD's units (x 0..1280 the middle 16:9, y 0..720),
   copied and checked (whole triangles, finite, at most 30000 corners and 64 lines); one call a frame. Drawn right after the On Screen Help
   overlays, under the same rules (pause_menu_host.hpp render_plugin_drawings: not with the HUD off, a menu, a cutscene, a replay or a demo

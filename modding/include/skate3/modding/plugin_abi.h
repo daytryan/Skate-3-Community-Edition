@@ -77,6 +77,7 @@ typedef struct S3PluginSkater {
     float velocity[3];       /* the board's, metres a second */
     float facing[3];         /* unit: the way he faces on the board (a pop pushes along it for a stick held forward) */
     float jump_velocity[3];  /* the velocity the last of those pops launched the board with (the game's own, set as `jumps` counts it) */
+    float jump_push[3];      /* of that, what the left stick gave: the same pop less the one a stick at rest would have got */
 } S3PluginSkater;
 
 typedef struct S3PluginHostHud {
