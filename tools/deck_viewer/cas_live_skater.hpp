@@ -448,6 +448,16 @@ public:
             return true;
         } catch (const std::exception& e) { std::cout << "CAS save failed: " << e.what() << '\n'; return false; }
     }
+    // The surface of all its triangles in m2 (17 real skaters: 4.3 at most). Another player's with many times that is drawn over itself.
+    static double surface(const assets::SkaterModel& m) {
+        double out = 0;
+        for (std::size_t t = 0; t + 2 < m.indices.size(); t += 3) {
+            const float *a = m.vertices[m.indices[t]].position, *b = m.vertices[m.indices[t + 1]].position, *c = m.vertices[m.indices[t + 2]].position;
+            const double u[3]{double(b[0]) - a[0], double(b[1]) - a[1], double(b[2]) - a[2]}, v[3]{double(c[0]) - a[0], double(c[1]) - a[1], double(c[2]) - a[2]};
+            out += .5 * std::hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
+        }
+        return out;
+    }
     // ==== moving grip ==== (user 2026-12-13: "after loading into a game after setting your griptape to a gif it doesnt actually start
     // updating, until youve actually gone into edit skater and back out") a skater played from its cached build has its grip's painted
     // video named in its maps, but only a build registers that name's painter (grip_map): this registers it without building the rest.

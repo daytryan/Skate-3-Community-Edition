@@ -129,7 +129,7 @@ inline std::optional<items::Item::Shape> encode_shape(const std::filesystem::pat
     // a joint name the wire cannot carry is none of the game's (theirs are letters and digits): it stays a joint no game joint matches
     for (std::size_t j = 0; j < m.joints.size(); ++j) s.joints.push_back(fine(m.joints[j]) ? m.joints[j] : "unknown_" + std::to_string(j));
     const auto finite_within = [](float v, float limit) { return std::isfinite(v) && v >= -limit && v <= limit; };
-    for (const auto& p : m.positions) for (float c : p) if (!finite_within(c, 8.f)) { why = "its mesh " + file.filename().string() + " reaches past 8 m"; return std::nullopt; }
+    for (const auto& p : m.positions) for (float c : p) if (!finite_within(c, items::MAX_REACH)) { why = "its mesh " + file.filename().string() + " reaches past 2.5 m"; return std::nullopt; }
     for (const auto& t : m.uvs) for (float c : t) if (!finite_within(c, 64.f)) { why = "its mesh " + file.filename().string() + " has UVs past 64"; return std::nullopt; }
     s.positions = m.positions;
     s.uvs = m.uvs;
@@ -492,7 +492,7 @@ inline std::optional<std::vector<std::pair<std::uint64_t, net::Bytes>>> make_cha
                     auto [it, fresh] = point.emplace(std::pair{tris[t].first, v}, static_cast<std::uint32_t>(s.positions.size()));
                     if (fresh) {
                         if (s.positions.size() >= items::MAX_VERTICES) { why = "a material has more than 65535 points in one part"; return std::nullopt; }
-                        for (const float x : prim.positions[v]) if (!(std::abs(x) <= 8.f)) { why = "it reaches past 8 m"; return std::nullopt; }
+                        for (const float x : prim.positions[v]) if (!(std::abs(x) <= items::MAX_REACH)) { why = "it reaches past 2.5 m"; return std::nullopt; }
                         for (const float x : prim.uvs[v]) if (!(std::abs(x) <= 64.f)) { why = "it has UVs past 64"; return std::nullopt; }
                         s.positions.push_back(prim.positions[v]);
                         s.normals.push_back(prim.has_normals ? prim.normals[v] : std::array<float, 3>{0, 0, 0});

@@ -25714,6 +25714,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                                         if(model==online_pro||!skate3::io::exists(model))throw std::runtime_error("no build of "+online_pro.stem().string());
                                         from_file(model);out.shown=online_key;out.what="pro "+online_pro.stem().string()+(out.board?" + his own board":"");}
                                 }catch(const std::exception& e){out.error=e.what();out.model.reset();out.maps.clear();}
+                                if(out.model&&viewer::host::CasLiveSkater::surface(*out.model)>40.){out.error="many times a skater's surface";out.model.reset();out.maps.clear();}
                                 if(!out.model)try{ // the stock skater: the look is the stock one, was refused, or did not build
                                     from_file(freeplay_row_model("player",{}));out.shown="default";out.what=out.what.empty()&&out.error.empty()&&online_key=="default"?"stock skater":"stock skater (in place of its look)";
                                 }catch(const std::exception& e){out.error+=(out.error.empty()?"":"; ")+std::string("stock skater: ")+e.what();out.model.reset();}

@@ -1468,7 +1468,20 @@ void custom_items() {
     { auto i = test_item(false); i.textures[0].role = Item::Normal; refused(i, "no image"); }
     { auto i = test_item(true); i.flags |= Item::WearStyle; i.meshes[0].role = Item::SkinMesh; refused(i, "wear style without its mesh"); }
     { auto i = test_item(true); i.meshes[0].positions[1][0] = INFINITY; refused(i, "infinite position"); }
-    { auto i = test_item(true); i.meshes[0].positions[1][1] = 9.f; refused(i, "position past 8"); }
+    { auto i = test_item(true); i.meshes[0].positions[1][1] = 3.f; refused(i, "position past 2.5"); }
+    { // the same 8 m2 triangle three times over, and hundreds of thin ones across the whole skater; two large ones are fine (a cape)
+        auto i = test_item(true);
+        auto& m = i.meshes[0];
+        m.positions = {{-2.f, -2.f, 0.f}, {2.f, -2.f, 0.f}, {0.f, 2.f, 0.f}, {0.f, 2.f, 0.01f}};
+        m.indices = {0, 1, 2, 0, 1, 3};
+        check(items::decode_item(items::encode_item(i)) == i, "a mesh of 16 m2");
+        m.indices = {0, 1, 2, 0, 1, 2, 0, 1, 2};
+        refused(i, "surface past 20 m2");
+        m.positions = {{-1.f, -1.f, -1.f}, {1.f, 1.f, 1.f}, {1.f, 1.f, 1.001f}, {0.f, 0.f, 0.f}};
+        m.indices.clear();
+        for (int k = 0; k < 400; ++k) m.indices.insert(m.indices.end(), {0, 1, 2});
+        refused(i, "triangles through too many cubes");
+    }
     { auto i = test_item(true); i.meshes[0].normals[0][2] = 3.f; refused(i, "normal past 2"); }
     { auto i = test_item(true); i.meshes[0].uvs[0][0] = 100.f; refused(i, "uv past 64"); }
     { auto i = test_item(true); i.meshes[0].joint_index[2][0] = 2; refused(i, "joint index past the joints"); }

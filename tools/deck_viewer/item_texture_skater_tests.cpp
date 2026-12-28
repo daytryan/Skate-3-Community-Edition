@@ -193,6 +193,7 @@ int main(int argc, char** argv) try {
     check(look.morphs.fat == 2.f && look.morphs.thin == -1.f && look.tints.at("Pants")[0] == most && look.tints.at("Pants")[1] == blue, "its shape and colours within bounds");
     const auto crowded = build(wild);
     check(crowded.model.vertices.size() == before.model.vertices.size() && charts(crowded) == 2, "and its skater is built");
+    check(CasLiveSkater::surface(before.model) > 1 && CasLiveSkater::surface(before.model) < 5, "a skater's surface in square metres");
     fs::current_path(home);
     fs::remove_all(dir, ec);
     std::cout << (failures ? "FAILED\n" : "ALL PASSED\n");
