@@ -155,8 +155,12 @@ public:
         Adpcm left, right;
         for (std::size_t i = 0; i < codes.size(); ++i) { t.ring_[i * 2] = left.decode(codes[i] & 15u); t.ring_[i * 2 + 1] = right.decode(codes[i] >> 4u); }
         t.hi_ = static_cast<std::int64_t>(frames);
+        for (const int v : t.ring_) t.loudest_ = (std::max)(t.loudest_, std::abs(v));
         return t;
     }
+    // The most a slider at `sfx` allows a file's sound: its loudest sample comes out at the slider's own level, whatever slider the file says it
+    // was made at. (Recorded rides: 0.69 of their slider at most, so it is not in their way.)
+    float most(float sfx) const { return loudest_ ? sfx * 32768.f / static_cast<float>(loudest_) : 8.f; }
     // The clock at a (fractional) history tick, between the marks; none outside them.
     std::optional<double> clock_at(double tick) const {
         if (marks_.empty() || tick < static_cast<double>(marks_.front().tick) || tick > static_cast<double>(marks_.back().tick)) return std::nullopt;
@@ -230,6 +234,7 @@ private:
     std::size_t span_;
     std::vector<std::int16_t> ring_; // stereo frames, clock frame p at p % span_
     std::int64_t hi_{};              // the clock frame after the last one written
+    int loudest_{};                  // of a file's samples (load); 0: this game's own recording
     std::deque<Mark> marks_;
     std::unordered_map<const void*, Stream> streams_;
     std::optional<double> last_mark_;
@@ -330,7 +335,7 @@ private:
         const auto here = shown().smooth_at(tick);
         const auto around = shown().around(tick);
         if (!here || !(speed > 0.0) || around.pace <= 0.8 || around.pace >= 1.25) return std::nullopt;
-        return Place{here->at, here->per_tick * 60.0 / ReplaySoundTrack::kRate * speed, around.sfx > 0.f ? (std::min)(sfx / around.sfx, 8.f) : 1.f};
+        return Place{here->at, here->per_tick * 60.0 / ReplaySoundTrack::kRate * speed, (std::min)(around.sfx > 0.f ? (std::min)(sfx / around.sfx, 8.f) : 1.f, shown().most(sfx))};
     }
     double seconds() const { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0_).count(); }
 };

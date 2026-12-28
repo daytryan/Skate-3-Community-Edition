@@ -225,6 +225,17 @@ int main() {
             audio::full_volume(same, 0.f);
             expect(same == std::vector<std::int16_t>{200, -200, 20000, -20000}, "a slider at 100 % or 0 changes nothing");
         }
+        { // a file as loud as samples go that says it was made at a slider of 1 %: at the player's 5 % it plays at 5 %
+            audio::ReplaySoundTrack loudest(48000u * 2u);
+            const std::vector<std::int16_t> full(48000u * 2u, 32767);
+            loudest.append(full.data(), full.size() / 2);
+            for (std::uint64_t t = 0; t <= 60; ++t) loudest.mark_at(t, static_cast<double>(t) * 800.0, 0.01f);
+            std::stringstream sent(std::ios::in | std::ios::out | std::ios::binary);
+            loudest.save(sent);
+            sound.set_loaded(audio::ReplaySoundTrack::load(sent));
+            std::int16_t heard[2]{};
+            expect(sound.between(20.0, 21.0, 0.05f, heard, 1) && std::abs(heard[0] - 1638) <= 1, "a file's sound is never above the player's own slider (got " + std::to_string(heard[0]) + " of 1638)");
+        }
         std::int16_t none[4]{1, 1, 1, 1};
         expect(!sound.between(5000.0, 5001.0, 1.f, none, 2) && none[0] == 0 && none[3] == 0, "outside the recording an export is silent, and says so");
         sound.set_loaded(std::nullopt);

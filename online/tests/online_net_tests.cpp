@@ -443,6 +443,23 @@ void transport() {
     check(!broken, "datagrams open");
     check(received == messages && a.unacknowledged() == 0, "reliable messages arrive once, in order, under loss");
 
+    {   // a message longer than any this game knows: left out, and the connection goes on with the ones after it
+        Endpoint from(3, Session(one, two), start), to(3, Session(two, one), start);
+        const Bytes before(500, 1), after(3000, 2);
+        from.send_reliable(before);
+        from.send_reliable(Bytes(MAX_RECIPE * 2, 9));
+        from.send_reliable(after);
+        std::vector<Bytes> came;
+        bool stays = true;
+        for (int step = 0; step < 2000 && (came.size() < 2 || from.unacknowledged()); ++step) {
+            const TimePoint now = start + std::chrono::milliseconds(step * 10);
+            for (const Bytes& datagram : from.poll(now)) stays = stays && to.receive_datagram(datagram, now) == Endpoint::Receive::Taken;
+            for (const Bytes& datagram : to.poll(now)) stays = stays && from.receive_datagram(datagram, now) == Endpoint::Receive::Taken;
+            while (auto message = to.take_reliable()) came.push_back(std::move(*message));
+        }
+        check(stays && came == std::vector<Bytes>{before, after}, "a message longer than any is left out, the ones around it arrive");
+    }
+
     Endpoint c(1, Session(one, two), start);
     Endpoint d(1, Session(two, one), start);
     for (std::uint8_t i = 0; i < 20; ++i) check(c.send_unreliable(Bytes(200, i)), "an unreliable message queues");
@@ -1362,10 +1379,13 @@ void audio_records() {
     check(unflatten(floats, words) == record, "audio record round trip");
     check(!unflatten(std::vector<float>(floats.begin(), floats.begin() + 10), words), "a short audio record is refused");
     check(!unflatten(floats, std::vector<std::uint32_t>(words.begin(), words.begin() + 3)), "an audio record without its words is refused");
-    const std::array<float, 3> root{100.f, -40.f, 900.f};
+    const std::array<float, 3> root{2.f, -1.f, 4.f};
     const auto relative = relative_to_root(record, root);
-    check(relative.wheel_pos[3] == Lanes{-104.f, 45.5f, -894.f, 1.f}, "audio record positions about the root");
+    check(relative.wheel_pos[3] == Lanes{-6.f, 6.5f, 2.f, 1.f}, "audio record positions about the root");
     check(at_root(relative, root) == record, "audio record positions back at the root");
+    SkaterAudioRecord elsewhere = relative;
+    elsewhere.deck_position = {0.f, 0.f, -900.f, 1.f};
+    check(at_root(elsewhere, root).deck_position == Lanes{2.f, -1.f, -6.f, 1.f}, "a board said to be 900 m from its skater is heard 10 m from them");
     // This port's own flag (the board dark side up) rides in the top bit of the last flag word: the layout's counts stay Skate
     // 2's, every flag Skate 2 reads is untouched, and a record without the bit (a Skate 2 game's) reads it false.
     SkaterAudioRecord dark = record;
