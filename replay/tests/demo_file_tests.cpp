@@ -46,6 +46,18 @@ int main() {
         header.set("stance", "goofy"); // a key set twice keeps its place and the last value
         header.profile = "select\tArm\te58daa03f74c4aa1\t000053f903e38817\nscalar\ttruck\t0.7\nmale\t1\n";
 
+        // a demo can come from anybody: its map is a name in the maps folder
+        for (const auto& [name, single] : {std::pair<std::string, bool>{"University.skate", true}, {"Zen Plaza.s3map", true}, {"..map", true}, {"\\\\server\\share\\x.s3map", false},
+                                           {"//server/x.blend", false}, {"..\\x.s3map", false}, {"C:x.s3map", false}, {"..", false}, {".. .", false}, {"", false}})
+            check(skate3::io::single_name(name) == single, "a map's name: \"" + name + "\"");
+        for (const auto& [path, away] : {std::pair<std::string, bool>{"\\\\server\\share\\a.hdr", true}, {"//server/a.hdr", true}, {"/\\server\\a.hdr", true}, {"\\\\?\\UNC\\server\\a.hdr", true},
+                                         {"\\\\.\\pipe\\a", true}, {"\\??\\UNC\\server\\a.hdr", true}, {"\\\\?\\C:\\skies\\a.hdr", false}, {"C:\\skies\\a.hdr", false}, {"/skies/a.hdr", false}, {"a.hdr", false}, {"", false}})
+            check(skate3::io::on_another_pc(path) == away && skate3::io::on_another_pc(std::wstring(path.begin(), path.end())) == away, "on another PC: \"" + path + "\"");
+        for (const std::string map : {"\\\\server\\share\\x.s3map", "../x.skate"}) {
+            std::ofstream(dir / "elsewhere.s3demo", std::ios::binary) << "S3DEMO 1\nbuild 1\nmap " << map << "\nphysics easy\nticks\n";
+            check(throws(dir / "elsewhere.s3demo"), "a demo with a map elsewhere is refused");
+        }
+
         std::vector<demo::Row> rows;
         const demo::Basis a{{{1.f, 0.f, 0.f}, {0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}}};
         const demo::Basis b{{{0.70710678f, 0.f, -0.70710678f}, {1e-9f, 0.99999994f, -0.f}, {0.70710678f, 3.4e-38f, 0.70710678f}}};

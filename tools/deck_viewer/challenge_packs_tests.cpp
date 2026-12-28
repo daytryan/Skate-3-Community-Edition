@@ -76,6 +76,10 @@ int main(int argc, char** argv) {
               "area: \"anywhere\" is wider than any world, [x, y, z] its half sizes, none the 16 x 12 x 16 m box");
         check(by["cc_untitled_group"]->group == "Pack" && by["cc_untitled_group"]->title == "untitled_group",
               "a group without a title is listed under the pack's name; a challenge without a title by its id");
+        std::vector<std::string> elsewhere;
+        check(cp::parse(R"({"format": 1, "groups": [{"challenges": [{"id": "a", "world": "\\\\server\\share\\x", "start": {"position": [0, 0, 0]}},
+            {"id": "b", "world": "../x", "start": {"position": [0, 0, 0]}}]}]})", "P", elsewhere).empty() && elsewhere.size() == 2,
+              "a world that is a path elsewhere is left out");
         std::vector<std::string> bad;
         check(cp::parse("{\"format\": 2, \"groups\": []}", "P", bad).empty() && bad.size() == 1 && cp::parse("not json", "P", bad).empty() && bad.size() == 2,
               "another format, or a file that is not JSON, gives nothing and says why");

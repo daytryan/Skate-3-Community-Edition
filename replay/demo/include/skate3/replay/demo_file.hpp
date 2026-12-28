@@ -62,6 +62,7 @@
 // brake), the camera basis only on a tick that read it (the off-board and bail stick remap), the checksum only where kept
 // (demo_file.cpp encode_rows). Version 1 files (text ticks) are still read.
 #include "skate3/io/long_path.hpp"
+#include "skate3/io/plain_name.hpp"
 #include <array>
 #include <bit>
 #include <cstdint>
@@ -366,7 +367,10 @@ inline File read(const std::filesystem::path& path, bool header_only = false) {
         else if (key == "thumb") file.header.thumb = from_hex(value);
         else if (key == "owner") file.header.owner = from_hex(value);
         else if (key == "build") file.header.build = value;
-        else if (key == "map") file.header.map = value;
+        else if (key == "map") {
+            if (!skate3::io::single_name(value)) fail(number, "its map is not a map's name");
+            file.header.map = value;
+        }
         else if (key == "physics") file.header.physics = value;
         else if (key == "living_world") file.header.living_world = value == "1";
         else if (key == "spawn") file.header.spawn = value;

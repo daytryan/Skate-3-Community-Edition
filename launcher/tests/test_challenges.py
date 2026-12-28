@@ -54,10 +54,11 @@ def test_entries_the_game_cannot_play_are_warnings() -> None:
         {"id": "car_park", "world": "w", "start": {"position": [0, 0, 0]}},
         {"id": "race", "type": "race", "world": "w", "start": {"position": [0, 0, 0]}},
         {"id": "nowhere", "start": {"position": [0, 0, 0]}},
+        {"id": "elsewhere", "world": "//server/w", "start": {"position": [0, 0, 0]}},
         {"id": "no_start", "world": "w"}]}]}
     result = count_challenges(doc)
     assert result.challenges == 2 and result.groups == 1 and result.worlds == ("DIST_University", "SanVanelona")
-    assert len(result.warnings) == 5 and all("leaves it out" in w for w in result.warnings)
+    assert len(result.warnings) == 6 and all("leaves it out" in w for w in result.warnings)
     assert any("nothing" in w or "no challenge" in w for w in count_challenges({"format": 1, "groups": []}).warnings)
 
 

@@ -2576,6 +2576,7 @@ static std::filesystem::path default_skater_model(){
 static std::optional<std::filesystem::path> build_default_skater(const std::optional<std::filesystem::path>& game_big_dir); // (below)
 static std::filesystem::path freeplay_row_model(const std::string& recipe,const std::filesystem::path& career_character){
     if(recipe=="player")return !career_character.empty()?career_character:default_skater_model();
+    if(!skate3::io::single_name(recipe))return {}; // (a party's players out of a demo)
     const auto pros_f=std::filesystem::path("private/npcs/pros_f")/(recipe+".s3skater"),pros=std::filesystem::path("private/npcs/pros")/(recipe+".s3skater");
     return !skate3::io::exists(pros_f)&&skate3::io::exists(pros)?pros:pros_f;
 }
@@ -28941,7 +28942,22 @@ static int pack_map_command(int argc,char** argv){
     }catch(const std::exception& e){std::cout<<"S3PACK ERROR: "<<e.what()<<'\n'<<std::flush;return 1;}
 }
 
+// ==== shared files ==== the arguments as Windows splits them, then each as this PC's plain text. The C runtime turns the whole line to plain
+// text first, where a letter that only looks like a quote mark becomes one: the name of a file dropped on the exe was read as options.
+static std::vector<std::string> plain_arguments(){
+    std::vector<std::string> out;int n=0;const LPWSTR* wide=CommandLineToArgvW(GetCommandLineW(),&n);
+    const DWORD exact=GetACP()==CP_UTF8||GetACP()==54936?0:WC_NO_BEST_FIT_CHARS; // (those two pages hold every letter and know no such flag)
+    for(int i=0;wide&&i<n;++i){
+        std::string a(static_cast<std::size_t>(std::max(1,WideCharToMultiByte(CP_ACP,exact,wide[i],-1,nullptr,0,nullptr,nullptr))),'\0');
+        WideCharToMultiByte(CP_ACP,exact,wide[i],-1,a.data(),static_cast<int>(a.size()),nullptr,nullptr);
+        a.pop_back();out.push_back(std::move(a)); // (its closing zero)
+    }
+    LocalFree(const_cast<LPWSTR*>(wide));return out;
+}
+
 int main(int argc,char** argv){
+    auto given=plain_arguments();std::vector<char*> given_argv;for(auto& a:given)given_argv.push_back(a.data());
+    if(!given.empty()){argc=static_cast<int>(given.size());given_argv.push_back(nullptr);argv=given_argv.data();}
     skate3::viewer::set_map_pack_key(skate3::online::map_pack_secret()); // ==== map packs ==== the key packs are sealed and opened with
     skate3::replay::demo::set_seal_key(skate3::online::demo_seal_secret()); // ==== demo seals ==== the key demos are sealed and checked with
     if(argc>=3&&std::string_view(argv[1])=="--pack-map")return pack_map_command(argc,argv);
