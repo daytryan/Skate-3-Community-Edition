@@ -105,6 +105,8 @@ void test_help_mods() {
     tables.categories.push_back({"Learn", "##Learn", "learn"});
     tables.items.push_back({"OnScreenHelp", "##On Screen Help", "help", "##", 4});
     tables.modes.push_back({"FreePlay", "##Free Play", 1, {{"Learn", {"OnScreenHelp"}}}});
+    tables.items.push_back({"TrickGuide", "##Trick Guide", "guide", "##", -1});
+    tables.modes.push_back({"#Party Play", "##Party Play", 1, {{"Learn", {"TrickGuide"}}}});
     tables.sub_option_labels.resize(5);
     tables.sub_option_helpers.resize(5);
     tables.sub_option_labels[4] = {"##Trick Analyzer On", "##Manual Meter On", "", "", "", ""};
@@ -119,6 +121,15 @@ void test_help_mods() {
     require(model.move_sub_option(-1) && model.sub_option() == 2 && model.option_helper_description() == u"Turn the Example Help off", "up from the first line wraps to the mod's");
     model.facts.help_mods.resize(9, {"x", "X", false});
     require(model.num_sub_options() == 5 && !model.help_mod(5), "no more lines than the menu's picker holds");
+    // "#Party Play": TU3's Learn column is the Trick Guide alone; with a mod that has a line, On Screen Help is under it
+    CrossbarMenuModel party(tables, nullptr, "#Party Play");
+    require(party.num_options(0) == 1, "#Party Play without mods: the Trick Guide alone, as TU3");
+    party.facts.help_mods = {{"example-help", "Example Help", true}};
+    require(party.num_options(0) == 2 && party.option_item(1, 0)->name == "OnScreenHelp" && party.item_enabled(1, 0), "#Party Play with a mod's line: On Screen Help under the Trick Guide");
+    party.move_option(1);
+    require(party.sub_option_kind() == 4 && party.help_mod(2) && party.sub_option_name(2) == u"Example Help Off", "and the mod's switch in it");
+    model.facts.help_mods.resize(1);
+    require(model.num_options(0) == 1, "a column that has On Screen Help keeps one");
 }
 
 void test_retail_flow() {

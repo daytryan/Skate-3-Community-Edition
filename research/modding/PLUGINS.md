@@ -100,7 +100,8 @@ with the header grown, a rebuilt Bhop.sce would refuse older games and need a ne
   overlays, under the same rules (pause_menu_host.hpp render_plugin_drawings: not with the HUD off, a menu, a cutscene, a replay or a demo
   playing). `hud_element`: the Movable HUD part it moves and sizes with.
 - info.json `"on_screen_help": true`: the mod's switch is also a line of the pause menu's Learn > On Screen Help, under the game's two
-  ("<name> On" / "<name> Off", the menu closes as for those). core_menu's list has 5 lines, so at most three mods show.
+  ("<name> On" / "<name> Off", the menu closes as for those). core_menu's list has 5 lines, so at most three mods show. Party Play's
+  Learn column has only the Trick Guide in TU3: while a mod has a line, On Screen Help is listed under it there too.
 
 With no plugin installed none of it runs.
 

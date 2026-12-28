@@ -657,6 +657,11 @@ std::vector<const CrossbarItem*> CrossbarMenuModel::rows(int menu) const {
         if (facts.mods_available && name == "GameSettings") out.push_back(&mods_item_);
     }
     if (!leave_listed) out.push_back(&leave_challenge_item_);
+    // ==== plugins ==== On Screen Help under the Trick Guide where TU3's Learn column has only that ("#Party Play"), so a mod's line can
+    // be reached there too; only while a mod has one, else the column is TU3's
+    if (!facts.help_mods.empty() && std::find(tab.items.begin(), tab.items.end(), "OnScreenHelp") == tab.items.end())
+        if (const auto guide = std::find_if(out.begin(), out.end(), [](const CrossbarItem* item) { return item->name == "TrickGuide"; }); guide != out.end())
+            if (const auto* help = tables_->item("OnScreenHelp")) out.insert(guide + 1, help);
     if (online_tab && facts.online_options && !facts.online_round) { // ==== online 0.3.6 ==== after Host Options, else above the quit rows
         const auto host = std::find_if(out.begin(), out.end(), [](const CrossbarItem* item) { return item->name == "HostOptions"; });
         const auto quit = std::find_if(out.begin(), out.end(), [](const CrossbarItem* item) { return item->name == "LeaveChallenge" || item->name == "QuitSession"; });
