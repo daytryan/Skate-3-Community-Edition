@@ -33,7 +33,8 @@ B CANCELS THE LOGO BEING PLACED IN EDIT SKATER (2026-12-28, branch `logo-cancel`
 - Checked: picked_first (114 checks: a hat's logo, own pictures, two dropped at once, the griptape, a tattoo; new and moved) and ink_menu (148). Full build
   without a warning and ctest 306 of 306 with `security-fixes-dec28` joined in (not on this branch alone). In the game (hidden): a brand logo on a tee, B: off;
   again, A: kept; moved, B: back where it was; a picture dropped on the tee and moved, B: off, back in Edit Clothing.
-- NOT checked: a real controller; decks, hats, griptape and tattoos in the game (by the tests only); the join with CE main 18de5597 is not built.
+- NOT checked: a real controller; decks, hats, griptape and tattoos in the game (by the tests only).
+- CE main fb066a06 (both joined with the belts, Chowder and the curled city): full build without a warning, ctest 308 of 308, launcher tests 374.
 - State: MERGED into CE main (user: "Merge both"), not pushed.
 
 MADE-UP FILES AND CHANGED GAMES CAN DO LESS (2026-12-28, branch `security-fixes-dec28`, CE main 18de5597 in it, worktree
@@ -70,8 +71,8 @@ MADE-UP FILES AND CHANGED GAMES CAN DO LESS (2026-12-28, branch `security-fixes-
   saving after a demo was re-run as its own game.
   Two games in one free skate on a server on this PC (this code with itself, and with an older build as guest and as host): the player who rides, flips
   and bails is drawn on every one of 6,012, 3,317 and 3,323 frames; a 1-Up is proposed, voted in and its lobby opens.
-- NOT checked: a round with other people over the internet, a real controller, the question to the host by hand, plugins of a public build in the game; the
-  join with CE main 18de5597 (several belts, Chowder, shorter Party Play videos) is not built, every check above ran on e5c99150.
+- NOT checked: a round with other people over the internet, a real controller, the question to the host by hand, plugins of a public build in the game. The checks above ran on e5c99150.
+- CE main fb066a06 (both joined with the belts, Chowder and the curled city): full build without a warning, ctest 308 of 308, launcher tests 374.
 - State: MERGED into CE main (user: "Merge both"), not pushed.
 
 THE CURLED CITY BENDS TIGHTER AND ITS TEXTURES SLIDE; THE POINTS ON THE ROOFS ARE GONE (2026-12-28, by Drifty, joined on the user's "Merge it"; side session; user: "add scrolling uvs make the map
