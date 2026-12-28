@@ -22,6 +22,26 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+EDIT SKATERS' CHANGE NAME WORKS WHILE ONLINE (2026-12-28, branch `live-name` from CE main d2defd3b, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`,
+  session "Online", a side session of the CE main session; user: "also make change name on the edit skater, make it like live update cause atm you gotta
+  disconnect from ea nation cause we got rid of the button")
+- The server takes a name at the sign-in only, on every version. So the game signs in a second time under the new name beside the old connection, joins the
+  same session, takes the host over when the player has it, then drops the old connection. No server update. research/ONLINE.md "Change Name while signed in";
+  code: tools/deck_viewer/online_play.hpp `Rename`, `Session::rename`, `rename_step`.
+- What the player sees: the new name at once; the same session, host, lobby code, place, AFK and team. The others read "<new> joined.", "<new> is now the
+  host" and "<old> left.", and the skater is gone for them for a moment (their games build it again).
+- It waits for a challenge or a tournament to end, and for leaving a full session or a private one whose code this game never had: a popup says which. It also
+  waits, without a word, while the session moves, a proposal is open, or the player is in Edit Skater's set or the Replay Editor.
+- A name the server refuses: "Nickname not permitted.", and the old name is back in config.ini and on the card (assets/src/pause_submenus.cpp: the open card
+  follows the online name). No answer: tried again a minute later.
+- Checked: full build without a warning from this change; ctest 308 of 308, none skipped. The real `online_play::Session` without the game, on local servers
+  0.3.8 and 0.3.9: twelve cases each (alone, as host, as guest, private, gone private, full, refused, two names at once, AFK, chat and a round after it, a
+  challenge under way, the server gone in the middle). A rename takes under 0.1 s there, the skater is back for the others 0.1 s after the old one went. Two
+  hidden games on the local 0.3.9: guest, then host, renamed in Edit Skaters with the menu up; same session, nobody moved, names right on the scoreboard.
+- NOT checked: the "Nickname not permitted." popup and two skaters in custom pictures in the game (the user's game was open; the rest of the refusal by the
+  tests above), the tournament's popup, a real internet connection. skate 3 cpp has no online: nothing to take over there.
+- State: committed on `live-name`, not pushed; the CE main session merges it for the next playtest (user: "make sure everything is main ... once online is done").
+
 HOTKEYS IN THE LAUNCHER: SETTINGS > GAME > HOTKEYS (2026-12-28, MERGED into CE main (user: "Merge it"), not pushed; branch `launcher-hotkeys`; worktree `.CLAUDE WORKSPACES\skate3-ce-hotkeys`; side session of the CE
   main session; user: "claude add a way to customize hotkeys in settings in the launcher")
 - Twelve keys of play, a row each: Free camera F2, Record a clip F9, Save last run F10, Online chat T, PB Leaderboard Tab, Find online games F6, Realistic Mod window F12, Controller setup
