@@ -34,7 +34,7 @@ public:
     // Reads <dir>/SKATER.P, else an Xbox package <dir>/ALIAS_SKATER (its SKATER.P is unwrapped; the port writes SKATER.P next
     // to it). Neither: the skeleton. A SKATER.P that does not decode is reported (problem()): the profile starts from
     // SKATER.P.bak, the save as the session before found it, else from the skeleton, and its first write keeps the file as
-    // SKATER.P.bad.
+    // SKATER.P.bad. One that reads by then (another program held it) stays, and this session is written to SKATER.P.port-new.
     void open(const std::filesystem::path& dir);
     bool from_file() const { return from_file_; }       // a real save was read (with a problem(): the one kept from before)
     const std::filesystem::path& path() const { return path_; }
@@ -87,7 +87,7 @@ private:
     std::filesystem::path dir_, path_;
     std::string problem_;
     bool from_file_ = false, dirty_ = false;
-    bool damaged_ = false, kept_ = false; // the file at path_ did not read; it was copied beside itself since open()
+    bool damaged_ = false, kept_ = false; // the file at path_ did not read; what the first write replaces was kept
 };
 
 } // namespace skate3::assets

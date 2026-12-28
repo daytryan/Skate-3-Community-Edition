@@ -16,6 +16,7 @@
 #include "skate3/assets/save_components.hpp"
 #include "skate3/assets/save_hooks.hpp"
 #include "skate3/assets/stfs_package.hpp"
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <cstdio>
@@ -24,7 +25,11 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
+#if defined(_WIN32)
+#include <share.h>
+#endif
 
 using namespace skate3::assets;
 
@@ -235,6 +240,41 @@ void check_damaged_save() {
     expect(session("Fay"), {"", false}, "with no save from before: a new profile");
     if (text("SKATER.P.bad") != "cut off" || text("SKATER.P.bad2") != "again") throw std::runtime_error("damaged save: a second file wrote over the first");
     expect(session("Gil"), {"Fay", true}, "and that one is read again");
+    std::filesystem::copy_file(dir / "SKATER.P", dir / "SKATER.P.port-new");
+    damage("both");
+    std::ofstream(dir / "SKATER.P.bak", std::ios::binary | std::ios::trunc) << "both";
+    expect(session("Hal"), {"Gil", false}, "the kept one does not read either: the one an older build wrote beside it");
+    std::filesystem::remove(dir / "SKATER.P.port-new");
+    damage("and gone");
+    {
+        ProfileSave save;
+        save.open(dir);
+        std::filesystem::remove(dir / "SKATER.P"); // (the player, who has read the message)
+        save.mark_dirty();
+        if (save.problem().empty() || !save.write() || !std::filesystem::exists(dir / "SKATER.P")) throw std::runtime_error("damaged save: not written after the damaged one was deleted");
+    }
+#if defined(_WIN32)
+    session("Ida");
+    session("Joe"); // (SKATER.P.bak is Ida's)
+    const auto held = [&] { return _wfsopen((dir / "SKATER.P").c_str(), L"rb", _SH_DENYRW); }; // as a virus scanner may
+    {
+        std::FILE* scanner = held();
+        std::thread done([&] { std::this_thread::sleep_for(std::chrono::milliseconds(400)); std::fclose(scanner); });
+        const auto found = session("Kim");
+        done.join();
+        expect(found, {"Joe", true}, "a file held for a moment is waited for");
+    }
+    {
+        std::FILE* scanner = held();
+        const auto whole = std::filesystem::file_size(dir / "SKATER.P");
+        ProfileSave save;
+        save.open(dir);
+        std::fclose(scanner);
+        save.mark_dirty();
+        if (save.problem().empty() || !save.write() || std::filesystem::file_size(dir / "SKATER.P.port-new") != whole) throw std::runtime_error("damaged save: a session beside a held file is not written beside it");
+        expect(session("Lee"), {"Kim", true}, "a file held longer is not written over");
+    }
+#endif
     ProfileSave::set_frozen(true);
     const auto before = text("SKATER.P");
     ProfileSave demo;

@@ -7,9 +7,11 @@
 #include "skate3/assets/stfs_package.hpp"
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <thread>
 
 namespace skate3::assets {
 namespace {
@@ -31,10 +33,19 @@ std::size_t table_index(std::uint32_t tag) {
     const auto at = std::find_if(table.begin(), table.end(), [&](const SaveComponentInfo& c) { return c.tag == tag; });
     return static_cast<std::size_t>(at - table.begin());
 }
-// The save in `source`, its component groups in the game's registry order. Throws when it does not read.
-MemcardSave read_profile(const std::filesystem::path& source) {
+// The save in `source`. Throws when it does not read.
+MemcardSave read_save(const std::filesystem::path& source) {
     skate3::io::ifstream in(source, std::ios::binary);
-    MemcardSave save = decode_memcard_save(unwrap_xbox_save(skate3::io::read_rest(in)));
+    for (int waited = 0; !in.is_open() && waited < 20; ++waited) { // (a virus scanner or a sync program may hold it for a moment)
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        in.open(source, std::ios::binary);
+    }
+    if (!in.is_open()) throw std::runtime_error("it cannot be opened, another program may hold it");
+    return decode_memcard_save(unwrap_xbox_save(skate3::io::read_rest(in)));
+}
+// The same with its component groups in the game's registry order.
+MemcardSave read_profile(const std::filesystem::path& source) {
+    MemcardSave save = read_save(source);
     save.wrapped = true; // the port writes the Xbox layout whatever it read (a PS3 SKATER.P is the same payload)
     // the game's loader matches the groups in registry order, lock step: a save missing one (hand-made, or written by an
     // older port) is laid out again, each group in its place, before anything is written back
@@ -58,6 +69,7 @@ MemcardSave read_profile(const std::filesystem::path& source) {
     std::cout << "PROFILE_SAVE " << source.string() << " (" << save.root.children.size() << " component groups)\n";
     return save;
 }
+bool reads(const std::filesystem::path& source) { try { read_save(source); return true; } catch (const std::exception&) { return false; } }
 std::filesystem::path beside(std::filesystem::path file, const std::string& ending) { return file += ending; }
 } // namespace
 
@@ -184,12 +196,16 @@ bool ProfileSave::write() {
     if (const auto& hook = before_write_hook()) hook(*this); // the savables' SaveData (TU3 825244D0)
     stats_.collect(*this);
     if (!dirty_) return false;
-    if (!kept_) { // before a session's first write: a copy of the save it found
-        std::error_code ec;
-        if (damaged_) skate3::io::keep_copy(path_, ".bad"); // (not kept: this throws, and nothing is written over it)
-        else skate3::io::copy_file(path_, beside(path_, ".bak"), std::filesystem::copy_options::overwrite_existing, ec);
-        kept_ = true;
+    std::error_code ec;
+    if (!kept_ && skate3::io::exists(path_, ec)) { // a session's first write: the save it replaces is kept
+        if (!reads(path_)) skate3::io::keep_copy(path_, ".bad"); // (when it cannot be, this throws: nothing is written over it)
+        else if (damaged_) path_ += ".port-new"; // it was only held by another program until now: it stays, this session's goes beside it
+        else try {
+            skate3::io::ifstream in(path_, std::ios::binary);
+            write_file_atomic(beside(path_, ".bak"), skate3::io::read_rest(in));
+        } catch (const std::exception&) {} // (no room for a copy is no reason not to save)
     }
+    kept_ = true;
     write_memcard_save(path_, save_);
     ++g_writes;
     // No save icon here: TU3 only writes the profile (and shows the icon) for the saves its FE states and the progression ask
