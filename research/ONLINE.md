@@ -3317,7 +3317,15 @@ number.
 
 **As TU3 has it, though it looks odd.** A tied Spot Battle or Hall of Meat says "Red Team Wins!", then the result screen says DRAW: the scripts' `challenge_finished`
 takes team 1 unless team 2 ranks first, and a tie ranks both second. With teams on, a race's standings have no times (the movie's own rule). The assignment
-and winning banners hide themselves after 1.3 s (their clips run to the end), the plain one stays for the host's 3 s.
+and winning banners hide themselves after 1.3 s (their clips run to the end), the normal one after the game's 2 s.
+
+**Message lines.** The central HUD has three, each with its own clip and clock (its update 0x82664550, 60 a second): the plain message (180 updates), the modified
+one lower on the screen ("Round 1", "Gate Passed!": 180 updates, or until `HUD2.ClearModifiedCentralMessage` when its last argument is true, S.K.A.T.E.'s "It's
+X's turn") and a team's banner (120). They stand together: a turn's banner and "Round 1" come in one tick. `HudCentralScreen::Line`; Party Play, every online
+round and a demo's HUD show them so. Until 2026-12-28 one line held them all: the last message of a tick won, and a banner under a later message never went.
+
+**A team race's "Position" box** belongs to the race manager: with teams on the leaderboard it writes this player's place and the number of racers at every update
+(0x82560468). The script only sets it up.
 
 **Not the same as TU3, or not there.** No ranked team matches, no persistent teams with names, logos and records, no lobby against lobby (all need a
 server), no Own the Lot (its activities are not ported), no minimap spots in Domination, no team intro or outro scene. HOST: how a team is picked, the

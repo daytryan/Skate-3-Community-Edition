@@ -17,6 +17,8 @@ HudCentralScreen::HudCentralScreen(std::shared_ptr<const AptMovieContext> movie)
     player_->flush_actions();
     if (screen_.is_undefined()) screen_ = player_->variable(player_->root(), "screen");
     if (screen_.is_undefined()) throw std::runtime_error("Original hudcentral controller missing");
+    const auto cls = player_->global_member("hudcentral");
+    skate3_movie_ = cls.object && cls.object->props.contains("kTEAM_RED");
 }
 HudCentralScreen::~HudCentralScreen() = default;
 void HudCentralScreen::state(int n) {
@@ -29,14 +31,16 @@ void HudCentralScreen::show(HudCentralMessage message, bool celebratory) {
     if (line == Line::plain) celebratory_ = celebratory;
     auto& shown = shown_[static_cast<std::size_t>(line)];
     shown = {std::move(message), true, line == Line::team ? kTeamSeconds : kModifiedSeconds, shown.serial + 1};
+    if (line != Line::modified) in_plain_ = line;
     state(1); // Show(true)
-    state(line == Line::team ? (shown.message.colour == 1 ? 15 : shown.message.colour == 2 ? 16 : 13) : line == Line::modified ? 10 : celebratory ? 17 : 4);
+    state(line == Line::modified ? 10 : !skate3_movie_ ? 4 : line == Line::team ? (shown.message.colour == 1 ? 15 : shown.message.colour == 2 ? 16 : 13) : celebratory ? 17 : 4);
 }
 void HudCentralScreen::hide(Line line) {
     auto& shown = shown_[static_cast<std::size_t>(line)];
     if (!shown.on) return;
     shown.on = false;
-    state(line == Line::team ? 14 : line == Line::modified ? 88 : 5);
+    if (!skate3_movie_ && line != Line::modified && line != in_plain_) return; // the other's text has taken its place
+    state(line == Line::modified ? 88 : line == Line::team && skate3_movie_ ? 14 : 5);
 }
 void HudCentralScreen::update(double seconds) {
     for (const auto line : {Line::modified, Line::team})
@@ -66,13 +70,13 @@ AptValue HudCentralScreen::invoke(const AptValue& object, std::string_view metho
     if (object.text == "_global.FELanguage" && method == "GetLanguage") return AptValue::of(apt_language());
     if (object.text == "_global.HUDComponents") {
         if (method == "Central_GetMessageData" || method == "Central_GetModifiedMessageData") {
-            const auto& m = message(method == "Central_GetMessageData" ? Line::plain : Line::modified);
-            return AptValue::of(AptScript::make_array({AptValue::of(m.text), AptValue::of(m.colour)}));
+            const auto& m = message(method == "Central_GetMessageData" ? in_plain_ : Line::modified);
+            return AptValue::of(AptScript::make_array({AptValue::of(m.text), AptValue::of(m.team >= 0 ? 0 : m.colour)})); // (a banner's `colour` is its type)
         }
         if (method == "Central_GetTeamMessageData") return AptValue::of(AptScript::make_array({AptValue::of(message(Line::team).text), AptValue::of(message(Line::team).team)}));
         if (method == "Central_GetAudioHook") { // the movie's own constant, so the comparison in ShowMessage matches
             const auto cls = player_->global_member("hudcentral");
-            if (cls.object) if (const auto i = cls.object->props.find(message().audio_hook); i != cls.object->props.end()) return i->second;
+            if (cls.object) if (const auto i = cls.object->props.find(message(in_plain_).audio_hook); i != cls.object->props.end()) return i->second;
             return {};
         }
     }

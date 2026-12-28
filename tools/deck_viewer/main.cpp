@@ -19561,7 +19561,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             if(whole_run)std::cout<<"DEMO F10: the last run of a challenge, ticks "<<from<<" to "<<to<<" (now "<<n<<")\n";}
                     }
                     if(demo_render)demo_notice_text.clear(); // nothing of the demo's own over the video
-                    if(!demo_notice_text.empty()&&menu&&menu->hud_central_screen()&&!menu_up){ // the game's own central HUD text
+                    if(!demo_notice_text.empty()&&menu&&menu->hud_central_screen()&&!menu_up&&!menu->hud_central_screen()->showing(assets::HudCentralScreen::Line::team)){ // the game's own central HUD text (a team's banner stands in the same place)
                         menu->hud_central_screen()->show({demo_notice_text,0,"kAUDIOHOOK_NONE"},false);central_hide_at=hud_clock+3.0;demo_notice_text.clear();}
                     // (user 2026-12-19: "sometimes gets stuck on the screen") the challenge block hides it at central_hide_at; a scene without
                     // a challenge host (Party Play) never did. Not over a Party Play message: its own hide (party_central_hide) takes it.
@@ -20405,6 +20405,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         for(std::size_t k=0;k<2;++k){const auto& m=k?ctx.hud.modified:ctx.hud.central;
                             if(m.serial==party_central_serials[k])continue;
                             party_central_serials[k]=m.serial;
+                            if(!m.serial)continue; // a new game: it has said nothing yet
                             const std::string text=m.id.starts_with("ID_")?menu->localize_utf8(m.id):m.id;
                             std::vector<std::string> args(m.args.begin(),m.args.end());
                             static constexpr const char* hooks[]={"kAUDIOHOOK_NONE","kAUDIOHOOK_FAIL","kAUDIOHOOK_SUCCESS","kAUDIOHOOK_OWNED"};
@@ -26089,7 +26090,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         std::cout<<(online.send_chat(online_say)?"ONLINE said in the chat: ":"ONLINE could not send the chat line (not one the chat takes): ")<<online_say<<'\n';online_say.clear();}
                     while(online_notices.size()>6)online_notices.pop_front();
                     if(menu&&menu->hud_central_screen()&&!menu_open){auto* central=menu->hud_central_screen();
-                        if(!online_notices.empty()&&!central->showing()&&hud_clock>=online_notice_at){
+                        if(!online_notices.empty()&&!central->showing()&&!central->showing(assets::HudCentralScreen::Line::team)&&hud_clock>=online_notice_at){
                             central->show({"#"+online_notices.front(),0},false);online_notice_shown_text=online_notices.front();online_notices.pop_front();online_notice_shown=true;online_notice_at=hud_clock+2.5;
                             central_hide_at=online_notice_at; // the mission host's own hide lets it stay that long
                         }else if(online_notice_shown&&hud_clock>=online_notice_at){if(central->showing())central->hide();online_notice_shown=false;online_notice_at=hud_clock+1.0/3.0;}}
@@ -26841,9 +26842,12 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             }
                             // central messages: the original hud2/hudcentral movie with the challenge's formatted text
                             if(auto* central=menu->hud_central_screen()){
-                                for(std::size_t k=0;k<3;++k){const auto& m=k==0?ctx.hud.central:k==1?ctx.hud.modified:ctx.hud.team_banner;
+                                const std::array lines{&ctx.hud.central,&ctx.hud.modified,&ctx.hud.team_banner};std::array<std::size_t,3> order{0,1,2};
+                                std::ranges::sort(order,{},[&](std::size_t k){return lines[k]->serial;}); // as the script sent them: a team's banner takes a plain message before it off
+                                for(const auto k:order){const auto& m=*lines[k];
                                     if(m.serial==online_central_serials[k])continue;
                                     online_central_serials[k]=m.serial;
+                                    if(!m.serial)continue; // a new game: it has said nothing yet
                                     const std::string text=m.id.starts_with("ID_")?menu->localize_utf8(m.id):m.id;
                                     std::vector<std::string> args(m.args.begin(),m.args.end());
                                     static constexpr const char* online_hooks[]={"kAUDIOHOOK_NONE","kAUDIOHOOK_FAIL","kAUDIOHOOK_SUCCESS","kAUDIOHOOK_OWNED"};

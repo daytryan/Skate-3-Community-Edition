@@ -62,6 +62,9 @@ private:
     AptValue screen_;
     struct Shown { HudCentralMessage message; bool on = false; double left = 0; std::uint32_t serial = 0; };
     std::array<Shown, 3> shown_; // by Line
+    // Skate 2's movie (HUD Style) has neither the celebration nor the teams' banners: their texts stand in the plain clip there
+    bool skate3_movie_ = false;
+    Line in_plain_ = Line::plain; // whose text that clip shows: the movie asks for it while SetState runs
     std::map<std::string, const AptTextureBinding*, std::less<>> images_; // ==== team mode ==== the banners' image slots
     int next_image_ = 0;
     bool celebratory_ = false;

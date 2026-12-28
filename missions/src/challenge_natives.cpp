@@ -303,7 +303,7 @@ void register_challenge_natives(ChallengeRuntime& rt, ChallengeGame& g, Challeng
             for (std::size_t i = 0; i < 4; ++i) m.args[i] = is_string(a, at + 1 + i) ? gets(a, at + 1 + i) : std::string();
             m.audio = kind == ChallengeHud::Central::Kind::Modified ? (getb(a, at + 5, false) ? 1 : 0) : geti(a, at + 5, 0);
         }
-        ++m.serial;
+        m.serial = 1 + std::max({c.hud.central.serial, c.hud.modified.serial, c.hud.team_banner.serial}); // one count: the order they were sent in
         if (kind == ChallengeHud::Central::Kind::Modified) c.hud.modified_visible = true;
         hud_changed();
     };

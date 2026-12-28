@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "skate3/missions/challenge_natives.hpp"
 #include "skate3/missions/challenge_race.hpp"
 #include "skate3/missions/runtime.hpp"
 #include <algorithm>
@@ -28,8 +29,22 @@ void death_race(){
     run();
     require(rows[0].finished&&near(*rows[0].time,8)&&!rows[1].finished&&near(*rows[1].time,90.f/9.f+2.f),"race gap after the leader's finish wrong");
 }
+// ==== team mode ==== a team race's "Position" box follows this player's place at every update (TU3 0x82560468); no other race touches it.
+void position_box(){
+    HeadlessPartyGame game(2);game.online_mode=true; // (player 0 is this game's)
+    ChallengeContext c;ChallengeRuntime rt({},nullptr,0);register_challenge_natives(rt,game,c);
+    c.race.tu3=true;c.race.add_player(0);c.race.add_player(1);c.race.start_race({0,0,0},{{{90,0,0}}});
+    c.race.players[0].estimated_time_to_finish=2;c.race.players[1].estimated_time_to_finish=1; // (this game knows no positions: they stay)
+    rt.after_timers();
+    require(c.hud.dpo.params_serial==0,"a race without teams wrote the Position box");
+    c.hud.leaderboard.teams=true;rt.after_timers();
+    require(c.hud.dpo.a==2&&c.hud.dpo.b==2,"the Position box does not show this player's place");
+    c.race.players[0].estimated_time_to_finish=.5f;rt.after_timers();
+    require(c.hud.dpo.a==1&&c.hud.dpo.b==2,"the Position box does not follow the race");
+}
 int main(int argc, char** argv){try{
     death_race();
+    position_box();
     {
         // Alternative groups may share the same objective record while requiring different scores.
         Mission m=synthetic("return true");
