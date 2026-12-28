@@ -2879,9 +2879,15 @@ struct DebugViewer::Impl {
             for (const auto& m : swap.model.materials)
                 if (m.name.starts_with("Retail_Skate")) return false;
         }
-        const auto map_materials = static_cast<std::uint32_t>(live_map->materials.size());
-        for (auto& swap : swaps) {
+        // one whose maps do not go on its model leaves its instance as it is; nothing has changed yet
+        std::vector<DebugViewer::ActorSwap> ready;
+        for (auto& swap : swaps) try {
             if (!swap.maps.empty()) assets::attach_material_maps(swap.model, swap.maps);
+            ready.push_back(std::move(swap));
+        } catch (const std::exception& e) { std::cout << "Extra actor " << swap.instance << " keeps its look: " << e.what() << '\n'; }
+        if (ready.empty()) return false;
+        const auto map_materials = static_cast<std::uint32_t>(live_map->materials.size());
+        for (auto& swap : ready) {
             const std::uint32_t kept_slot = swap.keep_look ? extra_actors[swap.instance].slot : 0u; // (==== PB Leaderboard ==== the ghost stays see-through)
             ExtraBundleSource source;
             source.materials = swap.model.materials;

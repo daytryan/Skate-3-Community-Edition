@@ -82,7 +82,8 @@ The build prints the build id (`online: release 0.3.4, build 6342bfb2`); the ser
   each as the skater its player sent ("Other players' skaters" below) under its name in its player colour; hidden after
   three seconds without frames.
 - Joins, leaves, chat lines and connection notices show as hudcentral messages.
-- Freeskate activities are not played. A proposed activity is accepted and left as it loads (`LeaveChallenge`),
+- Freeskate activities are not played. A proposed activity is accepted and left as it loads (`LeaveChallenge`); a host
+  is asked first, on the challenge proposals' bar (not one who is AFK),
   because a proposal waits for every skater in the game's world: the other players can still play it and this game
   watches from the lobby.
 - Challenges: see "Challenges" below.
@@ -137,6 +138,12 @@ the same tick order, so turns, scores and results come out of the shared run.
   needs 3 players for it); presentations, scenes and highlight reels are not played and complete on the next tick;
   while the simulation does not step (pause menu) the skater stands and its facts still go out; a game that fell
   behind sends up to three standing ticks more per tick to catch up.
+- What a round believes (2026-12-28, `online_round_pace.hpp`): a player's facts only in the order a true game makes them (every
+  game gets the same ones in the same order, so all leave out the same); a game catches up only what its own clock lost, a freeze as
+  the round starts too, and five seconds; a scene's end only with a number at most 16 past the last one's. A player the round has waited for 15 s in all,
+  less what it ran since, is named to the server every second it still waits (`ClientMessage::Stalled`, as the Rust port does after
+  4 s, there in S.K.A.T.E. alone): the server takes them out of a S.K.A.T.E. once every other player's game, two at least, names them
+  at the same tick.
 
 **Which games the Rust port's players share: free skate and 1-Up (and, with the user's Skate 2 data, the other three:
 see "S.K.A.T.E., Spot Battle and Hall of Meat with the Skate 2 port's players" below, which replaces what this
@@ -893,7 +900,8 @@ the other client; the real Rust game joining this game's lobby with its default 
 the user's Skate 2 save), each drawn from Skate 2's data; the Rust game's trace for this game's player. `online_net` tests
 cover both formats (synthetic vectors, limits, truncations, hostile names and texts, the two captured blobs when present).
 Test aids: `--menu-input F:shot=NAME` (PNG into `SKATE3_ONLINE_SHOTS`), `SKATE3_ONLINE_TEST_LOOK=<file>` (send a file as this
-game's Recipe), `SKATE3_ONLINE_RECIPE_DUMP=<folder>` (keep received Recipes).
+game's Recipe), `SKATE3_ONLINE_RECIPE_DUMP=<folder>` (keep received Recipes). Both in developer builds only, as `--online-turn-trick`,
+`--online-race-gates` and `SKATE3_ONLINE_TEST_BAIL` are.
 Also RUN: three clients, the second and third arriving together (one swap of two puppets, 0.46 s); hostile Recipes through the
 wire (noise under version 1, a real character with a component count of 0xFFFFFFF0, a "../.." recipe name, 128 KiB of
 0xFF: each refused with its reason, the puppet shows the stock skater, nothing written); Party Play's turn swap after the
@@ -2222,8 +2230,8 @@ and leaves the challenge only". DESIGN, this port's own (`online_play::Afk`):
   the server starts the round without them; they stay in the session. No server change: 0.3.8 does the same. A host's Start Challenge counts
   the AFK players out ("Waiting for more skaters"), since the server would call a load off that too few finish.
 - **What the others see.** Bit 0x0400 of the frames' flags word (`Afk::FLAG`; 0x0800 beside it is the turn wait): "(AFK)" after the name in the lobby panel and
-  the Player List, "X is AFK." / "X is back." in the chat box. Older builds and the Rust port do not read the bit, and the server passes the
-  word on as it is.
+  the Player List, "X is AFK." / "X is back." in the chat box (one change in two seconds at most, team picks too: `Remote::takes`). Older builds
+  and the Rust port do not read the bit, and the server passes the word on as it is.
 - **Never in a tournament**: its players wait long for their match, and the server starts it.
 - A load given up before its round began (called off, gone on without this game, the session left) now ends as a round does, in `end_round` for every
   way out: the round made ready used to stay, and hid the lobby panel until the next one.

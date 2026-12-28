@@ -46,6 +46,7 @@ const char* slot_name(int slot);
 // alongside otherstuff") and the belts
 constexpr bool multi_slot(int slot) { return slot == accessory || slot == jewellery || slot == equipment || slot == wrist_item || slot == piercings || slot == belt; }
 std::string extra_slot_name(int slot, std::size_t k);
+bool is_slot_name(std::string_view name); // slot_name's or extra_slot_name's (a look's part lines)
 // ==== hex colours ==== (HOST, user 2026-11-28: "have proper hex selector instead of just preset colours") A record colour may be
 // "#RRGGBB" instead of a cac_colour name: picked with Edit Skater's Colour sliders or typed.
 std::optional<std::array<float, 3>> hex_colour(std::string_view name); // "#RRGGBB" -> 0..1 RGB, else none
@@ -467,6 +468,9 @@ struct CasSession {
         int ink_zone = 0, ink_location = 0;
         std::string ink_path;
         std::vector<std::pair<int, std::vector<int>>> ink_clothes;
+        // ==== cancel placing ==== (HOST, user 2026-12-28: "allow the user to backout of a logo adding on a item by pressing B when you do that
+        // cancels the thing they were placing") the record before the A, X or drop that opened an adjust screen: B there puts its graphics back
+        cac::Record before_placing;
         int current_part = -1;                   // +6056
         // ==== undershirt ==== (HOST) the top whose Edit Clothing opened the T-shirt list to pick its undershirt (-1: the list is the
         // ordinary one); current_part is the highlighted T-shirt meanwhile and goes back to this top when the list closes
@@ -685,7 +689,7 @@ private:
     void take_item_textures_off(int part, std::string_view picture = {}); // empty: all, its own texture again
     void open_texture_adjust(int part); // the item goes on, then its picture's Adjust Graphic screen
     void adjust_item_texture(float turn, float size, float right, float up);
-    void texture_adjust_input(FeInput in); // A keeps it, B the list, Y Reset, X the whole item / placed
+    void texture_adjust_input(FeInput in); // A keeps it, B Cancel, Y Reset, X the whole item / placed
     std::optional<ItemTexturePlacement> texture_edit_, texture_placed_; // while the sticks move it; what X took away
     void toggle_logo_scaling();
     void update_logo_footer();
