@@ -32,7 +32,7 @@ HOTKEYS IN THE LAUNCHER: SETTINGS > GAME > HOTKEYS (2026-12-28, branch `launcher
   Texts in the game that name one of these keys show the chosen one, and so do the launcher's (Mods cards, Reel, the other settings' descriptions).
 - A chosen key that is no F key works in play only: not over a menu, a text box, the Replay Editor or an editor window (it types or steers something there).
 - Launcher: `backend/hotkeys.py` (its tests compare its two tables with the header), the rows in `gui/game_settings_panel.py`.
-- Checked: all targets; ctest 307 (collar_fit, waist_fit skipped; world_query_candidate left out, Malwarebytes flags it); launcher tests 376. One hidden game with `chat:Y pb_leaderboard:T
+- Checked: with CE main fb066a06 in it: all targets; ctest 308 (collar_fit, waist_fit skipped; world_query_candidate left out, Malwarebytes flags it); launcher tests 395. One hidden game with `chat:Y pb_leaderboard:T
   record_clip:S`: S starts and saves a clip, T opens and closes the scores, Tab does nothing.
 - NOT checked: a real keyboard by hand. A key that a keyboard set up as a controller (Controllers page) also uses is not warned about; punctuation keys that differ by country cannot be picked.
 
