@@ -88,7 +88,7 @@ void main() {
             if (pick[j] < share) chosen[j] = 1000000 + k, pick[j] /= share;
             else pick[j] = (pick[j] - share) / (1.0 - share);
     }
-    if (total < 1e-5) return;
+    if (total < glow_unseen()) return;
     const vec3 at = world + n * (0.004 + 0.0012 * distance);
     for (int j = 0; j < picks; ++j) {
         if (chosen[j] < 0) continue;

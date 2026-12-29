@@ -86,7 +86,7 @@ vec3 near_light(vec3 p, vec3 n, float pick) {
         if (pick < share) glow = int(i - 1u), its = w, pick /= share;
         else pick = (pick - share) / (1.0 - share);
     }
-    if (total <= 0.0) return vec3(0.0);
+    if (total <= glow_unseen()) return vec3(0.0);
     if (glow >= 0) chosen = glow_colour(uint(glow)) * its, goal = ray_emitters[glow].at.xyz, housing = 0.1;
     const vec3 to = goal - p;
     const float far = length(to);

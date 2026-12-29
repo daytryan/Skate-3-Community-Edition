@@ -331,13 +331,16 @@ void s3_read_rays() {
 #else
     if ((s3_frame.host_rays.x & 16u) != 0u) {
         // (one ray a pixel: leaves and wire in it are single specks, so the mean of the pixels round this one)
-        vec4 sum = vec4(0.0);
-        for (int k = 0; k < 9; ++k) {
-            const vec4 mirror = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(ivec2(gl_FragCoord.xy) + ivec2(k % 3, k / 3) - 1, ivec2(0), last), 0);
-            if (k == 4 && (mirror.a <= 0.0 || abs(mirror.a - here) > slack)) { sum = vec4(0.0); break; }
-            if (mirror.a > 0.0 && abs(mirror.a - here) <= 2.0 * slack) sum += vec4(mirror.rgb, 1.0) * (k == 4 ? 4.0 : (k & 1) == 1 ? 2.0 : 1.0);
+        const vec4 own = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(ivec2(gl_FragCoord.xy), ivec2(0), last), 0);
+        if (own.a > 0.0 && abs(own.a - here) <= slack) { // (most of a picture reflects nothing: one look, not nine)
+            vec4 sum = vec4(own.rgb, 1.0) * 4.0;
+            for (int k = 0; k < 9; ++k) {
+                if (k == 4) continue;
+                const vec4 mirror = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(ivec2(gl_FragCoord.xy) + ivec2(k % 3, k / 3) - 1, ivec2(0), last), 0);
+                if (mirror.a > 0.0 && abs(mirror.a - here) <= 2.0 * slack) sum += vec4(mirror.rgb, 1.0) * ((k & 1) == 1 ? 2.0 : 1.0);
+            }
+            s3_ray_mirror = vec4(sum.rgb / sum.a, 1.0);
         }
-        if (sum.a > 3.5) s3_ray_mirror = vec4(sum.rgb / sum.a, 1.0);
     }
 #endif
     const ivec2 beside[5] = ivec2[5](ivec2(0), ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));

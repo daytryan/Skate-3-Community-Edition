@@ -1769,6 +1769,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     std::vector<std::vector<IndexRun>> actor_instance_runs;
     std::vector<IndexRun> actor_excluded_scene;
     std::array<std::vector<IndexRun>, 3> actor_excluded_tile;
+    std::vector<IndexRun> actor_unshown; // ==== ray tracing ==== only those not shown at all: one behind the camera still casts a shadow and stands in a mirror
     std::uint32_t actor_drawn_scene = 0, actor_hidden = 0, actor_culled_scene = 0, actor_culled_tiles = 0;
     std::vector<AntiFrustum> anti_frustums;  // this frame's selection
     CulledRanges map_opaque_visible, map_blend_visible;
@@ -8734,7 +8735,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     static_assert(sizeof(RayGeometry) == 32);
     struct RayCut { float uv[6]; std::uint32_t material = 0, pad = 0; }; // a cut-out triangle of the map, as the rays' alpha test reads it (ray_scene.glsl)
     static_assert(sizeof(RayCut) == 32);
-    struct RayPart { VkDeviceAddress indices = 0, vertices = 0; std::uint32_t first = 0, count = 0, vertex_count = 0; bool solid = true; VkDeviceAddress cuts = 0; };
+    struct RayPart { VkDeviceAddress indices = 0, vertices = 0; std::uint32_t first = 0, count = 0, vertex_count = 0; bool solid = true; VkDeviceAddress cuts = 0; std::uint32_t stream = 0; }; // stream: an actor part's first index in map_indices
     struct RaySet { std::array<RayStructure, 2> structures; std::array<RayPart, 3> parts{}; }; // [0] its solid and its cut-out triangles, [1] its glass
     std::vector<RaySet> ray_sets; // by MapResidency set
     Buffer ray_world_indices, ray_world_cuts;
@@ -9177,7 +9178,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             if (!count) return;
             const auto words = read_back(map_indices, VkDeviceSize{first} * 4, VkDeviceSize{count} * 4);
             const auto* const index = reinterpret_cast<const std::uint32_t*>(words.data());
-            const RayPart part{0, 0, static_cast<std::uint32_t>(all.size()), count / 3 * 3, model_vertex_count, true};
+            const RayPart part{0, 0, static_cast<std::uint32_t>(all.size()), count / 3 * 3, model_vertex_count, true, 0, first};
             for (std::uint32_t i = 0; i < part.count; ++i) all.push_back(std::min(index[i] - model_vertex_first, model_vertex_count - 1)); // (below the first: past the end)
             to.push_back(part);
         };
@@ -9389,13 +9390,13 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         RayFrame& f = ray_frames[frame];
         constexpr auto bottom = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR, top = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
         constexpr VkBuildAccelerationStructureFlagsKHR fast = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR;
-        constexpr VkMemoryPropertyFlags host = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
         if (!f.instances.buffer) {
-            f.instances = make_buffer(ray_instances_size * sizeof(VkAccelerationStructureInstanceKHR), ray_input(), host);
-            f.table = make_buffer(ray_table_size * sizeof(RayGeometry), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, host);
+            // (on the card: every ray that meets a leaf reads the table, every path and every glowing pixel the lists)
+            f.instances = make_buffer_device_mapped(ray_instances_size * sizeof(VkAccelerationStructureInstanceKHR), ray_input());
+            f.table = make_buffer_device_mapped(ray_table_size * sizeof(RayGeometry), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
             check(vkMapMemory(device, f.instances.memory, 0, VK_WHOLE_SIZE, 0, &f.instances_mapped), "vkMapMemory(ray instances)");
             check(vkMapMemory(device, f.table.memory, 0, VK_WHOLE_SIZE, 0, &f.table_mapped), "vkMapMemory(ray geometries)");
-            f.glow = make_buffer((ray_glow_head + std::size_t{ray_glow_cells} * ray_glow_cells * ray_glow_kept / 2) * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, host);
+            f.glow = make_buffer_device_mapped((ray_glow_head + std::size_t{ray_glow_cells} * ray_glow_cells * ray_glow_kept / 2) * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
             check(vkMapMemory(device, f.glow.memory, 0, VK_WHOLE_SIZE, 0, &f.glow_mapped), "vkMapMemory(ray glow)");
         }
         ++ray_turn;
@@ -9440,8 +9441,16 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         };
         if (dynamic_board && ray_actor_indices.buffer) {
             std::vector<RayPart> parts;
-            if (p.board_ranges) parts = ray_board_parts;
-            if (p.board_stream_includes_actor && p.actor_ranges) parts.insert(parts.end(), ray_actor_parts.begin(), ray_actor_parts.end());
+            // (without the skaters nobody sees now, a map's challenges have twenty: they were most of what was built here every frame)
+            const auto take = [&](const std::vector<RayPart>& from) {
+                for (const RayPart& part : from)
+                    for_each_unexcluded(part.stream, part.count, actor_unshown, [&](std::uint32_t first, std::uint32_t count) {
+                        RayPart& piece = parts.emplace_back(part);
+                        piece.first += first - part.stream, piece.count = count;
+                    });
+            };
+            if (p.board_ranges) take(ray_board_parts);
+            if (p.board_stream_includes_actor && p.actor_ranges) take(ray_actor_parts);
             const VkDeviceAddress indices = address_of(ray_actor_indices), vertices = address_of(board_vertices[frame]);
             for (RayPart& part : parts) part.indices = indices, part.vertices = vertices;
             if (!parts.empty()) add(ray_actors, parts, true), place(ray_actors, parts, 2u);
@@ -11364,7 +11373,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         map_opaque_clusters.clear(); map_blend_clusters.clear(); map_opaque_groups.clear(); map_blend_groups.clear();
         map_curtains.clear(); anti_frustums.clear();
         map_residency = {}; residency_frame = {}; map_residency_on = false; world_shadow_resident.clear();
-        actor_instance_runs.clear(); player_shadow_runs.clear(); actor_excluded_scene.clear(); for (auto& t : actor_excluded_tile) t.clear();
+        actor_instance_runs.clear(); player_shadow_runs.clear(); actor_excluded_scene.clear(); actor_unshown.clear(); for (auto& t : actor_excluded_tile) t.clear();
         map_opaque_visible = {}; map_blend_visible = {};
         map_blend_drawn = 0; map_blend_parts = {}; map_islands = false;
         destroy(bend.indices); bend = {}; bend_failed = false; bend_ready = false; // ==== map bend ====
@@ -12798,6 +12807,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         board_solid_runs = u.board_solid_runs;
         actor_instance_runs = u.actor_instances;
         actor_excluded_scene.clear();
+        actor_unshown.clear();
         for (auto& t : actor_excluded_tile) t.clear();
         std::vector<IndexRun> other_actors;
         for (const auto& actor : u.actor_instances) other_actors.insert(other_actors.end(), actor.begin(), actor.end());
@@ -14894,6 +14904,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             // behind an anti-frustum, leave the scene pass; hidden ones and those outside a near tile's x / y planes (HOST: the tile's
             // depth range is TU3's +-1000 m along the light) leave that tile.
             actor_excluded_scene.clear();
+            actor_unshown.clear();
             for (auto& t : actor_excluded_tile) t.clear();
             actor_drawn_scene = actor_hidden = actor_culled_scene = actor_culled_tiles = 0;
             if (frame_cull && !actor_instance_runs.empty() && p.actor_instances.size() == actor_instance_runs.size()) {
@@ -14909,6 +14920,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                     if (!v.shown) {
                         ++actor_hidden;
                         add(actor_excluded_scene, runs);
+                        add(actor_unshown, runs);
                         for (auto& t : actor_excluded_tile) add(t, runs);
                         continue;
                     }
@@ -14929,6 +14941,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 }
                 const auto by_first = [](const IndexRun& x, const IndexRun& y) { return x.first < y.first; };
                 std::sort(actor_excluded_scene.begin(), actor_excluded_scene.end(), by_first);
+                std::sort(actor_unshown.begin(), actor_unshown.end(), by_first);
                 for (auto& t : actor_excluded_tile) std::sort(t.begin(), t.end(), by_first);
             }
         }

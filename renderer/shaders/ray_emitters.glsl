@@ -30,6 +30,8 @@ int glow_cell(vec3 p) { // the first word of the list at p, -1 outside the grid
     return all(greaterThanEqual(cell, ivec2(0))) && all(lessThan(cell, ivec2(GLOW_CELLS))) ? (cell.y * GLOW_CELLS + cell.x) * (GLOW_KEPT / 2) : -1;
 }
 uint glow_in_cell(int first, int k) { return (glow_cells[first + k / 2] >> (16 * (k & 1))) & 0xffffu; }
+// Light so far under the open sky's own that it cannot be seen beside it: no ray is spent on it (by day most of what the signs give; on a clear night next to nothing)
+float glow_unseen() { return 0.003 * 0.16 * (s3_frame.host_sky.x != 0.0 ? host_sky_level() : 1.0); }
 // What emitter i gives a surface at p that faces n, its colour aside
 float glow_from(uint i, vec3 p, vec3 n) {
     const RayEmitter e = ray_emitters[i];
