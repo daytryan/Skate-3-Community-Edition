@@ -2437,7 +2437,7 @@ int main() {
             tick(90);
         };
         open_graphics_section(GraphicsSection::presets);
-        check(has(u"Save New Preset") && has(u"Saved Preset") && has(u"Autumn Evening") && has(u"Load Preset") && graphics_panel_fits(),
+        check(has(u"Save New Preset") && has(u"Saved Preset") && has(u"Autumn Evening") && has(u"Load Preset") && has(u"Ray Tracing") && graphics_panel_fits(),
               "A fresh profile shows Save New Preset and the shipped looks (Autumn Evening first)");
         const auto pick_preset = [&](std::u16string_view name) { // on the Saved Preset row
             for (int i = 0; i < 32 && !has(name); ++i) press(assets::FeInput::right);
@@ -2538,6 +2538,18 @@ int main() {
             const auto with_older = play::host_graphics_for({OverhaulMode::on, older, {}}, plain);
             check(with_older.god_rays == plain.god_rays && with_older.fog_look == plain.fog_look && with_older.dof == plain.dof && with_older.weather_off && with_older.sky == g.sky,
                   name + ": an older edit keeps the game's rays, fog look and depth of field");
+            // ==== ray tracing ==== the page's own switch: all of it on, the preset in its traced look, and back to the very same settings
+            press(assets::FeInput::down); // Ray Tracing
+            press(assets::FeInput::right);
+            const auto traced = assets::host_graphics();
+            check(traced.rays.shadows && traced.rays.lamps && traced.rays.occlusion && traced.rays.reflections && traced.rays.glow && traced.rays.path && traced.sky == g.sky,
+                  name + ": Ray Tracing turns every ray on under the same sky");
+            assets::HostGraphics picked = plain;
+            picked.rays = traced.rays;
+            check(modding::graphics_preset(name, picked, priv).empty() && picked == traced, name + ": the Replay Editor's preset with Path Tracing on is that look too");
+            press(assets::FeInput::left);
+            check(assets::host_graphics() == g, name + ": Ray Tracing off again is the preset as it was");
+            press(assets::FeInput::up); // Load Preset
             press(assets::FeInput::up); // Saved Preset
         }
         {   // none shipped that the list above leaves out

@@ -767,7 +767,54 @@ class GraphicsOverhaul final : public Mod {
             load_preset_row.activate = [this] { load_preset(); };
             page.rows.push_back(std::move(load_preset_row));
         }
+        page.rows.push_back(ray_tracing_row());
         return page;
+    }
+
+    // ==== ray tracing ==== (user 2026-12-29: "re work all the current presets in order to make them look good with rtx on and off but make it a toggle in
+    // the presets ray tracing on or off") Traced paths light a scene themselves, so a preset's own tuning is not theirs: its lines that begin with rt_ take
+    // the place of the ordinary ones while Path Tracing is on. The toggle switches all of ray tracing, and a preset that is shown goes on in its other look.
+    bool traced() const { return cfg_.ray_path && render::host_ray_tracing_missing().empty(); }
+    static Storage laid(Storage preset, bool traced) {
+        const auto lines = preset.values;
+        for (const auto& [key, value] : lines)
+            if (key.rfind("rt_", 0) == 0) {
+                preset.values.erase(key);
+                if (traced) preset.values[key.substr(3)] = value;
+            }
+        return preset;
+    }
+    // The preset that the settings are, in its look of now; none when anything was changed since.
+    std::optional<Storage> shown_preset() {
+        Storage now;
+        write_appearance(now);
+        const auto own = cfg_;
+        std::optional<Storage> shown;
+        for (const auto& p : presets_) {
+            Storage preset;
+            preset.file = p.file;
+            preset.load();
+            read_appearance(laid(preset, traced()));
+            Storage its;
+            write_appearance(its);
+            cfg_ = own;
+            if (its.values == now.values) { shown = std::move(preset); break; }
+        }
+        return shown;
+    }
+    void set_rays(const std::function<void()>& change) {
+        const auto shown = shown_preset();
+        const bool before = traced();
+        change();
+        if (shown && traced() != before) read_appearance(laid(*shown, traced()));
+        save();
+        apply();
+    }
+    assets::HostSettingRow ray_tracing_row() {
+        auto row = toggle_row("Ray Tracing", [this] { return cfg_.ray_shadows || cfg_.ray_lamps || cfg_.ray_occlusion || cfg_.ray_reflections || cfg_.ray_glow || cfg_.ray_path; },
+                              [this](bool on) { set_rays([&] { cfg_.ray_shadows = cfg_.ray_lamps = cfg_.ray_occlusion = cfg_.ray_reflections = cfg_.ray_glow = cfg_.ray_path = on; }); });
+        row.enabled = [] { return render::host_ray_tracing_missing().empty(); };
+        return row;
     }
 
     void read_presets(const fs::path& select = {}) {
@@ -882,7 +929,7 @@ public:
         preset.file = found->file;
         fs::path sky;
         if (auto why = open_preset(preset, sky); !why.empty()) return why;
-        read_appearance(preset);
+        read_appearance(laid(preset, g.rays.path && render::host_ray_tracing_missing().empty()));
         if (!sky.empty()) cfg_.sky = to_utf8(sky);
         auto look = looks(g);
         look.surface_detail = g.surface_detail; look.ambient_occlusion = g.ambient_occlusion; look.dof = g.dof; look.rays = g.rays; look.debug_camera = g.debug_camera;
@@ -902,7 +949,7 @@ private:
             return;
         }
         const auto previous = cfg_;
-        read_appearance(preset);
+        read_appearance(laid(preset, traced()));
         if (!sky.empty()) cfg_.sky = to_utf8(sky);
         auto updated = storage;
         write_appearance(updated);
@@ -2134,6 +2181,8 @@ public:
             auto quality = selector_row("Ray Quality", [] { return std::vector<std::string>{"Low", "Medium", "High"}; }, [this] { return cfg_.ray_quality + 1; },
                                         [this](int i) { cfg_.ray_quality = std::clamp(i - 1, 0, 2); save(); apply(); });
             quality.enabled = [] { return render::host_ray_tracing_missing().empty(); };
+            auto path = toggle_row("Path Tracing", [this] { return cfg_.ray_path; }, [this](bool on) { set_rays([&] { cfg_.ray_path = on; }); });
+            path.enabled = quality.enabled;
             assets::HostSettingRow note;
             note.label = true;
             note.title = "Lowers the frame rate";
@@ -2147,7 +2196,7 @@ public:
                 ray_row("Ambient Occlusion", &Settings::ray_occlusion),
                 ray_row("Reflections", &Settings::ray_reflections),
                 ray_row("Emissive Lights", &Settings::ray_glow), // (signs, neon, Christmas lights, the arrows)
-                ray_row("Path Tracing", &Settings::ray_path), // (all but the reflections, and the light from surface to surface; map.frag reads it with Dynamic Lighting)
+                path, // (all but the reflections, and the light from surface to surface; map.frag reads it with Dynamic Lighting)
                 quality,
                 note,
             }));
