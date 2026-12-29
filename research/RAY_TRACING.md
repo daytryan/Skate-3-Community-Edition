@@ -1,0 +1,40 @@
+# Ray tracing in the Graphics Overhaul
+
+User, 2026-12-29: "i want you to work on ray tracing in the graphics overhaul". Branch `claude/ray-tracing-7eb622`, from main 906660bf.
+HOST throughout: Skate 3 has none of this. Off by default, and off = the game as it was.
+
+## 1. Plan (written before the code)
+
+**What the game draws today, and what rays can better** (Downtown and University, the overhaul on):
+
+| Light | Today | With rays | Gain for the cost |
+|---|---|---|---|
+| Sun shadow, Dynamic Lighting | the baked lightmap's (retail sun), or one 512 x 512 map over 58 m round the camera (a custom sky's sun) | every leaf, rail and roof, at any distance, soft with the distance to what casts it | **most**: 1 ray a pixel |
+| Street lamps at night | no shadow but the skater's own, from three lamps | posts, benches, walls and trees shade the lamps' light | **high**: 1 ray a pixel, whatever the number of lamps |
+| Ambient occlusion | the Skater XL maps' own screen-space one, nothing on Skate maps | corners, kerbs, ledges, under objects, on every map | good |
+| Reflections (glass, wet ground) | a 256 x 256 cube round the camera, screen-space on wet ground | the street that is really there | good, dearer: what a ray hits must be shaded |
+| Bounced light | none (the lightmap has the retail day's) | colour from sunlit ground on walls | least: noisy without a temporal filter, which this renderer does not have |
+
+They are built in that order, each with its own switch, each measured before the next.
+
+**How.** Ray queries (VK_KHR_ray_query) in full-screen passes of their own, not ray tracing pipelines and not in map.frag:
+- map.frag is 4.3 MB of SPIR-V, compiled once per frame feature set (SHADER_LEAN.md). A ray in it would put the driver's ray tracing compiler
+  through all of that, and every overlapping layer would trace again. A pass of its own is one small shader, traced once a pixel.
+- The world already has a depth pre-pass (PERFORMANCE.md 17). The scene pass is split after it: depth -> rays -> two blurs -> the world pass goes on and
+  reads the result at its own pixel. A pixel whose depth is not the pre-pass's (glass, moved objects) keeps the light it had before.
+- map.frag's few lines that read it stand behind a constant (`s3_rays`, constant_id 13). Off, the game's own trimmer (`spirv_trim.hpp`) drops them before the driver
+  sees the shader. A set with rays is one more frame mask (bit 22, which no frame mask had), compiled in the background like every other.
+- Noise: no temporal filter (there are no motion vectors, and videos are rendered frame by frame). Each pixel of a 4 x 4 block takes another of sixteen
+  directions, and a depth-aware 4 x 4 blur adds the block up: the same picture every frame, still when the camera is still.
+
+**What the rays hit.** One acceleration structure per cell set of the map (the cells the game draws near the player and the stand-ins far off are picked
+each frame, as the draw does), solid triangles apart from cut-out ones (leaves, wire) whose alpha the shader tests; the skater, boards and other players
+built again each frame from the vertices the game draws; dropped objects and the Christmas trees when they change.
+
+**Cards.** VK_KHR_acceleration_structure + VK_KHR_ray_query + bufferDeviceAddress, on the Vulkan 1.3 path alone. Without them the rows are grey and say why. Any
+vendor: nothing is asked for that AMD (RX 6000 on) or Intel (Arc) lacks. `SKATE3_RAY_TRACING=0` keeps the device as it was without any of it.
+
+Sources: [Vulkan: acceleration structures](https://docs.vulkan.org/spec/latest/chapters/accelstructures.html),
+[NVIDIA: best practices for RTX ray tracing](https://developer.nvidia.com/blog/best-practices-for-using-nvidia-rtx-ray-tracing-updated/) (fast trace + compaction for what stands
+still, solid and cut-out triangles apart, the top level rebuilt), [NVIDIA: compaction](https://developer.nvidia.com/blog/tips-acceleration-structure-compaction),
+[AMD: RRA on build and trace cost](https://gpuopen.com/learn/improving-rt-perf-with-rra).
