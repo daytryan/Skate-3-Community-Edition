@@ -37,6 +37,7 @@
 #include "skate3/assets/world_art.hpp"
 #include "skate3/assets/custom_cosmetics.hpp" // (decode_image_memory)
 #include "skate3/assets/cas_originals.hpp"
+#include "skate3/assets/foreign_pros.hpp" // ==== Skate 1 / 2 pros ====
 #include "skate3/assets/attrib_vlt.hpp"
 #include "skate3/host_lamps.hpp" // HOST mod Street Lamps
 #include <mutex>
@@ -692,8 +693,16 @@ LoadedBundles load_bundles(const std::optional<std::filesystem::path>& board, co
     if (!originals) return b;
     // a pro / AI skater as the player: its own part models first (marquee.big), then createacharacter for the rest
     if (b.character && character) {
-        const auto archives = character_archives(big_dir);
-        report_originals("character (marquee / livingworld)", assets::attach_archive_originals(archives, character_name(*character), &*b.character, nullptr));
+        const auto name = character_name(*character);
+        // ==== Skate 1 / 2 pros ==== a Skate 2 pro's textures are his own game's (a Skate 1 pro's were all repacked: none to match)
+        const auto* pro = assets::find_foreign_pro(name);
+        if (const auto own = pro && pro->game() == assets::CosmeticSource::skate2 ? assets::foreign_marquee(pro->game()) : nullptr) {
+            const std::array<const assets::BigArchive*, 1> archive{own.get()};
+            report_originals("character (Skate 2 marquee)", assets::attach_archive_originals(archive, pro->source_recipe(), &*b.character, &b.maps));
+        } else if (!pro) {
+            const auto archives = character_archives(big_dir);
+            report_originals("character (marquee / livingworld)", assets::attach_archive_originals(archives, name, &*b.character, nullptr));
+        }
     }
     std::shared_ptr<const assets::CasSources> sources;
     try { sources = assets::cas_sources(); } catch (const std::exception& e) { std::cout << "CHARACTER_TEXTURES no createacharacter.big: " << e.what() << '\n'; }
