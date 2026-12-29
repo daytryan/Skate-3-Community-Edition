@@ -854,7 +854,7 @@ private:
             // chest, the arms and the trousers a heavy or thin skater's shirt had ledges at the waist, under the arms
             // (the pros' tops too: the same ledges on the Eric Shirt; and Skate 2's open tops, for their own: Skate 3's undershirt swells more, a heavy
             // skater's belly stood 5 cm out through their fronts)
-            const bool over_undershirt = other_game(p.asset) && !female_part && !model->second.attribute("InnerCutTypeRequired").empty();
+            const bool over_undershirt = other_game(p.asset) && !female_part && !cross_gender && !model->second.attribute("InnerCutTypeRequired").empty();
             if (((source == assets::CosmeticSource::skate1 && !cross_gender) || over_undershirt) && skate1_top_body().tee) {
                 std::erase_if(g->morphs, [](const auto& t) { return t.name.starts_with("fat"); });
                 assets::transfer_morphs(*g, *skate1_top_body().tee, "tee");
