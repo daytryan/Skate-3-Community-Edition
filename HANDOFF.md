@@ -22,6 +22,11 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+CRACKLING SOUND WITH THE GAME IN FRONT (2026-12-29, branch `sound-crackle` on CE main 43e1782f, worktree `.CLAUDE WORKSPACES\skate3-ce-online-hardening`,
+  CE main session; user: "got a user whos audio is bugged asf", "It crackles"; not merged)
+- Once the sound has run dry, the game keeps 85 ms of it ready instead of 43 ms until it is closed. research/SOUND_PROGRESS.md, log 2026-12-29.
+- NOT checked: on the player's PC. Whether it is their cause is not known (their log's `ran dry K times` says it).
+
 THE DEBUG CAM WORKS WHILE YOU WATCH SOMEONE ONLINE (2026-12-29, branch `spectate-debug-cam` on CE main 4ec3f10b, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`,
   session "Online"; user: "make it so when your spectating someone or watching someone play in spot battle or other game modes allow the debug cam to work atm it still
   attached to the user", "merge it once the checks pass"; merged into CE main 2026-12-29)
