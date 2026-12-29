@@ -5,7 +5,7 @@
 #extension GL_EXT_nonuniform_qualifier : require
 #extension GL_GOOGLE_include_directive : require
 // SPDX-License-Identifier: GPL-3.0-only
-// HOST (Community Edition; not TU3) ==== ray traced shafts ==== (research/RAY_TRACING.md 9; vk_renderer.cpp fit_god_ray_frame, record_half_post):
+// HOST (Community Edition; not TU3) ==== ray traced shafts ==== (research/RAY_TRACING.md 8; vk_renderer.cpp fit_god_ray_frame, record_half_post):
 // the Graphics Overhaul's God Rays while ray tracing is drawn. Takes the place of the first, half-size stage of god_rays.frag and lamp_rays.frag:
 // rays instead of their shadow maps, so what moves (the skater, boards, other players, dropped objects) cuts the light too, however far off, and
 // what glows and the lightning light the haze. lamp_rays.frag's own stages follow: the blur that adds the 4 x 4 block up, then the blend.

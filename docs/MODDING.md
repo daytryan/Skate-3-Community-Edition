@@ -354,6 +354,10 @@ window's. It is `performance_mode` in `config.ini` and the launcher's game setti
   - Both temperatures go from 2000 K to 12000 K in 500 K steps and offer the original colour as Default. [Colour temperature approximation](https://tannerhelland.com/2012/09/18/convert-temperature-rgb-algorithm-code.html)
 - **Sky & Fog** holds Sky, Sky Lighting, Sky Rotation, Sky Brightness and Fog (the weather is its own mod since 2026-12-05: [Weather](#weather)).
   - Sky lists Retail and the panoramas you imported. It accepts `.hdr` and scanline `.exr` with no compression or RLE, ZIP, ZIPS, PIZ, DWAA or DWAB. The game shrinks panoramas over 8192 x 4096 while loading. A file it cannot read falls back to the retail sky, says why in a popup and logs `HOST_SKY ... could not be read`.
+- **Light Rays** holds **Sun Rays** (streaks from the sun while it is in the picture) and **God Rays** (shafts of light hanging in the air: sunlight through trees and past
+  buildings by day, under the street lamps at night), each with a strength from 1 to 10. With any **Ray Tracing** setting on, God Rays use it: your skater, boards, other players
+  and dropped objects cut the light too, fog, rain and snow make the shafts stronger, lightning throws its own, and with **Emissive Lights** or **Path Tracing** lit signs and
+  neon light the fog round them. Ray Quality sets how fine they are.
 - **Water** sets how the sea looks (the harbour at Industrial, the reservoir at University, the sea on the horizon). It needs
   **Reflections** on **Live**, which this page repeats (with the other two sources every water is the game's own).
   - **Water Shader** Off gives every water its retail look while the rest of the overhaul (its live reflections included) stays on:

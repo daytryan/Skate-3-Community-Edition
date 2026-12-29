@@ -2457,7 +2457,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     Buffer lamp_ray_uniform;
     VkPipeline lamp_ray_pipeline = VK_NULL_HANDLE, lamp_ray_composite_pipeline = VK_NULL_HANDLE;
     bool lamp_rays_now = false;
-    // ==== ray traced shafts ==== (HOST, ray_shafts.frag; research/RAY_TRACING.md 9) while ray tracing is drawn its rays find the light in the air, the
+    // ==== ray traced shafts ==== (HOST, ray_shafts.frag; research/RAY_TRACING.md 8) while ray tracing is drawn its rays find the light in the air, the
     // sun's and the lamps', in place of both shadow maps: the first stage alone, the others are the lamp rays'.
     VkPipelineLayout ray_shaft_layout = VK_NULL_HANDLE;
     VkPipeline ray_shaft_pipeline = VK_NULL_HANDLE;

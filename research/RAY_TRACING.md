@@ -124,3 +124,18 @@ High, Ultra; any but the first two is all of it with Path Tracing, whatever the 
 over the settings in host_graphics.cpp). Ultra is the videos' alone: 4 shadow rays, 8 paths x 4 bounces, 4 glowing things a pixel; over 9 million pixels (4K with supersampling) High takes
 its place, for one draw of two seconds is a lost card to Windows. Path Tracing still needs Dynamic Lighting. A captured frame waits for its own shaders (`wait_for_ray_set`), so the rays are
 there from the first frame. Test hook: SKATE3_TEST_DEMO_RENDER_RAYS=0..4 beside SKATE3_TEST_DEMO_RENDER.
+
+## 8. God Rays by rays
+
+User, 2026-12-29: "real light shafts would be cool". No row of its own: with God Rays on (Light Rays page) and any ray tracing drawn, the rays find the light in the air. Off, or with no
+ray tracing: god_rays.frag and lamp_rays.frag with their shadow maps, as before (research/modding/ATMOSPHERE.md "God Rays").
+
+- **One shader**, `ray_shafts.frag`, takes the place of the first, half-size stage of both (`record_half_post`, `shafts_traced`); lamp_rays.frag's blur and blend follow. It has the rays' own
+  sets and, as a fourth, the half-size passes' (`ensure_shaft_pipeline`). No shadow map is made or redrawn meanwhile, and nothing depends on the frame's number.
+- **The sun**: `lit_air`, steps along the view ray, more of them near (weight e^(-t / 60 m), to 200 m; the shadow map's march ended at 50 m). A ray to the sun at each, and from lit air one more
+  1.2 or 3.5 m beside it: the same rule as god_rays.frag's (lit air beside shaded air counts), so open ground stays as it was. The skater, boards, other players and props count as trees do.
+- **Lamps**: `lamp_air`, the 16 lamps and cones of `fit_lamp_rays`. Each lamp's light along the view ray is added up without a ray, then rays at places picked by their share of it say how much arrives.
+- **Signs, neon and other glowing things** (section 3's lights): `glow_air`, on fog, rain and snow in the dark alone; needs Emissive Lights or Path Tracing.
+- **Weather**: thicker air (`thickness`: the Fog row's, and the rain's and snow's own haze) takes more light. Under closed cloud there is no sun to cut (as before); a lightning flash
+  sends its own shafts from the strike.
+- Test aid: `SKATE3_RAYS=<bits | 512>`: the shadow maps' shafts with the same rays, to compare.
