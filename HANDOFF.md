@@ -36,7 +36,8 @@ THREE TESTS THAT FAILED NOW AND THEN, AND A HANG WHEN A VIDEO ENDS (2026-12-29, 
   catches it; a client changed to sit it out still fails.
 - Checked: full build; ctest 308 of 308 (-E world_query_candidate, ten at a time, plain TEMP, SKATE1_DATA and SKATE2_DATA set). Repeated under the loads that broke them: mods_builtin 8 of 8 beside
   another copy in the same TEMP, discord_presence 28 of 28 starved, video_writer_tests 20 of 20 (four at a time, processor load beside them).
-- NOT checked: a video exported in the game itself; the hang again on the card with the fix. The runs that caused it were stopped: during them the NVIDIA
+- A real export with the merged code (1fc2c17d, hidden, an 11.6 s ride, 1080p60 with sound, the card's encoder): done in 15 s, the file plays through, a clean exit.
+- NOT checked: a cancelled export in the game itself; the hang again on the card with the fix. The runs that caused it were stopped: during them the NVIDIA
   driver reset (OBS's replay buffer stopped) and the PC stood still for 12 minutes. Details, stacks and tools: side-session note `ce-flaky-tests.md`.
 
 ONLINE: ONLY 0.3.9 SERVERS (2026-12-29, branch `online-no-fallback` from CE main 5fc0db2e, worktree `.CLAUDE WORKSPACES\skate3-ce-online-hardening`, the CE
