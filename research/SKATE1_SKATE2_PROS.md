@@ -2,7 +2,7 @@
 
 2026-12-28, branch `claude/s1-s2-pros-68dcf9`. User: "Can u port the marquee and pros from skate 1 and 2". The marquee items were there
 (MARQUEE_SKATE2_SKATE1.md); this is the pros themselves. Names, counts and measures only, no game data. Labels: R RECOVERED, I INFERRED,
-P PROVISIONAL. **State: written and proofread, NOT compiled and NOT run** ("What is checked" below).
+P PROVISIONAL. State: built, tested and seen in the game ("What is checked" below).
 
 ## How it works
 - A pro is a recipe name everywhere (lists, caches, a party's saved players, the online look). Theirs is their own game's recipe with a
@@ -53,12 +53,15 @@ Left out:
   boards are drawn as skin, Skate 3's as `default_skateboard`, with maps of the same values: they take that one.
 - Skate 1: `skate1_maps_to_skate3` (moved out of cas_live_skater.hpp, now shared): normals repacked, the gloss into the alpha for cloth. Skin
   keeps its alpha at 255 and takes `default_skin`; hair takes `default_hair`.
-- Skate 1's hair has a tint per pro (R: its class's `diffuse_tint` and `diffuse_tint0`, mixed along the strand by the second UV's u). Here
-  the middle of the two colours the whole cut (P). It matters for Gonzales, Rodriguez, Way and McKay, whose roots are dark.
-- **Skate 1 hair's second UV pair is that mix, not a place on a map.** Skate 3's hair programs read the cut-out there (HAIR_UVS.md), so a cut
-  came out full of holes. Fixed in `read_cas_part_geometry`: Skate 1 hair gives its first pair for both. 19 of the 20 characters whose
-  cut has a second pair are left out of Edit Skater as "bald", "see-through" or "torn" (`kSkate1LeftOut`; the 20th is Mike's cut again): I
-  because of this, so worth looking at again.
+- **Skate 1's hair (R, its `hairspec.psh`)**: the second UV pair is no place on a map. Its u says how much of a strand is hair (1) and how
+  much is the fringe drawn over the skin (0): the tint goes from `diffuse_tint0` to `diffuse_tint` by it, and shine and rim are multiplied by
+  it. Skate 3's hair program has neither, so both are painted into the cut's own picture (`paint_skate1_hair`): colour x tint, and the
+  shine, which Skate 3 reads from the alpha (0 to 111), x that share. Before, the fringe had full shine: white streaks on Gonzales, Boulala
+  and Way. A cut without the second pair is drawn by `hairnormalspec.psh` with `diffuse_tint` alone.
+- Skate 3's hair programs read the cut-out at the second pair (HAIR_UVS.md), so a Skate 1 cut came out full of holes: 19 of the 20
+  characters whose cut has one had been left out of Edit Skater. `read_cas_part_geometry` gives such a cut its first pair for both.
+- Some Skate 1 outfits are two meshes with the same vertices and material, split by the bone limit alone (Eric, Mike). Edit Skater read one of
+  them, so their trousers and shoes had one leg; it reads both now (`read_both_halves`).
 - A Skate 1 cap sits among the hair (Joel, Sammy, Rattray, McKay, Gallant): the mesh with a colour picture and no cut-out is a hat.
 
 ## Online, demos, memory
@@ -75,6 +78,9 @@ Left out:
   The sheets are the script's own drawing (colour pictures only, no game shader).
 - Tests written: `foreign_pros` (the list, the maps, a set-up without the files, stances against the disc), `foreign_pro_skaters` (all 64 built),
   `freeskate_options` (the lists with, without and switched off).
-- **NOT checked: that it compiles, any test, anything in the game** (driifty stopped all builds and tests on 2026-12-28). After that: shading
-  by day, by night and with the Graphics Overhaul, cloth, Edit Skater's Skate 1 hair (its second UV changed), headings in the picker, a called
-  pro, a party, two clients on a local server, memory.
+- In the game (2026-12-29, 6f1cfe74, hidden runs with the Vulkan validation layers: no messages): full build, 309 of 309 tests
+  (`world_query_candidate` left out). All 64 in the Free Play picker from the front, back, side and the face twice: right faces, clothes,
+  boards, names and headings, no broken joint. Ten ridden (push, crouch, ollie, flip, grind). Day, the sunny preset and moonlit night.
+  A pro picked and loaded; Party Play lists all 64 and two took their turns; 3991 MB in that run. A demo played back bit for bit, with the local
+  skater in it. Two clients on a local server: with the files the pro himself, without them Skate 3's version of him or the default skater.
+- The first load of a pro builds him from the disc: 0.05 to 0.4 s, 4 to 5 s for a few with a cold disk.
