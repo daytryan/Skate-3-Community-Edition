@@ -3628,6 +3628,7 @@ private:
         }catch(const std::exception& e){std::cerr<<"Skate 1 strings unavailable: "<<e.what()<<'\n';}
         for(std::size_t k=dlc_strings.size();k-->1;)dlc_strings[k-1]->set_fallback(dlc_strings[k]);
         if(!dlc_strings.empty())localization->set_fallback(dlc_strings.front());
+        localization->use_plain_words(language); // ==== plain words ==== no Xbox in what the player reads
         return localization;
     }
 public:

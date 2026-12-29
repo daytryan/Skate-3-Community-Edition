@@ -46,7 +46,8 @@ int main() try {
             host->frame(viewer, 0, 1.0 / 60.0);
         }
     };
-    { // ==== close game ==== Close Game asks over the crossbar: No leaves the menu up, Yes closes it
+    { // ==== plain words, close game ==== the host's strings are the port's, and Close Game asks over the crossbar: No leaves the menu up, Yes closes it
+        check(host->localize_utf8("ID_CROSSBAR_MULTIPLAYER") == "Online", "the tab beside Main reads Online");
         int yes = 0;
         host->toggle();
         run(90);

@@ -827,6 +827,11 @@ const CrossbarItem* CrossbarMenuModel::option_item(int option, int menu) const {
     return option >= 0 && static_cast<std::size_t>(option) < r.size() ? r[static_cast<std::size_t>(option)] : nullptr;
 }
 
+// ==== party row ==== HOST: the Online tab's Online Party row (TU3's Xbox LIVE Party, XBLPartyInvite) opens a list of three lines with
+// nothing behind them, so it is shown greyed out until there is. This is its one switch: true opens the list again (and its help line,
+// ID_CROSSBAR_PARTY_INVITE_HELPER_TEXT in apt_localization.cpp, needs other words then).
+constexpr bool party_row_works = false;
+
 bool CrossbarMenuModel::item_enabled(int option, int menu) const {
     const auto r = rows(menu);
     if (option < 0 || static_cast<std::size_t>(option) >= r.size()) return false;
@@ -836,6 +841,7 @@ bool CrossbarMenuModel::item_enabled(int option, int menu) const {
     const auto& name = r[static_cast<std::size_t>(option)]->name;
     if (park && (name == "SkateReel" || name == "SkateWith")) return false;
     if (!mode_->variants.empty()) return online_row_enabled(name); // ==== online ====
+    if (name == "XBLPartyInvite") return party_row_works; // ==== party row ====
     return !r[static_cast<std::size_t>(option)]->disabled;
 }
 int CrossbarMenuModel::current_option_index() const { return option_.empty() ? 0 : option_[static_cast<std::size_t>(menu_)]; }
