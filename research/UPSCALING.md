@@ -3,6 +3,9 @@
 User, 2026-12-29: "ray reconstruction would be cool also anything to improve prof would be good". Read at the sources on 2026-12-29 (links below); nothing of it was
 downloaded, built or measured here yet. HOST throughout: off by default, off = the game as it was.
 
+**Decided (user, 2026-12-29): "i dont rlly want dlss".** No DLSS, and so no Ray Reconstruction, which exists only inside NVIDIA's DLSS files: nothing of NVIDIA's is downloaded or built in.
+The section on it below is kept only so that nobody has to look it up again. FSR was asked about at the same time and is not answered: nothing of AMD's is downloaded before a yes to it.
+
 ## Which one for every card
 
 | | Vulkan | What comes with it | Licence | Cards |
@@ -12,7 +15,7 @@ downloaded, built or measured here yet. HOST throughout: off by default, off = t
 | XeSS 3.0.2 (Intel) | closed DLL (78 MB) | needs VK_EXT_mutable_descriptor_type off Intel | binary only | most |
 | FSR 2.2.1 | GLSL source | 27 files, 517 KB; more ghosting than 3.1 | MIT | all |
 
-**Taken: the GLSL of FSR 3.1.4 with a Vulkan host of our own** (an estimate of 500 to 800 lines; AMD's own host is 72 more files and a shader tool).
+**The one to take, if any: the GLSL of FSR 3.1.4 with a Vulkan host of our own** (an estimate of 500 to 800 lines; AMD's own host is 72 more files and a shader tool).
 Known faults to patch: `rw_luma_history` is declared rgba8 for an RGBA16F image (SDK issue 161), SPD lacks a barrier round its counter (black frames on Intel, issue 216),
 `PreviousFrameUpscaleSize()` for `UpscaleSize()` in reproject.h (3.1.6's one change).
 Cost by AMD's table: 0.9 ms (RX 6800 XT) to 2.0 ms (RX 5700 XT) for 1440p Quality; 106 MB. No figure for an RTX 3070: to be measured.
@@ -22,7 +25,7 @@ Inputs: colour before the tone curve and before bloom / depth of field, linear (
 the jitter), jitter Halton(2, 3) - 0.5 with 8 x (output / render)^2 steps, a reactive mask for what blends, exposure or its own, mip bias log2(render / output) - 1.
 Steps: 1.0 (native), 1.5 Quality, 1.7 Balanced, 2.0 Performance, 3.0.
 
-## DLSS and DLSS Ray Reconstruction (SDK 310.9.16, 2026-10-16)
+## Not wanted: DLSS and DLSS Ray Reconstruction (SDK 310.9.16, 2026-10-16)
 
 - **Cards**: any RTX card, 20 and 30 series included. DLSS from driver 512.15, Ray Reconstruction from 580; the user's 621.40 does both.
 - **Cost on an RTX 3070** (NVIDIA's tables, Performance mode = half the width and height):
