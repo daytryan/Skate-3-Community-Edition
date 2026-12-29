@@ -2,17 +2,17 @@ bloom_level	n:8
 dynamic_lighting	b:1
 dynamic_shadows	b:1
 fog	s:medium
-fog_brightness	n:70
-fog_density	n:110
-fog_start	n:20
-fog_tint	n:4
+fog_brightness	n:100
+fog_density	n:150
+fog_start	n:15
+fog_tint	n:2
 foliage_season	s:original
 format	n:1
 god_ray_strength	n:7
 god_rays	b:1
-lamp_brightness	n:7
-lamp_colour_hue	n:0.5
-lamp_colour_saturation	n:0.7
+lamp_brightness	n:9
+lamp_colour_hue	n:0.53
+lamp_colour_saturation	n:0.9
 lamp_colour_value	n:1
 lamp_temperature_kelvin	n:0
 live_reflections	b:1
@@ -20,9 +20,9 @@ name	s:Neon Night
 neon_indicators	b:1
 scene_refinements	b:1
 sky	s:Purple Night.exr
-sky_brightness	n:-6
+sky_brightness	n:-4
 sky_lighting	b:1
-sky_rotation	n:120
+sky_rotation	n:210
 street_lamps	s:auto
 subsurface_skin	b:1
 sun_ray_strength	n:4

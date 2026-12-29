@@ -1,10 +1,10 @@
 bloom_level	n:5
 dynamic_lighting	b:1
 dynamic_shadows	b:1
-fog	s:light
-fog_brightness	n:105
-fog_density	n:90
-fog_start	n:60
+fog	s:medium
+fog_brightness	n:85
+fog_density	n:120
+fog_start	n:20
 fog_tint	n:0
 foliage_season	s:spring
 format	n:1
@@ -20,14 +20,14 @@ name	s:Spring Morning
 neon_indicators	b:1
 scene_refinements	b:1
 sky	s:Bright Morning.exr
-sky_brightness	n:0
+sky_brightness	n:-1
 sky_lighting	b:1
-sky_rotation	n:0
+sky_rotation	n:300
 street_lamps	s:auto
 subsurface_skin	b:1
 sun_ray_strength	n:4
 sun_rays	b:0
-sun_temperature_kelvin	n:5000
+sun_temperature_kelvin	n:4300
 water_caustics	b:1
 water_crest_light	b:1
 water_fine_waves	b:1

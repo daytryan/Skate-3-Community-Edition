@@ -17019,7 +17019,8 @@ void VulkanRenderer::set_decoration_lights(std::span<const DecorationLight> ligh
         const float bright = 0.2126f * l.colour[0] + 0.7152f * l.colour[1] + 0.0722f * l.colour[2];
         if (!(bright > 0.f) || !(l.light > 0.f)) continue;
         Impl::RayEmitter e;
-        for (int k = 0; k < 3; ++k) e.at[k] = l.at[static_cast<std::size_t>(k)], e.colour[k] = l.colour[static_cast<std::size_t>(k)] / bright;
+        // (half their colour: the five kinds of bulb together came out magenta, and a lit bulb is paler than its glass)
+        for (int k = 0; k < 3; ++k) e.at[k] = l.at[static_cast<std::size_t>(k)], e.colour[k] = 0.5f + 0.5f * l.colour[static_cast<std::size_t>(k)] / bright;
         e.facing[3] = l.light;
         points.push_back(e);
     }

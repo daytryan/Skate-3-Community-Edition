@@ -7211,7 +7211,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             viewer.set_decorations(g.vertices, g.indices, g.parts);
             christmas_cards = std::move(g.cards);
             { // ==== ray tracing ==== the fairy lights' own light, six neighbours on a wire (or a tree) as one. HOST: how much a bulb gives.
-                constexpr float kBulbLight = .013f;
+                constexpr float kBulbLight = .010f;
                 std::vector<skate3::render::DecorationLight> lights;
                 std::size_t together = 0;
                 for (std::size_t k = 0; k < christmas_cards.size(); ++k) {

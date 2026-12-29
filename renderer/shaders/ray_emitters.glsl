@@ -25,7 +25,9 @@ float glow_from(uint i, vec3 p, vec3 n) {
     const float away = dot(e.facing.xyz, e.facing.xyz) > 0.0 ? max(0.05 + 0.95 * dot(-l, e.facing.xyz), 0.0) : 1.0;
     const float reach = 900.0 * e.facing.w; // (vk_renderer.cpp: as far as it gives 1 / 900)
     const float edge = clamp(1.0 - (d2 * d2) / (reach * reach), 0.0, 1.0);
-    return e.facing.w * away * edge * edge * max((dot(n, l) + 0.15) / 1.15, 0.0) / (d2 + 0.32 * e.at.w + 0.02);
+    // (a point is fairy lights: by day they are next to nothing, as the location arrows are, map.frag host_neon_scale)
+    const float day = e.at.w > 0.0 ? 1.0 : mix(0.12, 1.0, s3_frame.host_sky.x != 0.0 ? 1.0 - smoothstep(0.25, 0.5, host_sky_level()) : 0.0);
+    return e.facing.w * day * away * edge * edge * max((dot(n, l) + 0.15) / 1.15, 0.0) / (d2 + 0.32 * e.at.w + 0.02);
 }
 vec3 glow_colour(uint i) { // what its part of its picture looks like from afar
     const RayEmitter e = ray_emitters[i];

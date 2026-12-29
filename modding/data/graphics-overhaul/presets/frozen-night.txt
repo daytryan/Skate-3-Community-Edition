@@ -1,10 +1,10 @@
-bloom_level	n:6
+bloom_level	n:7
 dynamic_lighting	b:1
 dynamic_shadows	b:1
-fog	s:medium
-fog_brightness	n:60
-fog_density	n:90
-fog_start	n:30
+fog	s:heavy
+fog_brightness	n:130
+fog_density	n:120
+fog_start	n:10
 fog_tint	n:2
 foliage_season	s:winter
 format	n:1
@@ -14,20 +14,20 @@ lamp_brightness	n:6
 lamp_colour_hue	n:-1
 lamp_colour_saturation	n:1
 lamp_colour_value	n:1
-lamp_temperature_kelvin	n:7500
+lamp_temperature_kelvin	n:8000
 live_reflections	b:1
 name	s:Frozen Night
 neon_indicators	b:1
 scene_refinements	b:1
-sky	s:Moonlit Night.exr
-sky_brightness	n:-4
+sky	s:Blue Night.exr
+sky_brightness	n:-3
 sky_lighting	b:1
-sky_rotation	n:60
+sky_rotation	n:0
 street_lamps	s:auto
 subsurface_skin	b:1
 sun_ray_strength	n:4
 sun_rays	b:0
-sun_temperature_kelvin	n:0
+sun_temperature_kelvin	n:10000
 water_caustics	b:1
 water_crest_light	b:1
 water_fine_waves	b:1

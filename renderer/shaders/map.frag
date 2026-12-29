@@ -329,8 +329,14 @@ void s3_read_rays() {
     if (s3_on(OFF_WEATHER) && s3_on(OFF_WEATHER_SNOW)) return; // (nobody is in the pre-pass while snow lies: vk_renderer.cpp perf_actor_depth)
 #else
     if ((s3_frame.host_rays.x & 16u) != 0u) {
-        const vec4 mirror = texelFetch(sampler2D(host_ray_mirror, samplers[0]), ivec2(gl_FragCoord.xy), 0);
-        if (mirror.a > 0.0 && abs(mirror.a - here) <= slack) s3_ray_mirror = vec4(mirror.rgb, 1.0);
+        // (one ray a pixel: leaves and wire in it are single specks, so the mean of the pixels round this one)
+        vec4 sum = vec4(0.0);
+        for (int k = 0; k < 9; ++k) {
+            const vec4 mirror = texelFetch(sampler2D(host_ray_mirror, samplers[0]), ivec2(gl_FragCoord.xy) + ivec2(k % 3, k / 3) - 1, 0);
+            if (k == 4 && (mirror.a <= 0.0 || abs(mirror.a - here) > slack)) { sum = vec4(0.0); break; }
+            if (mirror.a > 0.0 && abs(mirror.a - here) <= 2.0 * slack) sum += vec4(mirror.rgb, 1.0) * (k == 4 ? 4.0 : (k & 1) == 1 ? 2.0 : 1.0);
+        }
+        if (sum.a > 3.5) s3_ray_mirror = vec4(sum.rgb / sum.a, 1.0);
     }
 #endif
     const ivec2 beside[5] = ivec2[5](ivec2(0), ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
@@ -368,7 +374,7 @@ void s3_read_rays() {
 // program has the sun and its shadows).
 float s3_ray_share(float sky_light) {
     if (!s3_rays || s3_ray_bounce.a <= 0.0) return 1.0;
-    return clamp(1.7 * dot(s3_ray_bounce.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(sky_light, 1e-4), 0.18, 1.0);
+    return clamp(2.4 * dot(s3_ray_bounce.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(sky_light, 1e-4), 0.18, 1.0);
 }
 const uint VIEW_LIT = 0u, VIEW_ALBEDO = 1u, VIEW_LIGHTMAP = 2u, VIEW_MATERIAL = 3u, VIEW_DECAL = 4u,
            VIEW_DISTANCE = 5u, // ==== baked reflections ==== the bake's own view (render/reflection_probes.hpp)
