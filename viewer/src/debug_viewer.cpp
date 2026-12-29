@@ -6310,6 +6310,7 @@ void DebugViewer::upload_ui_textures(std::span<const assets::SkateTexture> textu
 void DebugViewer::set_screen_blur(const render::ScreenBlur& blur) { impl_->screen_blur = blur; }
 void DebugViewer::set_world_ribbons(std::vector<RibbonVertex> vertices, std::vector<RibbonBatch> batches) { impl_->ribbon_vertices = std::move(vertices); impl_->ribbon_batches = std::move(batches); }
 void DebugViewer::set_particles(std::vector<RibbonVertex> vertices, std::vector<RibbonBatch> batches) { impl_->particle_vertices = std::move(vertices); impl_->particle_batches = std::move(batches); }
+void DebugViewer::set_decoration_lights(std::span<const render::DecorationLight> lights) { impl_->join_render(); impl_->renderer->set_decoration_lights(lights); }
 void DebugViewer::set_decoration_cards(std::vector<RibbonVertex>& vertices, std::vector<RibbonBatch>& batches) { impl_->card_vertices.swap(vertices); impl_->card_batches.swap(batches); }
 void DebugViewer::set_park_gizmo(std::vector<RibbonVertex> vertices) { impl_->park_gizmo = std::move(vertices); }
 void DebugViewer::set_ribbon_splines(std::vector<SplineBlock> blocks) { impl_->ribbon_splines = std::move(blocks); }
