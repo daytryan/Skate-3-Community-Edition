@@ -43,6 +43,19 @@ QUICK EXPORT: EVERY FRAME RATE, AND A NAME FOR THE VIDEO (2026-12-29, branch `qu
   common; the joined code is not built.
 - State: merged into CE main (user: "Merge it"), not pushed. Community Edition only (skate 3 cpp has no Quick Export).
 
+THE LAUNCHER PLAYS YOUR VIDEOS ITSELF (2026-12-29, branch `reel-videos` on top of CE main 0ba0ca5d, worktree `.CLAUDE WORKSPACES\skate3-ce-reel-videos`, a side session of the
+  CE main session; user: "allow user to play em back in the launcher too")
+- Reel > a video > Play, or a double click: it plays in the page, in the lists' place. Pause (Space), a bar to jump along, volume, Back (Esc), and Open in Player for the PC's own
+  player. It pauses on another page or when the launcher hides, and Back frees the file at once (rename / delete right after).
+- launcher/gui/video_player.py: Qt's player, in the exe already, on Windows' own Media Foundation (its default, DirectShow, reads no .mp4). Qt draws the frames. Do not go back to a
+  Python video surface: it hung or crashed the launcher in about one close in three. The colours are put back to full range (Media Foundation hands out 16 to 235).
+- launcher/main.py ends the process at once when all is closed, as the updater did already: Python's own shutdown could crash or hang there.
+- Checked: all 417 launcher tests; the whole player in the real window, unseen; inside a packed one-file exe; a real Export Video from the button (a 6 s demo in 53 s, listed at once,
+  then played), which the entry below had left open.
+- Open: in 2 of 67 starts in the full launcher the video stayed on its first frame. Both came while the user's game was running and the PC was very busy; not reproduced after (45
+  starts, also with six launchers at once). Not found why. The sound was never listened to (tests run at volume 0).
+- State: merged into CE main 2026-12-29 (user: "Merge it"), not pushed.
+
 THE LAUNCHER'S REEL SHOWS YOUR VIDEOS, AND EXPORTS THEM (2026-12-29, branch `reel-videos` from CE main 906660bf, worktree `.CLAUDE WORKSPACES\skate3-ce-reel-videos`, a side
   session of the CE main session; user: "under reels in the launcher show the videos you have exported allow you to export from the launcher, show thumbnails of the videos and
   put videos next to pbs for the filters")
@@ -56,7 +69,7 @@ THE LAUNCHER'S REEL SHOWS YOUR VIDEOS, AND EXPORTS THEM (2026-12-29, branch `ree
 - Checked: all launcher tests; the real window unseen on copies of the user's files (25 items: open in 83 ms, all nine pictures 0.5 s later), down to the smallest window; the same
   code inside a packed one-file exe; the game's video writer watched while it wrote with each encoder: never listed before it was whole.
 - NOT checked: a real Export Video through the game from the new button (the user's game was open; the command it starts is unchanged), Play in a real player.
-- State: merged into CE main 2026-12-29 (user: "Merge both"), not pushed. Playing a video inside the launcher (user, same day) is being made on `reel-videos`, not merged.
+- State: merged into CE main 2026-12-29 (user: "Merge both"), not pushed. Playing a video inside the launcher: the entry above.
 
 A PICKED WHITE ON CLOTHES IS THE GAME'S OWN WHITE (2026-12-29, branch `true-white` from CE main ba3d31ef, worktree `.CLAUDE WORKSPACES\skate3-ce-online-hardening`,
   the CE main session; user: "small bug, when adjusting colors bright white is actually not fully white")
