@@ -22,6 +22,51 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+THE PARK EDITOR ON EVERY MAP (2026-12-29, branch `claude/park-editor-anywhere-95b464`, worktree `.claude\worktrees\park-editor-anywhere-95b464`, side session of Core: S3CE;
+  user: "make it so da park edita is the objekt droppa now in out of parks", 2026-12-29: "push"). research/CITY_PARK_EDITOR.md.
+- LB + B outside a park opens the whole skate.Park editor (catalogue, free camera, snapping, sizes, styles, colours, groups), not the props-only dropper. What is built is kept per
+  map in `<profile>/CITY_PARKS/<map>.city`; skate.Park saves and the maps themselves are never written. LB + Y resets all of it, with the game's own question.
+- Off the map in online games and Party Play, back afterwards. A demo carries what stood on its map (`city` line, research/DEMO_FILES.md).
+- NOT BUILT since main V.0.5.4's follow-ups came in (ray tracing 4cf775ce; bloom, online edges, the pros 06df6c07): the merged code has not been compiled. Built pieces in ray
+  tracing (shadows, reflections, the rays' light) are written and read over by a second session only.
+- Checked before those merges, on V.0.5.4 code, hidden runs in University: the editor opens, a piece is picked, placed, saved and there after a restart; day, rain and Dynamic
+  Lighting look right; seven test programs of the parts touched pass.
+- NOT checked: riding and grinding on a built piece, a placed prop, reset, the session marker, park and back, demos with and without pieces, online, Party Play, challenges, every
+  other map (Skate 1 / 2 too), speed and memory with many pieces, all tests.
+- Next: the build and those checks wait in this PC's queue (scratch scripts batchA.sh, batchB.sh), then fixes on top of main.
+
+THE PROS OF SKATE 1 AND SKATE 2 AS WHOLE SKATERS (2026-12-29, branch `claude/s1-s2-pros-68dcf9`, side session; user: "Can u port the marquee and
+  pros from skate 1 and 2", "can u port there marquee cosmetics too"). research/SKATE1_SKATE2_PROS.md.
+- 36 of Skate 2's and 28 of Skate 1's in Free Play, Call Skater and Party Play, after Skate 3's, built at run time from the player's own discs.
+- Checked on 6f1cfe74: full build, 309 of 309 tests, all 64 looked at in the picker (front, back, side, face), ten ridden, day and night, Party Play, a
+  demo, online with and without the files. The one fault seen, white streaks in Skate 1 hair, is fixed in 40270c38.
+- NOT checked: the merge with ray tracing and bloom is not built (read through only); 40270c38 itself was built and its three related tests pass. The hair fix
+  and the whole trousers and shoes of Eric and Mike in Edit Skater (new with it) were not looked at in the game yet.
+- Next, as soon as the PC is free: build the merge, look at both, then list the left-out Skate 1 haircuts that look right (`kSkate1LeftOut`).
+- State: on main, pushed 2026-12-29 (user: "push it").
+
+ONLINE EDGES ON EVERY COMPETITION MAP, AND IN PARTY PLAY (2026-12-29, branch `claude/comp-map-boundaries-02ff1b`, a side session of "Core: S3CE"; user: "need
+  to do online fuzzing boundries on all comp maps", "add it to party play", "i dont want you to make boundries for maps that dont have them", "push what u got")
+- Every online place has the edge the original games have for it: static from 13 m, sent back outside. New: all 35 Skate 1 games, 19 San Van free skates, the
+  (Manual) row, Black Box Park's 1-Up; New San Vanelona's Downtown West had Skate 3's Downtown edge. None is made up or lent. Table: research/ONLINE_EDGES.csv;
+  rules, versions together and oddities: research/ONLINE.md "Edges on every competition map"; code: tools/deck_viewer/online_boundary_files.hpp.
+- Party Play: Better Party Play > "Play Area Edge", on by default. Demos carry the edge and mark each send-back (research/DEMO_FILES.md).
+- `hom_indu_02_ol` starts at its own spot, not its career twin's 93 m outside the edge. Spawn on Player refuses somebody past this game's edge.
+- Checked, all on the code before main's ray tracing came in: the game builds; ride after ride over every edge without rendering, no fault in any edge (the run failed on
+  one start field no round reads; the check is corrected, not run since); hidden games: right edge loaded in five places, static in Park 'N Play, "Play Area
+  Edge" off and Free Roam take it away, a skater put outside in the Hall of Meat round is sent back, that round starts inside.
+- PUSHED ON THE USER'S WORD BEFORE IT WAS FINISHED (their game was open, so nothing could be built). NOT built: the merge with 4cf775ce, the test aid
+  `cross=`, the Spawn on Player line. NOT checked: a skater RIDING out over an edge in the game, playback of demos with an edge and of old PB demos, ctest,
+  mods_check, V.0.5.4 and this version in one session (read in the code only), by hand. The jobs for these wait in the shared queue.
+
+B LEAVES THE SHIRT'S GRAPHIC PLACES IN EDIT SKATER (2026-12-29, branch `claude/shirt-graphics-stuck-5ec8ad`; user: "when putting graphics onto a shirt you
+  always get stuck on the adding graphics menu and u cant exit it", then "push the fix")
+- Shirt Graphic Location (Front, Back, Left Arm, Right Arm) has no B in the real game: there A on Adjust Graphic leaves for Merchandise. Since 2026-12-26 A
+  goes back to the graphics list, so every way from that menu led back to it. It has B Back now, to Edit Clothing with the list's own camera.
+  assets/src/create_skater.cpp; research/CREATE_A_SKATER.md "Several graphics on everything".
+- NOT built and NOT run when it was pushed (the user's game was open): from the code alone. A test that walks every graphics menu in and out
+  (`picked_first`) is on the branch, on this PC only, until it has been built.
+
 BLOOM IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/overhaul-bloom-5d340b`, worktree `.claude\worktrees\overhaul-bloom-5d340b`, side session of Core: S3CE; user:
   "also pls add a bloom effect to the graphics overhaul", then "push"). Design, the numbers and how they were found: research/OVERHAUL_BLOOM.md.
 - Game Settings > Mods > Graphics Overhaul > Bloom: Bloom (off by default) and Bloom Strength 1 to 10; the Replay Editor's Graphics tab has it too. Everything bright in the picture
