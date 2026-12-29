@@ -766,7 +766,7 @@ SKATE 1 SHIRTS: TORN COLLARS AND BULGES AT THE WAIST (2026-12-25, branch `claude
   the shirt bent with that; on a heavy or thin skater it swelled in ledges. (The picture's "blue": the light blue shirt's own colour in shadow.)
 - Fix: `fit_garment_collar` (layers move together from the chest up) and `tuck_neck_flap` (the neck's skin behind the cloth), Skate 2's tops too; Skate 1's are
   fitted over what is there (neck, arms, all of Skate 3's trousers) and swell and bend as Skate 3's long-sleeve tee (`CasLiveSkater::skate1_top_body`).
-- Skaters saved in Skate 1 / Skate 2 clothes are built once again ("shirts 1" in the stamp, its own number: the waists' branch raises the other).
+- Skaters saved in Skate 1 / Skate 2 clothes are built once again (the "shirts" number in the stamp, its own number: the waists' branch raises the other).
 - Checked: Release, all targets, no compiler warnings; ctest 280 / 281 on the merged code: online_places_retail
   passes without SKATE1_DATA (it fails with the Skate 1 disc set on any branch). New: collar_fit (all 20 Skate 1 tops pass, all 20 failed
   before), two checks in foreign_cosmetics. All 15 Skate 1 shirts and jackets photographed before / after, three fresh checkers on them (their

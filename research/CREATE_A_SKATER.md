@@ -892,10 +892,29 @@ The picture's shirt: `shirt_buttonup_slvl_fc`, `volcom_lb02`: light blue, brown 
 - PROVISIONAL: the heights, the 2 cm and the test's limits, by eye and by those numbers.
 - Skate 2's tops take the collar step and the tuck (same fault, same functions), not the rest: they have targets of their own and some are worn over the
   undershirt. Skate 3 tops of the other gender (Both Genders) keep `fit_garment`.
-- Saved skaters in Skate 1 / Skate 2 clothes are built once again ("shirts 1" in the stamp, custom_cosmetics.cpp).
+- Saved skaters in Skate 1 / Skate 2 clothes are built once again (the "shirts" number in the stamp, custom_cosmetics.cpp; 2 since the sleeves below).
 - Open: in a deep crouch a 3 cm notch in the middle of the back hem of the long button-up and the sweater (Skate 3's tee is tied half to each thigh there); a fleck of skin at the back neckline of `tshirt_loose_slvl_nko` and a small notch behind the track jacket's stand-up collar (their edge ends inside Skate 3's
   thicker neck). Older: open jackets and the short-sleeve button-ups show the background at the bottom of a deep V, the tank top behind the neck: Skate 3's
   head has no skin that low, and nothing is worn under them.
+
+## Skate 1's long sleeves bulged at the forearm (HOST, 2026-12-29; user, with a picture: "fix these arms look ass whats with the big bulge")
+The picture's shirt: `tshirt_loose_slvl_nko`, the Alien Workshop owl. All 11 long-sleeve tops of Skate 1's Create-A-Skater had it, on a man and a woman.
+- Cause 1, the balloon: Skate 1's forearm is thicker than Skate 3's (round it, as a radius, 15 / 25 / 35 % of the way to the wrist: 47 / 46 / 44 mm against 42 / 40 / 38; equal
+  at the wrist, 26 to 27). A sleeve made over it was never taken in, so it stood 3 to 8 mm further off Skate 3's arm than off its own, over a tight cuff. Skate 2's tops
+  go through `retarget_garment`; Skate 1's never did. Now `take_in_sleeves` does it for the sleeves alone: none above the middle of the upper arm, in full from the elbow, none at
+  the cuff (moved there too, a heavy woman's palm came through it).
+- Cause 2, the dent below the elbow: under a long sleeve only the hand is worn, and the lower half of the sleeve took the skin weights of that piece's top edge (4 to 8 %
+  of it went with the hand, the rest with the end of the forearm; Skate 3's sleeves and arm spread the roll over ForeArmTwist and ForeArmTwist1). Now a long sleeve takes
+  Skate 3's long-sleeve tee's weights all the way (`CasLiveSkater::geometry`). Tried and left out: the tee's sleeves cut out as an arm part (a fold at the armpit), the hand's weights
+  blended in at the cuff (skin came through the loosest hoodie's again).
+- What is Skate 1's own: the sleeve is a loose one with an elastic cuff, the right one looser than the left. Taken in, the owl tee's forearm is within 1 to 5 mm of Skate 3's long
+  tee in the game's own stances, and exactly as far off the arm as Skate 1 made it (-0.05 mm; it was 4.5).
+- Skate 2's long sleeves do not have it: bent, their cloth stretches as Skate 2 made it (each against its own mesh in eight stances). The pros' tops are fitted another way and are untouched.
+- Numbers (ctest `collar_fit`, two more): sleeve further off the forearm than made 7.7 -> 1.9 mm, forearm cloth that goes with the hand 7.7 -> 0.4 %; all 11 failed before.
+  Skin through the cuff, eight stances, three body shapes, both genders: level or better (loosest hoodie 12 -> 0 cm2; the most that is left 10, a heavy woman's palm by the track jacket's cuff, 9 before).
+- How the stances were made without the game: the bone matrices of its own clips (cac_edit_male.abin CAS_STAND*, OnBoard / OffBoard.abin), the twist joints by the recovered formula
+  (HAND_ANIMATION.md), a small drawing script. Left as rest-pose joints, the twists wreck even Skate 3's own arm: draw that first.
+- PROVISIONAL: the fades (50 to 100 % of the upper arm, 70 to 95 % of the forearm) and the test's limits.
 
 ## Marquee items of Skate 2 and Skate 1 (HOST, 2026-12-24; user: "with the skate 2 skate 2 dlc and the skate 1 stuff could u also port there marquee items into the game pls")
 What is in the files, the counts and the per-character names: `research/MARQUEE_SKATE2_SKATE1.md`. The Skate 2 DLC packs hold no
