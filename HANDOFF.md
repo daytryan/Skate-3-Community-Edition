@@ -32,6 +32,28 @@ THE PROS OF SKATE 1 AND SKATE 2 AS WHOLE SKATERS (2026-12-29, branch `claude/s1-
 - Next, as soon as the PC is free: build the merge, look at both, then list the left-out Skate 1 haircuts that look right (`kSkate1LeftOut`).
 - State: on main, pushed 2026-12-29 (user: "push it").
 
+ONLINE EDGES ON EVERY COMPETITION MAP, AND IN PARTY PLAY (2026-12-29, branch `claude/comp-map-boundaries-02ff1b`, a side session of "Core: S3CE"; user: "need
+  to do online fuzzing boundries on all comp maps", "add it to party play", "i dont want you to make boundries for maps that dont have them", "push what u got")
+- Every online place has the edge the original games have for it: static from 13 m, sent back outside. New: all 35 Skate 1 games, 19 San Van free skates, the
+  (Manual) row, Black Box Park's 1-Up; New San Vanelona's Downtown West had Skate 3's Downtown edge. None is made up or lent. Table: research/ONLINE_EDGES.csv;
+  rules, versions together and oddities: research/ONLINE.md "Edges on every competition map"; code: tools/deck_viewer/online_boundary_files.hpp.
+- Party Play: Better Party Play > "Play Area Edge", on by default. Demos carry the edge and mark each send-back (research/DEMO_FILES.md).
+- `hom_indu_02_ol` starts at its own spot, not its career twin's 93 m outside the edge. Spawn on Player refuses somebody past this game's edge.
+- Checked, all on the code before main's ray tracing came in: the game builds; ride after ride over every edge without rendering, no fault in any edge (the run failed on
+  one start field no round reads; the check is corrected, not run since); hidden games: right edge loaded in five places, static in Park 'N Play, "Play Area
+  Edge" off and Free Roam take it away, a skater put outside in the Hall of Meat round is sent back, that round starts inside.
+- PUSHED ON THE USER'S WORD BEFORE IT WAS FINISHED (their game was open, so nothing could be built). NOT built: the merge with 4cf775ce, the test aid
+  `cross=`, the Spawn on Player line. NOT checked: a skater RIDING out over an edge in the game, playback of demos with an edge and of old PB demos, ctest,
+  mods_check, V.0.5.4 and this version in one session (read in the code only), by hand. The jobs for these wait in the shared queue.
+
+B LEAVES THE SHIRT'S GRAPHIC PLACES IN EDIT SKATER (2026-12-29, branch `claude/shirt-graphics-stuck-5ec8ad`; user: "when putting graphics onto a shirt you
+  always get stuck on the adding graphics menu and u cant exit it", then "push the fix")
+- Shirt Graphic Location (Front, Back, Left Arm, Right Arm) has no B in the real game: there A on Adjust Graphic leaves for Merchandise. Since 2026-12-26 A
+  goes back to the graphics list, so every way from that menu led back to it. It has B Back now, to Edit Clothing with the list's own camera.
+  assets/src/create_skater.cpp; research/CREATE_A_SKATER.md "Several graphics on everything".
+- NOT built and NOT run when it was pushed (the user's game was open): from the code alone. A test that walks every graphics menu in and out
+  (`picked_first`) is on the branch, on this PC only, until it has been built.
+
 BLOOM IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/overhaul-bloom-5d340b`, worktree `.claude\worktrees\overhaul-bloom-5d340b`, side session of Core: S3CE; user:
   "also pls add a bloom effect to the graphics overhaul", then "push"). Design, the numbers and how they were found: research/OVERHAUL_BLOOM.md.
 - Game Settings > Mods > Graphics Overhaul > Bloom: Bloom (off by default) and Bloom Strength 1 to 10; the Replay Editor's Graphics tab has it too. Everything bright in the picture

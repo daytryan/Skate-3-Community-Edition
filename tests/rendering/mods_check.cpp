@@ -221,6 +221,10 @@ int main() {
                 if (at >= 0) for (const auto& r : all.screens[static_cast<std::size_t>(at)].rows) if (r.title == title) return r;
                 throw std::runtime_error(std::string("no ") + title + " row on Better Party Play's page");
             };
+            check(row("Play Area Edge").text() == "On", "Better Party Play: Play Area Edge is on with nothing saved");
+            row("Play Area Edge").change(1);
+            check(read(priv / "mod-data" / "party-play-plus" / "storage.txt").find("edge\tb:0") != std::string::npos, "switched off, it is saved as the mod's flag");
+            row("Play Area Edge").change(1);
             check(row("Bounding Box Walls").text() == "Off", "Better Party Play: Bounding Box Walls is off with nothing saved");
             check(row("Wall Opacity").text() == "30%", "Wall Opacity starts at 30%");
             row("Wall Opacity").change(-1); row("Wall Opacity").change(-1); row("Wall Opacity").change(-1);

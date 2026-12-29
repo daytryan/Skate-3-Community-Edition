@@ -98,7 +98,7 @@ namespace party_ghost = skate3::viewer::party_ghost;
 #include "skate3/online/spectate_cycle.hpp" // ==== online ==== LB + B spectate cycling
 #include "skate3/online/demo_owner.hpp" // ==== demo owner ==== who recorded a demo, sealed
 #include "board_wheel_spin.hpp" // ==== online ==== the other players' boards roll their wheels
-#include "online_boundary.hpp" // ==== online ==== an online game's play-area boundary (static near its edge, sent back outside)
+#include "online_boundary_files.hpp" // ==== online ==== an online game's play-area boundary (static near its edge, sent back outside)
 #if defined(SKATE3_HAS_MISSIONS)
 #include "skate2_online_places.hpp" // ==== skate 2 world ==== Skate 2's own online places in San Vanelona
 #include "old_city_doors.hpp" // ==== walk-in doors ==== Skate 1's and Skate 2's walk-in teleporters
@@ -3898,6 +3898,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             // did; "" = not in the file, this game's own) and the spot ("<mode>|<challenge>|<kind>|<title>|<rules>", demo_spot_text;
             // nothing is done with it: Load Demo's list says what the run was)
             std::string rules,spot;
+            bool bounds_wait=false; // the play area is a Party Play game's (online_bounds_wait)
             unsigned options=0; // ==== demo mod options ==== the Mods > Other switches the tick ran with (replay::demo::mod_option)
             bool operator==(const DemoRound&)const=default;};                         // challenge; hulls: its groups, comma separated
         DemoRound demo_round_noted,demo_round_play; // the values last noted in this history / the file's values so far (a playback)
@@ -7883,32 +7884,23 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         // while this game's skater plays (not while it waits for another player's turn).
         skate3::viewer::online_boundary::Boundaries online_bounds;std::string online_bounds_name;
         bool online_bounds_active=false;float online_bounds_static=0.f;
-        // the play area of an online game's place (miscload.big data/boundary/<place>.xml), read when the place changes (the frame's
+        bool online_bounds_held=false;    // no sending back until the skater is inside again (the tick's guards)
+        bool online_bounds_placed=false;  // the area was just loaded, or a teleport has just ended
+        bool online_bounds_wait=false;    // Party Play's rule: put outside by a teleport, he is not sent back until inside (a playback: its "bounds_wait" notes)
+        bool online_bounds_sent=false;    // this recorded tick sent him back (its "sent_back" note)
+        bool party_edge_on=false;         // ==== Better Party Play ==== "Play Area Edge", as the party started
+        // the play area of an online game's place (online_boundary_files.hpp area_of), read when the place changes (the frame's
         // online block; a playback: its "bounds" notes)
         const auto online_bounds_load=[&](const std::string& place){
-            online_bounds_name=place;online_bounds={};
-            const std::string area(online_teams::without_team(place)); // ==== team mode ====
-            if(!place.empty()&&options.game_big_dir)try{
-                const skate3::assets::BigArchive online_misc(*options.game_big_dir/"miscload.big");
-                if(const auto* online_be=online_misc.find("data/boundary/"+area+".xml")){
-                    const auto online_bytes=online_misc.read(*online_be);
-                    if(auto online_poly=skate3::viewer::online_boundary::parse(std::string_view(reinterpret_cast<const char*>(online_bytes.data()),online_bytes.size())))
-                        online_bounds.polygons.push_back(std::move(*online_poly));}
-                // ==== skate 3 dlc free skates ==== a DLC world's place: its play area is in its pack (freeskate_dlc_maloof_nyc.xml in the
-                // Maloof pack, freeskate_dlc_dwmc.xml in Danny Way's ...), not in miscload.big
-                else for(const auto& online_pack:assets::find_dlc_bigs())try{
-                    const skate3::assets::BigArchive online_dlc(online_pack);
-                    if(const auto* online_dlc_be=online_dlc.find("data/boundary/"+area+".xml")){
-                        const auto online_bytes=online_dlc.read(*online_dlc_be);
-                        if(auto online_poly=skate3::viewer::online_boundary::parse(std::string_view(reinterpret_cast<const char*>(online_bytes.data()),online_bytes.size())))
-                            online_bounds.polygons.push_back(std::move(*online_poly));
-                        break;}
-                }catch(const std::exception&){} // (a pack that cannot be read has no play area to give)
+            online_bounds_name=place;online_bounds={};online_bounds_held=false;online_bounds_placed=true;std::string online_from;
+            if(!place.empty()&&options.game_big_dir)try{ // the place's file, under its own or another name; none: no edge (online_boundary_files.hpp)
+                if(auto online_area=skate3::viewer::online_boundary::area_of(place,options.map.stem().string(),*options.game_big_dir);online_area.polygon){
+                    online_bounds.polygons.push_back(std::move(*online_area.polygon));online_from=" ("+online_area.source+")";}
             }catch(const std::exception& online_e){std::cout<<"ONLINE_BOUNDARY "<<place<<": "<<online_e.what()<<'\n';}
             if(!place.empty())std::cout<<"ONLINE_BOUNDARY "<<place<<": "<<(online_bounds.empty()?std::string("no play area"):
                 "play area of "+std::to_string(online_bounds.polygons.front().size())+" points, x "+[&]{float a=1e9f,b=-1e9f,c=1e9f,d=-1e9f;
                     for(const auto& q:online_bounds.polygons.front()){a=std::min(a,q[0]);b=std::max(b,q[0]);c=std::min(c,q[1]);d=std::max(d,q[1]);}
-                    return std::to_string(static_cast<int>(a))+".."+std::to_string(static_cast<int>(b))+", z "+std::to_string(static_cast<int>(c))+".."+std::to_string(static_cast<int>(d));}())<<'\n';
+                    return std::to_string(static_cast<int>(a))+".."+std::to_string(static_cast<int>(b))+", z "+std::to_string(static_cast<int>(c))+".."+std::to_string(static_cast<int>(d));}())<<online_from<<'\n';
         };
         std::unique_ptr<viewer::audio::AemsFlipAudio> remote_trick_audio;
         std::function<std::unique_ptr<viewer::audio::AemsFlipAudio>()> remote_trick_audio_make;bool remote_trick_audio_failed=false;
@@ -9712,7 +9704,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             std::uint32_t dismount_frames_1332=0; // Player1332: the dismount request publications left (State77)
             std::uint64_t requests=0,insertions=0;
             const skate3::viewer::online_boundary::Boundaries* bounds=nullptr; // ==== online ==== the game's play area (online_bounds)
-            bool play_bounds=false; // ==== demo files v2: round events ==== `bounds` is a played demo's (no online game to ask)
+            bool play_bounds=false; // ==== demo files v2: round events ==== `bounds` is a played demo's or a Party Play game's (no online game to ask)
             rsp::Scene scene()const{rsp::Scene s{world,&settings};
                 if(bounds&&!bounds->empty()&&(online_play::Session::instance().in_game()||play_bounds)){s.position_ok_context=bounds; // play_bounds: a demo's (its "bounds" notes)
                     s.position_ok=[](const void* b,float x,float z){return static_cast<const skate3::viewer::online_boundary::Boundaries*>(b)->is_position_ok(x,z,-1.f);};}
@@ -14427,15 +14419,21 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 // bounds teleport reset"; until then the round posted a bail and the air was dropped).
                 // HOST guard: a breadcrumb recorded before the area was known can lie outside it; sent back twice within 3 s and still
                 // outside, the constraint waits until the skater is inside again (no teleport loop).
+                // ==== Better Party Play ==== a round's own start can lie outside its area (1up_sksc_01's first two: 10 and 13 m, retail data):
+                // put there by a teleport, the constraint waits the same way.
                 bool border_teleport=false;
-                if(online_bounds_active&&(online_play::Session::instance().in_game()||demo_round_playing())&&state!=PS::Teleporting){ // ==== round events ==== a playback: the file's play area
-                    static std::uint64_t bounds_clock=0,bounds_last_send=0;static int bounds_sends=0;static bool bounds_held=false;++bounds_clock; // its own clock: lab.ticks() restarts at a teleport
+                if(online_bounds_active&&state==PS::Teleporting)online_bounds_placed=true;
+                else if(online_bounds_active&&(online_play::Session::instance().in_game()||demo_round_playing()||online_bounds_wait)){ // ==== round events ==== a playback: the file's play area
+                    static std::uint64_t bounds_clock=0,bounds_last_send=0;static int bounds_sends=0;++bounds_clock; // its own clock: lab.ticks() restarts at a teleport
                     const bool bounds_ok=online_bounds.is_position_ok(f(lab.body()[4]),f(lab.body()[6]),0.f);
-                    if(bounds_ok){bounds_sends=0;bounds_held=false;}
-                    else if(!bounds_held&&!online_roam_hold&&!so.state_69&&!wipeout_teleport_pending&&!wipeout_wiping_out){
-                        if(bounds_sends>=2&&bounds_clock-bounds_last_send<180){bounds_held=true;
+                    const bool bounds_placed=std::exchange(online_bounds_placed,false);
+                    if(bounds_ok){bounds_sends=0;online_bounds_held=false;}
+                    else if(bounds_placed&&online_bounds_wait){if(!std::exchange(online_bounds_held,true))
+                        std::cout<<"ONLINE_BOUNDARY tick "<<lab.ticks()<<": the round's own start is outside "<<online_bounds_name<<"; not sent back until inside\n";}
+                    else if(!online_bounds_held&&!online_roam_hold&&!so.state_69&&!wipeout_teleport_pending&&!wipeout_wiping_out){
+                        if(bounds_sends>=2&&bounds_clock-bounds_last_send<180){online_bounds_held=true;
                             std::cout<<"ONLINE_BOUNDARY tick "<<lab.ticks()<<": still outside "<<online_bounds_name<<" after its last breadcrumb; not sent back until inside\n";}
-                        else{so.state_69=border_teleport=true;bounds_sends=bounds_clock-bounds_last_send<180?bounds_sends+1:1;bounds_last_send=bounds_clock;
+                        else{so.state_69=border_teleport=true;online_bounds_sent=demo_ticking;bounds_sends=bounds_clock-bounds_last_send<180?bounds_sends+1:1;bounds_last_send=bounds_clock;
                             std::cout<<"ONLINE_BOUNDARY tick "<<lab.ticks()<<": outside "<<online_bounds_name<<" at "<<f(lab.body()[4])<<','<<f(lab.body()[6])<<": back to the last breadcrumb\n";}}
                 }
                 if(so.state_69&&!border_teleport&&!wipeout_teleport_pending&&!wipeout_wiping_out){physics_respawn_active=true;physics_respawn_teleporting=false;physics_respawn_ticks=0;
@@ -17410,7 +17408,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             // ==== demo files v2: round events ==== what the tick starts with (the wipeout reads the round's limit before the round
             // steps; the play area is the frame's)
             DemoRound round_now;round_now.bail_limit=demo_round_bail_text(wipeout?wipeout->turn_bail_limit:std::optional<float>{});
-            round_now.bounds=online_bounds_active?online_bounds_name:std::string();
+            round_now.bounds=online_bounds_active?online_bounds_name:std::string();round_now.bounds_wait=online_bounds_active&&online_bounds_wait;
             if(std::exchange(demo_start_unnoted,false)){ // ==== demo start ==== (before the tick: a round's teleport is the next tick's)
                 for(const auto& [id,rows]:demo_props_now()){auto& noted=demo_props_noted[id];float off=0.f;
                     for(std::size_t line=0;line<4;++line)for(std::size_t k=0;k<3;++k)off=std::max(off,std::fabs(rows[line][k]-noted[line][k]));
@@ -17418,6 +17416,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     noted=rows;history.note(replay::demo::Note{demo_tick,"start_prop",demo_prop_place(id,rows,' ')});}
                 history.note(replay::demo::Note{demo_tick,"start","2"});}
             demo_ticking=true;run();demo_ticking=false;
+            if(std::exchange(online_bounds_sent,false)){ // the edge sent him back on this tick (a mark for who reads the file; a playback works it out again)
+                char at[48];std::snprintf(at,sizeof at,"%.2f %.2f",static_cast<double>(f(lab.body()[4])),static_cast<double>(f(lab.body()[6])));
+                history.note(replay::demo::Note{demo_tick,"sent_back",at});std::cout<<"DEMO round event tick "<<demo_tick<<": sent_back "<<at<<'\n';}
             round_now.hold=demo_round_tick_hold;round_now.set=demo_round_tick_set;round_now.hulls=demo_round_tick_hulls; // what it ran with
             round_now.online=online_play::Session::instance().in_game(); // (the frame's: the props' census after the tick reads the same)
             round_now.online_physics=lab.online(); // ==== online physics ==== what the tick ran with
@@ -17439,6 +17440,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 if(round_now.bail_limit!=demo_round_noted.bail_limit)note("bail_limit",round_now.bail_limit);
                 if(round_now.set!=demo_round_noted.set||round_now.hulls!=demo_round_noted.hulls)note("round_set",round_now.set.empty()&&round_now.hulls.empty()?"-":round_now.set+"|"+round_now.hulls);
                 if(round_now.bounds!=demo_round_noted.bounds)note("bounds",round_now.bounds.empty()?"-":round_now.bounds);
+                if(round_now.bounds_wait!=demo_round_noted.bounds_wait)note("bounds_wait",round_now.bounds_wait?"1":"0");
                 if(round_now.rules!=demo_round_noted.rules&&!round_now.rules.empty())note("score_rules",round_now.rules);
                 if(round_now.spot!=demo_round_noted.spot)note("spot",round_now.spot.empty()?"-":round_now.spot);
                 demo_round_noted=round_now;}
@@ -17470,7 +17472,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 if(demo_round_play.bail_limit!="-")limit=replay::demo::from_bits(static_cast<std::uint32_t>(std::stoul(demo_round_play.bail_limit,nullptr,16)));
                 if(limit!=wipeout->turn_bail_limit){wipeout->turn_bail_limit=limit;std::cout<<"DEMO round wipeout limit "<<(limit?std::to_string(*limit)+" s":std::string("off"))<<'\n';}}
             if(demo_round_play.bounds!=online_bounds_name)online_bounds_load(demo_round_play.bounds);
-            online_bounds_active=!online_bounds.empty()&&!demo_round_play.bounds.empty()&&lab.skater();
+            online_bounds_active=!online_bounds.empty()&&!demo_round_play.bounds.empty()&&lab.skater();online_bounds_wait=demo_round_play.bounds_wait;
             if(respawn){respawn->bounds=online_bounds_active?&online_bounds:nullptr;respawn->play_bounds=online_bounds_active;}
         };
         // ==== demo seals ==== the played file's seal (demo_file.hpp "seals"): one that does not match makes the demo not verifiable,
@@ -17514,6 +17516,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         demo_round_play.set=n.value=="-"?std::string():n.value.substr(0,bar);
                         demo_round_play.hulls=n.value=="-"||bar==std::string::npos?std::string():n.value.substr(bar+1);}
                     else if(n.kind=="bounds")demo_round_play.bounds=n.value=="-"?std::string():n.value;
+                    else if(n.kind=="bounds_wait")demo_round_play.bounds_wait=n.value=="1";
                     else if(n.kind=="score_rules")demo_round_play.rules=n.value;
                     else if(n.kind=="spot"){demo_round_play.spot=n.value=="-"?std::string():n.value;continue;} // (a label: nothing to do)
                     else continue; // a newer build's kind (and the HUD's, put on by the frame: demo_hud.hpp)
@@ -20378,6 +20381,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     if(colon!=std::string::npos){std::istringstream in(party_play_arg.substr(colon+1));for(std::string r;std::getline(in,r,',');)pros.push_back(r);}
                     bool started=false;
                     party->better=party_play_plus_on(mod_launcher);party->round_choice=party_round_arg;party->cutscenes=viewer::host::PauseMenuHost::party_cutscenes_on()&&party_cutscenes_arg!=0; // ==== Better Party Play ==== (cutscenes: the mod page's switch)
+                    party_edge_on=party->better&&viewer::host::PauseMenuHost::party_flag("edge",true); // ==== Better Party Play ==== "Play Area Edge" (a played demo: its file's "bounds" notes)
                     party->countdown=viewer::host::PauseMenuHost::party_flag("countdown",false); // ==== Better Party Play ==== "3-2-1 Countdown": the 3-2-1 kept
                     // ==== Better Party Play ==== "Press A to Start" in 1-Up: the host's ready screen before each run (party_play_host.hpp
                     // ready_1up; "ready_1up" = 0 only for a played demo recorded before it, whose file has no ready events there)
@@ -21907,6 +21911,27 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         else if(action.starts_with("put=")){ // test aid (HOST): put=<x>;<y>;<z> puts the skater there, on its board
                             float x=0.f,y=0.f,z=0.f;if(sscanf_s(action.c_str()+4,"%f;%f;%f",&x,&y,&z)==3){const std::array<float,16> m{1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1};
                                 std::cout<<"MENU_INPUT put at "<<x<<','<<y<<','<<z<<": "<<(location_teleport(m,true)?"done":"refused")<<'\n';}}
+                        else if(action.starts_with("cross=")&&trajectory_world){ // test aid (HOST): cross=<n> puts the skater 20 m inside the play area's edge, facing out, at one of the places where open ground runs over it
+                            struct Run{std::array<float,3> at;float nx,nz;};std::vector<Run> runs;
+                            const auto ray=[&](float ax,float ay,float az,float bx,float by,float bz){return trajectory_world->thin_line_hit(rf::V4{ax,ay,az,0.f},rf::V4{bx,by,bz,0.f});};
+                            for(const auto& poly:online_bounds.polygons)for(std::size_t e=0;e<poly.size();++e){
+                                const auto a=poly[e],b=poly[(e+1)%poly.size()];const float ex=b[0]-a[0],ez=b[1]-a[1],length=std::hypot(ex,ez);
+                                for(float along=3.f;along<length;along+=6.f){
+                                    const float px=a[0]+ex*along/length,pz=a[1]+ez*along/length;float nx=ez/length,nz=-ex/length;
+                                    if(skate3::viewer::online_boundary::is_inside({px+nx*.5f,pz+nz*.5f},poly)){nx=-nx;nz=-nz;}
+                                    const float ix=px-nx*20.f,iz=pz-nz*20.f;if(!online_bounds.is_position_ok(ix,iz,15.f))continue;
+                                    float top=300.f;
+                                    for(int level=0;level<6;++level){ // roofs first, then the ground under them
+                                        const auto under=ray(ix,top,iz,ix,-300.f,iz);if(!under)break;
+                                        float h=under->position[1];const float start=h;top=h-3.f;bool clear=under->normal[1]>.95f;
+                                        for(int k=1;clear&&k<=26;++k){const float x=ix+nx*k,z=iz+nz*k;const auto g=ray(x,h+.5f,z,x,h-.5f,z);
+                                            clear=g&&!ray(x-nx,h+.4f,z-nz,x,g->position[1]+.4f,z)&&!ray(x-nx,h+1.2f,z-nz,x,g->position[1]+1.2f,z);if(clear)h=g->position[1];}
+                                        if(clear)runs.push_back({{ix,start,iz},nx,nz});}}}
+                            std::cout<<"MENU_INPUT "<<viewer.presented_frames()<<" cross: open ground runs over the edge at "<<runs.size()<<" places";
+                            if(!runs.empty()){const float spread=static_cast<float>(std::atoi(action.c_str()+6))*.618034f;const auto& r=runs[static_cast<std::size_t>((spread-std::floor(spread))*static_cast<float>(runs.size()))];
+                                const std::array<float,16> m{r.nz,0,-r.nx,0, 0,1,0,0, r.nx,0,r.nz,0, r.at[0],r.at[1],r.at[2],1};
+                                std::cout<<", put at "<<r.at[0]<<','<<r.at[1]<<','<<r.at[2]<<" facing "<<r.nx<<','<<r.nz<<": "<<(location_teleport(m,true)?"done":"refused");}
+                            std::cout<<'\n';}
                         else if(action=="where"&&lab.skater())std::cout<<"MENU_INPUT "<<viewer.presented_frames()<<" skater at "<<f(lab.body()[4])<<','<<f(lab.body()[5])<<','<<f(lab.body()[6]) // test aid (HOST)
                             <<(online_bounds.empty()||online_bounds.is_position_ok(f(lab.body()[4]),f(lab.body()[6]),0.f)?" inside":" outside")<<" the play area (active "<<online_bounds_active<<")\n";
                         else if(action=="quit")replay_test_quit=true; // ==== replay editor ==== end a hidden automated run
@@ -25549,22 +25574,6 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         if(online_place)std::cout<<" ("<<(*online_place)[12]<<", "<<(*online_place)[13]<<", "<<(*online_place)[14]<<')';
                         std::cout<<(online_moved?"":online_place?": no game owner systems, staying here":": no locator in this district, staying here")<<'\n';}
 #endif
-                    { // ==== online ==== the game's play-area boundary (online_bounds, online_boundary.hpp): read when the game's place
-                      // changes (its challenge, or its free skate location: GameModule::GameLoad / StateOnlineFreeskateHere::LoadBoundary),
-                      // active while this game's skater plays; the frame's static from where its board is.
-                        if(!demo_round_playing()){ // ==== demo files v2: round events ==== a playback's play area is the file's (demo_played_tick)
-                            const std::string online_place_now=online.in_game()?online.game_place():std::string();
-                            if(online_place_now!=online_bounds_name)online_bounds_load(online_place_now);
-                            online_bounds_active=!online_bounds.empty()&&online.in_game()&&online_spectating<0&&!online_free_roaming()&&lab.skater();
-                            if(online_free_roaming())online_roam_hold=true;
-                            else if(!online_host&&!online.round_busy())online_roam_hold=false; // back in free skate, or switched off: the area as ever
-                            else if(online_host&&online_host->running()&&lab.skater()&&online_bounds.is_position_ok(f(lab.body()[4]),f(lab.body()[6]),0.f))online_roam_hold=false;
-                            if(respawn)respawn->bounds=online_bounds_active?&online_bounds:nullptr;
-                        }
-                        online_bounds_static=0.f;
-                        if(online_bounds_active){const auto& online_bb=lab.body();
-                            if(const auto online_amount=online_bounds.warning_amount(f(online_bb[4]),f(online_bb[6])))online_bounds_static=*online_amount;}
-                    }
                     // The other players: each one's frames around its moment on show, on its puppet (a skater and a board);
                     // a puppet without a skater this frame is hidden. Names over the hips (TU3 SkaterPresEntity::DrawName's
                     // 1.3 m), in the player colours of the online HUD (PlayersBackEnd kOnlineColours).
@@ -25613,12 +25622,13 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         const auto& online_h=online_to&&online_to->camera?*online_to->camera:online_to?online_to->root:Mat4{};
                         const float online_ax=online_h[8],online_az=online_h[10],online_len=std::sqrt(online_ax*online_ax+online_az*online_az);
                         const float online_sn=online_len>1e-4f?online_ax/online_len:0.f,online_cs=online_len>1e-4f?online_az/online_len:1.f;
-                        if(online_to&&!(online_host&&online_host->running())&&location_teleport({online_cs,0.f,-online_sn,0.f, 0.f,1.f,0.f,0.f, online_sn,0.f,online_cs,0.f,
+                        const bool online_past_edge=online_to&&online_bounds_active&&!online_bounds.is_position_ok(online_to->root[12],online_to->root[14],0.f); // in Free Roam, or an older version without this place's edge: he would be sent straight back
+                        if(online_to&&!online_past_edge&&!(online_host&&online_host->running())&&location_teleport({online_cs,0.f,-online_sn,0.f, 0.f,1.f,0.f,0.f, online_sn,0.f,online_cs,0.f,
                                 online_to->root[12],online_to->root[13],online_to->root[14],1.f},true,graph?std::optional<std::uint32_t>(graph->natural_checkpoint_stance()):std::nullopt)){
                             if(online_free_watch){online_free_watch=0;online_free_lost=0;}
                             camera_force_reset=true;online_notices.push_back("Spawned on "+online_to->name);
                             std::cout<<"ONLINE spawn on "<<online_to->name<<'\n';
-                        }else{online_notices.push_back("Can't spawn on that player right now");std::cout<<"ONLINE spawn on player: refused\n";}
+                        }else{online_notices.push_back(online_past_edge?online_to->name+" is outside the play area":std::string("Can't spawn on that player right now"));std::cout<<"ONLINE spawn on player: refused\n";}
                     }
                     // ==== tournament ==== a commentator watches: one of the match's two, or anyone between the matches; RB / LB change to another
                     if(caster&&online.tournament()){
@@ -27163,6 +27173,27 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         }
                     }
 #endif
+                }
+                { // ==== online ==== the game's play-area boundary (online_bounds, online_boundary_files.hpp): read when the game's place
+                  // changes (its challenge, or its free skate location: GameModule::GameLoad / StateOnlineFreeskateHere::LoadBoundary),
+                  // active while this game's skater plays; the frame's static from where its board is.
+                  // ==== Better Party Play ==== HOST (user 2026-12-28: "add it to party play"; Skate 2's is an online game's only): a Party
+                  // Play game keeps its players in the same area ("Play Area Edge").
+                    if(!demo_round_playing()){ // ==== demo files v2: round events ==== a playback's play area is the file's (demo_played_tick)
+                        auto& online=online_play::Session::instance();
+                        const bool in_party=!online.in_game()&&party_edge_on&&party&&party->running();
+                        const std::string online_place_now=online.in_game()?online.game_place():in_party?party_play_arg.substr(0,party_play_arg.find(':')):std::string();
+                        if(online_place_now!=online_bounds_name)online_bounds_load(online_place_now);
+                        online_bounds_active=!online_bounds.empty()&&lab.skater()&&(in_party||(online.in_game()&&online_spectating<0&&!online_free_roaming()));
+                        if(online_free_roaming())online_roam_hold=true;
+                        else if(!online_host&&!online.round_busy())online_roam_hold=false; // back in free skate, or switched off: the area as ever
+                        else if(online_host&&online_host->running()&&lab.skater()&&online_bounds.is_position_ok(f(lab.body()[4]),f(lab.body()[6]),0.f))online_roam_hold=false;
+                        if(respawn){respawn->bounds=online_bounds_active?&online_bounds:nullptr;respawn->play_bounds=in_party;}
+                        online_bounds_wait=in_party;
+                    }
+                    online_bounds_static=0.f;
+                    if(online_bounds_active&&!(online_bounds_held&&online_bounds_wait)){const auto& online_bb=lab.body();
+                        if(const auto online_amount=online_bounds.warning_amount(f(online_bb[4]),f(online_bb[6])))online_bounds_static=*online_amount;}
                 }
                 if(menu)menu->replay_editor().recorder.stamp(demo_tick?demo_tick-1:0); // ==== demo player ==== the history tick this frame shows (a clip's track)
                 if(reel_sample)joints=reel_sample->joints; // ==== career story ==== a reel's scene: the recorded skater (and no recording of the playback)
