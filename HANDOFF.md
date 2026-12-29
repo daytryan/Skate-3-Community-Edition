@@ -22,6 +22,28 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+THE CONTROLLER'S SHORTCUTS IN SETTINGS > GAME > HOTKEYS (2026-12-29, MERGED into CE main (user: "Merge it"), not pushed; branch `controller-hotkeys` from CE main 906660bf with ba3d31ef merged in, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-pad-hotkeys`, side session of the CE main session; user: "add the controller binds too like debug cam and fast restart for party
+  play. youll have to poll the controller to set em")
+- Four rows under the keyboard's: free camera (D-pad Left + RS), Party Play fast restart (LB + D-pad Up), watch the next player (LB + B), spawn on that player
+  (LB + X). Click one, hold the new buttons, let go: saved. Esc cancels, nothing for 5 s ends it, Reset puts these back too.
+- The launcher reads the pads itself, through the Controllers page's own reader and layout, so a PlayStation or remapped pad gives the buttons the game sees.
+- Two or more buttons, triggers count. Refused with the reason: one button alone, Start / Back, LB with the D-pad, A, B or Y (the game's own LB menu; an
+  action's own default stays allowed), and buttons that would set off another of the four.
+- File: the same `hotkeys` line, `pad_free_camera:Down+RS pad_restart:RB+X`; a bad or clashing value is the default. Read once, at the start of a run.
+- Game: `assets/hotkeys.hpp` has the table, one press rule and `PadCombo`; manual_cam's `toggle_chord` and the online `SpectateCombo` are gone into it. With the
+  restart moved, LB + D-pad Up is Go To Marker in Party Play again. With watch-next moved, the quick menu's B row (its picture is B) no longer says Spectate Player.
+- Test aid: `--menu-input padbtn=` takes any buttons of the table (`padbtn=RB+X`), and the free camera listens to it.
+- Known limit: a trigger in the watch / spawn buttons still reaches the skater as a grab; the other buttons are kept from him until let go.
+- Checked: full build; ctest 308, none failed (collar_fit and waist_fit skipped: no disc data here; world_query_candidate left out); launcher tests 411 passed.
+  Hidden Party Play runs (University Spot Battle, Better Party Play and Debug Camera on), one with the game's own buttons and one with `pad_free_camera:Down+RS
+  pad_restart:RB+X`: each reacts to its own set only, the free camera goes on and off, the round starts again three times of three. The launcher's reader found the
+  Xbox pad on this PC (0.1 ms a read).
+- NOT checked: a real press on a real pad, in the launcher or the game; a PlayStation pad; watch-next and spawn in a real online game (their press rule is in
+  `playtest_config_exposure`).
+- Left alone: the game's own LB menu, and controller buttons for the keyboard's actions (not asked for).
+- State: merged, not pushed. skate 3 cpp has no launcher hotkeys: nothing to take over there.
+
 TEAM LOGOS WITHOUT THE BLACK BOX (2026-12-29, branch `team-logo-alpha` from CE main 906660bf, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`, session
   "Online", a side session of the CE main session; user: "teams logos arent transparent on team challenges, they are meant to be")
 - The red and the blue team's logo stood on a black box, squashed, on the results card and in the banners. The port loaded Edit Skater's thumbnail of the

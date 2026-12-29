@@ -7033,8 +7033,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         static std::uint32_t plugin_scenes=0;const std::uint32_t plugin_scene=++plugin_scenes; // (a new scene: the plugins start over)
         // ==== debug camera ==== Control Settings > Debug Camera is the game's own (user, 2026-12-03: "make it so you don't need the
         // graphics mod on when you want to debug cam"; it was the Graphics Overhaul's): it switches F2 and D-pad Left + right stick
-        // click (manual_cam.hpp toggle_chord) with every mod on or off, is kept for the launch and saved to config.ini debug_camera.
-        WORD debug_chord_previous=0;
+        // click (assets/hotkeys.hpp) with every mod on or off, is kept for the launch and saved to config.ini debug_camera.
+        int debug_chord_previous=0;
         const auto set_debug_camera=[&](bool on,const char* where){
             debug_camera_enabled=on;g_session_config.debug_camera=on;
             std::cout<<"DEBUG_CAMERA setting "<<(on?"on":"off")<<" ("<<where<<")\n";
@@ -8787,7 +8787,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         // ==== Party Play ==== the "#Party Play" pause rows' Yes (research/PARTY_PLAY.md section 13): "exit" leaves the party now, "restart"
         // sends the graph restartchallenge
         std::string party_pause_row;
-        bool party_end_open=false;WORD party_buttons=0;
+        bool party_end_open=false;WORD party_buttons=0;int party_reset_previous=0;
         WORD party_marker_mask=0;                                    // Better Party Play: the D-pad buttons the session marker loses this frame
         // the end option waiting for its popup's Yes (0xD5 / 0xD9), and the end options' +61 (OpenContinueRetryDialog's "won")
         std::optional<assets::EndMissionOption> party_end_asked;bool party_end_won=false;int party_stick=0;std::uint64_t party_end_frame=0;
@@ -8851,8 +8851,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         // the local skater stands still meanwhile (online_free_pinned), and the players whose view can be shown (the list's row).
         std::uint64_t online_free_watch=0;int online_free_lost=0;bool online_free_pinned=false;std::set<std::uint64_t> online_watchable;
         skate3::modding::MusicButton music_button; // ==== Media Controls mod ==== LB + A: the music's A or the skater's
-        skate3::online::SpectateCombo online_spectate_combo;bool online_spectate_next=false; // LB + B: watch the next one
-        skate3::online::SpectateCombo online_spawn_combo;std::uint64_t online_spawn_on=0; // LB + X (watching) / Player List: spawn on him
+        assets::PadCombo online_spectate_combo;bool online_spectate_next=false; // LB + B: watch the next one
+        assets::PadCombo online_spawn_combo;std::uint64_t online_spawn_on=0; // LB + X (watching) / Player List: spawn on him
         WORD online_test_pad=0; // the padbtn= test aid's buttons as this frame began: every spectate check reads the same
         std::string online_notice_shown_text;
         // ==== online free roam ==== the one test of "free roaming now": the switch, in an online game's free skate, no round loading or
@@ -19350,6 +19350,10 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             const auto hotkey_pressed=[&](assets::Hotkey h){return viewer.key_pressed(assets::hotkey_key(h))&&hotkey_works(h);};
             // an F key's press is kept until it is read (a frame that skips the reader loses none); another key's is not: it may have been typed
             const auto hotkey_taken=[&](assets::Hotkey h){const int key=assets::hotkey_key(h);return hotkey_is_f(key)?viewer.take_key_press(key):hotkey_pressed(h);};
+            const auto pad_buttons_now=[&]{ // the pad (and --menu-input padbtn=) as a controller hotkey's buttons
+                const auto& g=pad_state.Gamepad;
+                return (found_slot>=0?g.wButtons|(g.bLeftTrigger>XINPUT_GAMEPAD_TRIGGER_THRESHOLD?assets::pad_lt:0)|(g.bRightTrigger>XINPUT_GAMEPAD_TRIGGER_THRESHOLD?assets::pad_rt:0):0)
+                    |(test_pad_frames>0?test_pad_buttons:0);};
             {static auto log_flushed=now; // the log on disk every second (a game that crashes, or is closed on a hang, keeps it)
              if(now-log_flushed>=std::chrono::seconds(1)){log_flushed=now;std::cout.flush();}}
             if(skate3::render::verbose_log()){ // ==== verbose log ====
@@ -19482,13 +19486,13 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             }
             // ==== Media Controls mod ==== LB + A plays / pauses the Windows music (the LB quick menu below sends it). While LB holds the
             // quick menu up, A is the mod's: taken out of the pad before the frame's readers see it, so the skater does not push on it
-            // (but for an A that is the skater's: after LB + D-pad Up, or held since before LB, MusicButton).
+            // (but for an A that is the skater's: after LB + D-pad Up or a fast restart, or held since before LB, MusicButton).
             // Not in a menu (the Park Editor and the object dropper are menu screens: their LB + A duplicates), a challenge's modal
             // screen (A answers it), the Lamp Editor (LB + A pastes a light), the debug camera, a demo playing back or a cutscene
             // (no quick menu there either, see the session marker block).
             bool media_lb_a=false;
             const WORD music_pad=found_slot>=0?pad_state.Gamepad.wButtons:WORD{0};
-            const bool music_a=music_button.update((music_pad&XINPUT_GAMEPAD_LEFT_SHOULDER)!=0,(music_pad&XINPUT_GAMEPAD_DPAD_UP)!=0,(music_pad&XINPUT_GAMEPAD_A)!=0,std::chrono::steady_clock::now());
+            const bool music_a=music_button.update((music_pad&XINPUT_GAMEPAD_LEFT_SHOULDER)!=0,(music_pad&XINPUT_GAMEPAD_DPAD_UP)!=0||(~pad_buttons_now()&assets::hotkey_key(assets::Hotkey::pad_restart))==0,(music_pad&XINPUT_GAMEPAD_A)!=0,std::chrono::steady_clock::now());
             if(skate3::modding::media_controls().on&&music_a&&
                menu&&!menu->active()&&!menu->freeskate_open()&&!online_chat_keys&&assets::lamp_editor_panel().title.empty()&&!debug_cam
                &&!(demo_file&&!demo_done)
@@ -19505,7 +19509,10 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             }
             { // ==== online ==== LB + B in free skate: watch the next player (no dropper online). That B is taken out of the pad,
               // until it is let go, before the frame's readers see it. Not in a round (it picks the view) or while a screen has the pad.
-                const WORD held=static_cast<WORD>((found_slot>=0?pad_state.Gamepad.wButtons:0)|(test_pad_frames>0?test_pad_buttons:0));
+                const auto keep=[&](const assets::PadCombo& combo){
+                    const auto others=static_cast<WORD>(~combo.held);
+                    pad_state.Gamepad.wButtons&=others;test_pad_buttons&=others;
+                    for(auto& fp:frame_pads)if(fp)fp->buttons&=others;};
                 const bool allowed=online_play::Session::instance().in_game()&&!(online_host&&online_host->running())&&menu&&!menu->active()&&!menu->holds_game()&&!menu->freeskate_open()
                     &&!online_chat_keys&&!pb_pad_held&&!tournament_up&&!caster_pad&&assets::lamp_editor_panel().title.empty()&&!debug_cam&&!(demo_file&&!demo_done)
 #if defined(SKATE3_HAS_MISSIONS)
@@ -19515,20 +19522,13 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     &&!(story_movie||(story_nis&&!story_nis->held)||nis_fade_out>0.)
 #endif
                     ;
-                if(online_spectate_combo.update((held&XINPUT_GAMEPAD_LEFT_SHOULDER)!=0,(held&XINPUT_GAMEPAD_B)!=0,allowed))online_spectate_next=true;
-                if(online_spectate_combo.held){
-                    pad_state.Gamepad.wButtons&=static_cast<WORD>(~XINPUT_GAMEPAD_B);
-                    test_pad_buttons&=static_cast<WORD>(~XINPUT_GAMEPAD_B);
-                    for(auto& fp:frame_pads)if(fp)fp->buttons&=static_cast<std::uint16_t>(~XINPUT_GAMEPAD_B);
-                }
+                const int held=pad_buttons_now();
+                if(online_spectate_combo.update(assets::hotkey_key(assets::Hotkey::pad_watch_next),held,allowed))online_spectate_next=true;
+                keep(online_spectate_combo);
                 // (user 2026-12-19: "lb X to spawn on player when on spectate") LB + X while watching: spawn on that player, which ends
                 // the watching. Its X is kept from the other readers the same way.
-                if(online_spawn_combo.update((held&XINPUT_GAMEPAD_LEFT_SHOULDER)!=0,(held&XINPUT_GAMEPAD_X)!=0,allowed&&online_free_watch!=0))online_spawn_on=online_free_watch;
-                if(online_spawn_combo.held){
-                    pad_state.Gamepad.wButtons&=static_cast<WORD>(~XINPUT_GAMEPAD_X);
-                    test_pad_buttons&=static_cast<WORD>(~XINPUT_GAMEPAD_X);
-                    for(auto& fp:frame_pads)if(fp)fp->buttons&=static_cast<std::uint16_t>(~XINPUT_GAMEPAD_X);
-                }
+                if(online_spawn_combo.update(assets::hotkey_key(assets::Hotkey::pad_spawn_on),held,allowed&&online_free_watch!=0))online_spawn_on=online_free_watch;
+                keep(online_spawn_combo);
                 online_test_pad=test_pad_frames>0?test_pad_buttons:WORD{0};
             }
             { // ==== button prompts ==== the pad used last decides which buttons the screen shows (button_style.hpp)
@@ -20030,8 +20030,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 if(assets::take_carried_debug_camera_setting()&&!debug_camera_enabled)set_debug_camera(true,"the Graphics Overhaul's old setting");
                 // D-pad Left + right stick click toggles it like F2 while Control Settings > Debug Camera is on (not while a mod's editor
                 // flies it: the Lamp Editor and Glow Painter use both)
-                const WORD chord_buttons=found_slot>=0?pad_state.Gamepad.wButtons:WORD{0};
-                const bool chord_toggle=debug_camera_enabled&&!assets::host_graphics().debug_camera&&mc::toggle_chord(chord_buttons,debug_chord_previous);
+                const int chord_buttons=pad_buttons_now();
+                const bool chord_toggle=debug_camera_enabled&&!assets::host_graphics().debug_camera&&assets::pad_buttons_pressed(assets::hotkey_key(assets::Hotkey::pad_free_camera),chord_buttons,debug_chord_previous);
                 debug_chord_previous=chord_buttons;
                 const bool mod_toggle=assets::take_debug_camera_toggle()||chord_toggle; // a mod's request acts like F2 too
                 const auto requested_camera = assets::take_debug_camera_state();
@@ -20623,7 +20623,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     const WORD pad=static_cast<WORD>(pad_state.Gamepad.wButtons|(test_pad_frames>0?test_pad_buttons:0));const auto edge=[&](WORD bit){return (pad&bit)&&!(party_buttons&bit);};
                     std::optional<assets::FeInput> party_in;
                     // ==== Better Party Play ==== LB + D-pad Up resets the round (the session marker's Go To Marker in a party round)
-                    const bool party_lb=(pad&XINPUT_GAMEPAD_LEFT_SHOULDER)!=0,party_reset_combo=party_lb&&edge(XINPUT_GAMEPAD_DPAD_UP);
+                    const int party_reset_buttons=assets::hotkey_key(assets::Hotkey::pad_restart),party_reset_now=pad_buttons_now();
+                    const bool party_reset_combo=assets::pad_buttons_pressed(party_reset_buttons,party_reset_now,std::exchange(party_reset_previous,party_reset_now));
                     if(edge(XINPUT_GAMEPAD_A))party_in=assets::FeInput::select;else if(edge(XINPUT_GAMEPAD_B))party_in=assets::FeInput::back;else if(edge(XINPUT_GAMEPAD_X))party_in=assets::FeInput::option;
                     if(!party_by_file&&edge(XINPUT_GAMEPAD_A)&&party->skip_nis()){ // ==== Party Play ==== (Drifty, aab9cd34) A skips a Party Play cutscene
                         party_in.reset();
@@ -20705,7 +20706,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         party_end_apply(static_cast<assets::EndMissionOption>(*party_file_choice));}
                     if(party_play_plus_on(mod_launcher)&&!tas_run){ // ==== Better Party Play ==== LB + D-pad Up: the round again, at once (==== TAS ==== not in a TAS run)
                         namespace tw=party_play::tweaks;
-                        if(party_lb)party_marker_mask|=XINPUT_GAMEPAD_DPAD_UP;
+                        if(party_reset_buttons&pad&XINPUT_GAMEPAD_LEFT_SHOULDER)party_marker_mask|=static_cast<WORD>(party_reset_buttons&~assets::pad_lb);
                         auto& pctx=party->context();
                         const bool in_play=!debug_cam&&!party->nis_playing()&&!menu->party_start_active()&&!menu->end_popup_active()&&!menu->active()&&!party_end_open;
                         if((!party_by_file&&party_reset_combo&&in_play)||party_file_reset){ // ==== demo files v2 ==== (a playback: the file's)
@@ -21876,7 +21877,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                                 {"BACK",XINPUT_GAMEPAD_BACK},{"START",XINPUT_GAMEPAD_START},{"LB",XINPUT_GAMEPAD_LEFT_SHOULDER},{"RB",XINPUT_GAMEPAD_RIGHT_SHOULDER},
                                 {"UP",XINPUT_GAMEPAD_DPAD_UP},{"DOWN",XINPUT_GAMEPAD_DPAD_DOWN},{"LEFT",XINPUT_GAMEPAD_DPAD_LEFT},{"RIGHT",XINPUT_GAMEPAD_DPAD_RIGHT},
                                 {"LB+UP",static_cast<WORD>(XINPUT_GAMEPAD_LEFT_SHOULDER|XINPUT_GAMEPAD_DPAD_UP)},{"LB+B",static_cast<WORD>(XINPUT_GAMEPAD_LEFT_SHOULDER|XINPUT_GAMEPAD_B)},{"LB+X",static_cast<WORD>(XINPUT_GAMEPAD_LEFT_SHOULDER|XINPUT_GAMEPAD_X)}};
-                            if(const auto b=buttons.find(name);b!=buttons.end()){test_pad_buttons=b->second;test_pad_frames=colon_at==std::string::npos?3:std::max(1,std::atoi(spec.c_str()+colon_at+1));
+                            const auto b=buttons.find(name);const int together=assets::pad_buttons(name); // (or a controller hotkey's: padbtn=RB+X)
+                            if(b!=buttons.end()||together){test_pad_buttons=b!=buttons.end()?b->second:static_cast<WORD>(together);test_pad_frames=colon_at==std::string::npos?3:std::max(1,std::atoi(spec.c_str()+colon_at+1));
                                 std::cout<<"MENU_INPUT "<<viewer.presented_frames()<<" pad button "<<name<<" held "<<test_pad_frames<<" frames\n";}
                             else std::cout<<"MENU_INPUT padbtn: no button "<<name<<'\n';}
                         else if(action=="freeroam=on"||action=="freeroam=off"){online_free_roam=action.ends_with("on");std::cout<<"MENU_INPUT online free roam "<<action.substr(9)<<'\n';} // test aid (HOST): the Mods > Other switch
@@ -24064,7 +24066,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             const bool park=menu->in_park_world;
                             const bool dropper_row=!dropper_banned(),reset_row=park&&dropper_row; // (online or Party Play: none)
                             // the B row is Spectate Player in an online free skate while someone can be watched (LB + B, spectate_cycle.hpp)
-                            const bool spectate_row=online_play::Session::instance().in_game()&&!(online_host&&online_host->running())&&(online_free_watch||!online_watchable.empty());
+                            const bool spectate_row=assets::hotkey_key(assets::Hotkey::pad_watch_next)==assets::default_hotkeys()[static_cast<std::size_t>(assets::Hotkey::pad_watch_next)].key&&online_play::Session::instance().in_game()&&!(online_host&&online_host->running())&&(online_free_watch||!online_watchable.empty());
                             if(quick.object_dropper!=dropper_row||quick.reset_all_objects!=reset_row||quick.in_skate_park!=park||quick.spectate!=spectate_row){
                                 quick.object_dropper=dropper_row;quick.reset_all_objects=reset_row;quick.in_skate_park=park;quick.spectate=spectate_row;if(auto* q=menu->phone_list_screen())q->refresh();}}
                     }
@@ -25573,7 +25575,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     const auto online_watch_notice=[&](const std::string& name){
                         if(!spectate_notice)return; // config.ini spectate_notice (off unless on)
                         std::erase_if(online_notices,[](const std::string& line){return line.starts_with("Watching ");});
-                        online_notices.push_front("Watching "+name+": B to stop, LB + B for the next, LB + X to spawn on them");
+                        online_notices.push_front("Watching "+name+": B to stop, "+assets::hotkey_name(assets::Hotkey::pad_watch_next)+" for the next, "+assets::hotkey_name(assets::Hotkey::pad_spawn_on)+" to spawn on them");
                         if(online_notice_shown&&online_notice_shown_text.starts_with("Watching "))online_notice_at=hud_clock;};
                     if(std::exchange(online_spectate_next,false)){
                         const auto online_next=skate3::online::next_watch(online_watchable,online_free_watch);
@@ -26419,7 +26421,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                             if(online_act->code==5){online_menu_state->kick_id=online_act->id;online_menu_state->kick_name=online_act->name;online_menu_state->stage=3;online_menu_state->show=true;}
                             else if(online_act->code==9){if(online.make_host(online_act->id))online_notices.push_back(online_act->name+" is the new host");}
                             else if(online_act->code==20){online_free_watch=online_act->id;online_free_lost=0; // ==== online ==== Spectate (Player List): the view goes to him next frame
-                                if(spectate_notice)online_notices.push_back("Watching "+online_act->name+": B to stop, LB + B for the next, LB + X to spawn on them");std::cout<<"ONLINE spectate (free skate): watching "<<online_act->name<<'\n';}
+                                if(spectate_notice)online_notices.push_back("Watching "+online_act->name+": B to stop, "+assets::hotkey_name(assets::Hotkey::pad_watch_next)+" for the next, "+assets::hotkey_name(assets::Hotkey::pad_spawn_on)+" to spawn on them");std::cout<<"ONLINE spectate (free skate): watching "<<online_act->name<<'\n';}
                             else if(online_act->code==21)online_spawn_on=online_act->id; // ==== online ==== Spawn on Player: next frame (online_views)
                             else if(online_act->code==23){ // ==== AFK ==== Go AFK / Come Back from AFK
                                 if(!online.afk()&&online.can_leave_challenge()){online_menu_state->stage=4;online_menu_state->show=true;}
