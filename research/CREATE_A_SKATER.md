@@ -937,15 +937,16 @@ was part of the outfit; ten of Skate 2's men's tops ask for it themselves.
   (`trim_undershirt`). An open top's stays whole and hangs out below, as under Skate 3's own open shirts.
 - Cause 3, Body Shape: a Skate 1 pro's top took its shapes from the nearest of undershirt, arm and trousers (ledges at the waist and back), Skate 2's open tops swell less than Skate 3's
   undershirt (the belly stood 5 cm out through their fronts). Both take Skate 3's long tee's now, as Skate 1's shop tops did (a Skate 2 top's thin end stays its own).
-- Bent, a Skate 1 pro's top over an undershirt takes the long tee's skin weights too: the undershirt's hem goes with the thighs, and the jeans came through the back.
+- Bent, a Skate 1 pro's top over an undershirt takes the long tee's skin weights too: the undershirt's hem goes with the thighs, and the jeans came through the back. The
+  undershirt under it takes them as well, so both bend alike (by its own it came through Alex Chalmers' jacket on a heavy skater in a crouch, 72 cm2).
 - **Worn open:** a second wear style, `ip_eric__shirt_open` (`add_open_shirts`, `kOpenShirts`): Skate 3's own open shirt (`shirt_ls_buttonup_male_open`: its mesh, cloth, body shapes, the undershirt it
   asks for) in Eric's pictures. The two games' maps are laid out alike, so nothing is remade: button line, chest logo, hem print, collar and sleeves land in place. No fit runs on it (`skate3_mesh`).
   Its cuffs are Skate 3's buttoned ones, Eric's own are open. Left out: cutting Skate 1's mesh at its button line (it has a clean one): its cloth effect holds the front together.
 - Not for Skate 1's other 23 button shirts: tried on all, their maps are laid out a little differently (the collar's shadow on the shoulders, the short ones' prints on the wrong side). They
   need their pictures laid out anew first. Skate 2's have open styles of their own.
 - A saved SKATER.P keeps the open style by its id; a player without Skate 1's files, or an older build, sees the slot's default, as for any item of that game.
-- Numbers, cm2 of undershirt through the top, the worst of 36 views, five stances and three body shapes, before -> after: Eric 53 -> 1, Fabio 57 -> 4, Alex Chalmers 111 -> 72 (heavy, crouched; standing 48 -> 1),
-  Jerry Hsu 10 -> 18 (heavy, crouched; standing 2 -> 0), Seb 10 -> 19 (the same; standing 4 -> 3), Skate 2's ten: heavy 44 .. 466 -> 5 .. 44, else as before or less. Skate 3's own open jackets read up to 47
+- Numbers, cm2 of undershirt through the top, the worst of 36 views, five stances and three body shapes, before -> after: Eric 53 -> 1, Fabio 57 -> 2, Alex Chalmers 111 -> 31 (heavy; standing 48 -> 1),
+  Jerry Hsu 10 -> 1.5, Seb 10 -> 9, Skate 2's ten: heavy, each one's worst, 98 .. 466 -> 13 .. 44, else as before or less. Skate 3's own open jackets read up to 47
   standing (linings seen edge on) and 122 heavy. Trousers through Eric's back, sitting: 134 -> 0, heavy 35.
 - Every top of the game built with the old and the new code: Skate 3's 103 and its marquee characters' 53 are the same to the bit; changed are Skate 2's ten and Skate 1's pros' tops, no other.
 - ctest `undershirt_fit` (tools/deck_viewer/undershirt_fit_tests.cpp; needs SKATE1_DATA): 13 failures with the old code.

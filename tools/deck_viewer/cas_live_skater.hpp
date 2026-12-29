@@ -2115,7 +2115,12 @@ private:
             // ==== undershirts ==== (user 2026-12-29: "fix this", the T-shirt's picture through the Eric Shirt) the undershirt behind a Skate 2 / Skate 1 top
             // and the neck's skin behind both
             if (inner >= 0 && theirs(chest)) {
-                refit(inner, "undershirt", {chest}, [&](auto& g) { return assets::tuck_undershirt(g, *raw[static_cast<std::size_t>(chest)]); });
+                refit(inner, "undershirt", {chest}, [&](auto& g) {
+                    const auto moved = assets::tuck_undershirt(g, *raw[static_cast<std::size_t>(chest)]);
+                    // (bending as a Skate 1 top does, geometry(): by its own weights it came through a heavy skater's in a crouch)
+                    const auto* like = assets::foreign_model_source(raw_part[static_cast<std::size_t>(chest)]->asset) == assets::CosmeticSource::skate1 ? skate1_top_body().tee.get() : nullptr;
+                    return moved + (like ? assets::transfer_skin_weights(g, std::array<const assets::CasPartGeometry*, 1>{like}) : 0);
+                });
                 if (head >= 0) refit(head, "neck", {chest, inner}, [&](auto& g) { return assets::tuck_neck_flap(g, *raw[static_cast<std::size_t>(chest)]) + assets::tuck_neck_flap(g, *raw[static_cast<std::size_t>(inner)]); });
                 refit(inner, "undershirt_trim", {chest}, [&](auto& g) { return assets::trim_undershirt(g, *raw[static_cast<std::size_t>(chest)]); });
             }
