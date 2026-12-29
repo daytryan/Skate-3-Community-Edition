@@ -3824,7 +3824,7 @@ void main() {
                     float strength = film * mix(0.12 + 0.45 * fresnel, mix(0.32, 0.85, fresnel), puddle);
                     // ==== ray tracing ==== all of the street stands in the water then, not what the screen has of it: nearer to water's own strength
                     // (user, 2026-12-29: "the reflections are too strong")
-                    if (s3_rays && (s3_frame.host_rays.x & 16u) != 0u) strength = film * mix(0.04 + 0.4 * fresnel, 0.08 + 0.72 * fresnel, puddle);
+                    if (s3_rays && (s3_frame.host_rays.x & 16u) != 0u) strength = film * mix(0.07 + 0.42 * fresnel, 0.16 + 0.7 * fresnel, puddle);
                     if (strength > 0.03) {
                         float found = 0.0;
                         vec3 seen = vec3(0.0);

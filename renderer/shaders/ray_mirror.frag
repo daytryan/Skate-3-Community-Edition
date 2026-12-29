@@ -84,5 +84,8 @@ void main() {
     }
     if ((there.flags & 8192u) != 0u) light /= ray_foreign_scale(there); // ==== skate 1 / skate 2 worlds ==== they are drawn at their own games' brightness
     light *= 1.0 + 2.2 * s3_frame.host_weather.w; // ==== weather ==== the lightning's
-    result = vec4(veiled(tone(there.colour * light * pc.size.w), mirrored, there.distance), seen.distance / length(h.xyz));
+    // what the world's own programs make of the same light: their overlays, details and terms dim the bare picture x light, each by its own amount. HOST, measured
+    // (SKATE3_RAYS=272 beside the picture itself, University by day and by night): sunlit ground 0.35, trees 0.43, walls 0.29 .. 0.48, the median pixel 0.6.
+    const float shown = 0.45;
+    result = vec4(veiled(tone(there.colour * light * (pc.size.w * shown)), mirrored, there.distance), seen.distance / length(h.xyz));
 }
