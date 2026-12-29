@@ -22,6 +22,18 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+RAY TRACING FASTER, AND NVIDIA'S RAY RECONSTRUCTION AS AN EXTRA (2026-12-29, branch `claude/rt-speed-and-rr-732d33`, worktree `.claude\worktrees\rt-speed-and-rr-732d33`, side session of
+  Core: S3CE; user: "anything to improve prof would be good"; "i dont want frame gen or upscale but im good with ray recon"; "dont rely on ray reconstruction")
+- Decided: no upscaler (FSR, XeSS, DLSS), no frame generation. Our own smoothing has to be good by itself; Ray Reconstruction is at most an extra, off by default. research/UPSCALING.md has
+  the facts and the licence question. Its files are in `.deps/nvidia-ngx-310.9.16`, on this PC alone: never commit them.
+- Written, NOT BUILT, NOT MEASURED: the paths' and the glowing things' light smoothed in one go (perf bit 4000), fewer rays where the frames before have plenty (8000), a cut-out triangle read
+  at one go, the reflections' surface test before its picture. `SKATE3_PERF_SWEEP="name:rays=<folder>"` tries other ray shaders by turns in one run.
+- From the ray tracing chat's old logs, 2560 x 1440, San Vanelona at night in rain, 20.5 ms a frame: the world pass 5.7 (4.2 without rays), sun and lamp rays 2.9, paths 2.7, reflections 2.2,
+  smoothing 1.2, glow 1.2, structures 0.6.
+- Next: the queued build and measuring run (scratch plan1.json), then the dearest part first, pictures before and after, then Ray Reconstruction for the light alone (half size in, whole size out:
+  it takes the place of ray_history.frag and ray_smooth.frag, the picture itself stays as it is).
+- Not pushed.
+
 THE PARK EDITOR ON EVERY MAP (2026-12-29, branch `claude/park-editor-anywhere-95b464`, worktree `.claude\worktrees\park-editor-anywhere-95b464`, side session of Core: S3CE;
   user: "make it so da park edita is the objekt droppa now in out of parks", 2026-12-29: "push"). research/CITY_PARK_EDITOR.md.
 - LB + B outside a park opens the whole skate.Park editor (catalogue, free camera, snapping, sizes, styles, colours, groups), not the props-only dropper. What is built is kept per
