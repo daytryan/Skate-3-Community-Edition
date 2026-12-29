@@ -9,6 +9,7 @@
 #include "skate3/assets/skate2_world.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <iostream>
 #include <set>
@@ -93,8 +94,11 @@ int main() {
         }
         if (const auto big = foreign_marquee(CosmeticSource::skate1)) { // Mark Gonzales' dark grey, and a white class
             const auto tint = [&](const std::string& who) {
-                for (const auto& e : big->entries())
-                    if (e.path.find("marquee/model/" + who + "/Hair/") != std::string::npos || e.path.find("marquee/model/" + who + "/hair/") != std::string::npos) return skate1_hair_tint(big->read(e))[0];
+                for (const auto& e : big->entries()) {
+                    auto path = e.path; // (some of its folders are in capitals)
+                    for (auto& c : path) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                    if (path.find("marquee/model/" + who + "/hair/") != std::string::npos) return skate1_hair_tint(big->read(e))[0];
+                }
                 throw std::runtime_error(who + " has no hair in Skate 1's marquee.big");
             };
             require(tint("mark_gonzales") < 0.6f && tint("jerry_hsu") == 1.f, "Skate 1's own hair colours");
