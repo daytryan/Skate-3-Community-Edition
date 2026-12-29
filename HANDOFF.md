@@ -22,6 +22,23 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+THREE TESTS THAT FAILED NOW AND THEN, AND A HANG WHEN A VIDEO ENDS (2026-12-29, branch `flaky-tests` on CE main 5fc0db2e, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-flaky-tests`, side session of the CE main session; NOT merged, not pushed)
+- `video_writer_tests` (crashed twice, 12-20 and 12-28): a fault in the game's own video writer (Render Video, Quick Export). After each video it called
+  MFShutdown and CoUninitialize while Windows' and NVIDIA's threads could still be finishing that video. Seen: a hang, every thread waiting, MFShutdown
+  on one side and the encoder's callbacks on the other. Now Media Foundation starts once and stays; a cancelled or dropped video waits for the encoder
+  (Finalize) before its file is deleted. The test takes 6 s instead of 14 to 25: the encoder is no longer loaded again for each video.
+- The crash itself was never reproduced (about 1,350 card videos and 2,900 software ones on the old code), so that this was its cause is likely, not proven.
+- `mods_builtin`: two causes, both in the test. One fixed folder in %TEMP%, wiped by another worktree's run (8 of 8 failed); and the Random Weather check
+  missed its limit by chance in 1 run of 57 (now four times as long). ctest now gives every build its own folder, %TEMP%\skate3-tests-<build>, for
+  all tests (CMakeLists.txt, test_temp.cmake): no need to set TEMP by hand any more. The shared `local\` junction was not a cause.
+- `discord_presence`: "stops at once" allowed 1 s, too short on a busy PC. The wait it must not sit out is an hour now, and the test's own limit (2 minutes)
+  catches it; a client changed to sit it out still fails.
+- Checked: full build; ctest 308 of 308 (-E world_query_candidate, ten at a time, plain TEMP, SKATE1_DATA and SKATE2_DATA set). Repeated under the loads that broke them: mods_builtin 8 of 8 beside
+  another copy in the same TEMP, discord_presence 28 of 28 starved, video_writer_tests 20 of 20 (four at a time, processor load beside them).
+- NOT checked: a video exported in the game itself; the hang again on the card with the fix. The runs that caused it were stopped: during them the NVIDIA
+  driver reset (OBS's replay buffer stopped) and the PC stood still for 12 minutes. Details, stacks and tools: side-session note `ce-flaky-tests.md`.
+
 QUICK EXPORT: EVERY FRAME RATE, AND A NAME FOR THE VIDEO (2026-12-29, branch `quick-export-names` on CE main 5514beb5, worktree
   `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, session "bug shi"; user: "allow to quick export to rename it, and also allow quick export to be all
   the fps values not just 30 60")
