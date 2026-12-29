@@ -1,6 +1,6 @@
 """The Reel page: the game's demos and saved replays (as skate.Reel > My Replays lists them), demos marked with the red recording dot, and
 the videos exported from them, marked with a play sign. A demo or replay is exported as a video (rendered by the game, hidden) or as a
-.s3demo; a video is played in the PC's own player or copied; each is renamed or removed (to the Recycle Bin, after asking). As a list or a
+.s3demo; a video is played here (gui/video_player.py) or copied; each is renamed or removed (to the Recycle Bin, after asking). As a list or a
 grid of cards, all of them, only the PBs or only the videos, searched, and filtered by map and (PBs) by challenge.
 backend/reel.py."""
 from __future__ import annotations
@@ -9,16 +9,17 @@ import datetime
 from pathlib import Path
 from typing import Callable
 
-from PyQt5.QtCore import QFile, QPoint, QPointF, QProcess, QRect, QSize, Qt, QUrl
-from PyQt5.QtGui import QColor, QDesktopServices, QIcon, QImage, QPainter, QPixmap
+from PyQt5.QtCore import QFile, QPoint, QPointF, QProcess, QRect, QSize, Qt
+from PyQt5.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
 from PyQt5.QtWidgets import (QAbstractItemView, QButtonGroup, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
-                             QLineEdit, QListView, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
+                             QLineEdit, QListView, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QStackedLayout, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                              QWidget)
 
 from backend import hotkeys, reel
 from backend.errors import LauncherError
 from .icons import icon
 from .video_frame import video_frame
+from .video_player import VideoPlayer
 from .widgets import read_picture, start_hidden_game
 
 
@@ -83,7 +84,9 @@ class ReelPage(QWidget):
         self.last_folder = Path.home()
         self.frames: dict[tuple[Path, float], tuple[QIcon, QIcon]] = {}  # the videos' pictures so far, by file and when it was written
         self.framing = False  # one is being made
-        layout = QVBoxLayout(self); layout.setContentsMargins(30, 26, 30, 26); layout.setSpacing(8)
+        lists = QWidget(); self.player = VideoPlayer(); self.player.closed.connect(lambda: self.stack.setCurrentIndex(0))
+        self.stack = QStackedLayout(self); self.stack.addWidget(lists); self.stack.addWidget(self.player)
+        layout = QVBoxLayout(lists); layout.setContentsMargins(30, 26, 30, 26); layout.setSpacing(8)
         title = QLabel("Reel"); title.setStyleSheet("font-size: 22px; font-weight: 700;")
         self.about = about = QLabel(ABOUT)
         about.setWordWrap(True); about.setObjectName("settingDescription")
@@ -114,6 +117,7 @@ class ReelPage(QWidget):
         self.grid.setMovement(QListView.Static); self.grid.setIconSize(CARD_THUMB); self.grid.setGridSize(CELL); self.grid.setUniformItemSizes(True)
         self.grid.setVerticalScrollMode(QListView.ScrollPerPixel); self.grid.itemSelectionChanged.connect(self._selection)
         self.none = QLabel(); self.none.setWordWrap(True); self.none.setAlignment(Qt.AlignCenter); self.none.setObjectName("settingDescription"); self.none.hide()
+        for rows in (self.list, self.grid): rows.itemDoubleClicked.connect(self.play)
         layout.addWidget(self.list, 1); layout.addWidget(self.grid, 1); layout.addWidget(self.none, 1)
         self.play_button = QPushButton("Play"); self.play_button.clicked.connect(self.play)
         self.render_button = QPushButton("Export Video"); self.render_button.clicked.connect(self.render_or_cancel)
@@ -224,11 +228,11 @@ class ReelPage(QWidget):
         self.render_button.setText("Cancel Export" if busy else "Export Video")
         self.export_button.setText("Export Copy…" if video else "Export Demo…")
 
-    def play(self) -> None:
-        """The picked video in the PC's own video player."""
+    def play(self, *_: object) -> None:
+        """The picked video, in the lists' place."""
         entry = self._selected()
-        if entry is not None and not QDesktopServices.openUrl(QUrl.fromLocalFile(str(entry.path))):
-            self.status.setText(f"Windows could not open {entry.path}.")
+        if entry is None or not entry.video: return
+        self.stack.setCurrentWidget(self.player); self.player.open(entry.path, entry.name)
 
     # ---- export: a copy of the video, the demo itself, or a saved replay's ride (its clip.s3demo)
     def choose_export(self) -> None:

@@ -234,7 +234,8 @@ For a demo or saved replay:
 - **Rename...**: by the game's Rename Demo rule (no `\ / : * ? " < > |`, no CON / NUL ..., not a name another one has);
 - **Delete...**: after asking, to the Recycle Bin.
 
-For a video: **Play** (your PC's own video player), **Export Copy...** (a copy of it anywhere), **Rename...** and **Delete...** as above.
+For a video: **Play** (or a double click) plays it right there in the launcher, with **Pause** (Space), a bar to jump along, its volume,
+**Open in Player** (your PC's own video player) and **Back** (Esc); **Export Copy...** (a copy of it anywhere), **Rename...** and **Delete...** as above.
 
 Renaming or deleting a demo in `demos\PBs` from the launcher leaves the PB Leaderboard's run without its demo.
 

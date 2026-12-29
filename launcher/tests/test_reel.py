@@ -332,9 +332,13 @@ def test_the_page_shows_plays_exports_and_deletes_videos(qtbot, folder, tmp_path
 
     page.list.topLevelItem([e.name for e in page.items].index("line")).setSelected(True)
     assert not page.play_button.isHidden() and page.render_button.isHidden() and page.export_button.text() == "Export Copy…"
-    opened: list[str] = []
-    monkeypatch.setattr(reel_page.QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()) or True)
-    page.play(); assert [Path(p) for p in opened] == [videos / "line.mp4"]
+    opened: list[Path] = []
+    monkeypatch.setattr(page.player, "open", lambda path, name: opened.append(path))
+    page.play_button.click(); assert opened == [videos / "line.mp4"] and page.stack.currentWidget() is page.player
+    page.player.back_button.click(); assert page.stack.currentIndex() == 0 and page._selected().name == "line"
+    page.all_button.click(); page.list.clearSelection(); page.list.topLevelItem([e.name for e in page.items].index("pb-run")).setSelected(True)
+    page.play(); assert len(opened) == 1 and page.stack.currentIndex() == 0  # (a double click on a demo plays nothing)
+    page.videos_button.click(); page.list.topLevelItem([e.name for e in page.items].index("line")).setSelected(True)
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(tmp_path / "mine.mp4"), ""))
     page.choose_export(); assert (tmp_path / "mine.mp4").read_bytes() == VIDEO and "Exported line" in page.status.text()
     page.rename_to(page._selected(), "Best Line"); assert page._selected().path == videos / "Best Line.mp4"
@@ -360,3 +364,28 @@ def test_a_finished_export_is_listed_and_a_refresh_keeps_the_place(qtbot, folder
         assert f"d30 {view}" in [e.name for e in page.items] and "Video saved" in page.status.text()
         assert page._selected().name == "d30" and bar.value() == place and page.search.text() == "d"
         page.close()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows' Media Foundation")
+def test_the_launcher_plays_a_video_and_frees_its_file(qtbot, tmp_path: Path, monkeypatch) -> None:
+    from PyQt5.QtCore import Qt
+    from gui import video_player
+    path = write(tmp_path / "line.mp4", VIDEO, 0)  # (it has no sound)
+    player = video_player.VideoPlayer(); qtbot.addWidget(player); player.volume.setValue(0)
+    player.setAttribute(Qt.WA_DontShowOnScreen, True); player.resize(800, 520); player.show()
+    player.open(path, "line")
+    assert player.time.text() == "0:00 / 0:00" and player.bar.value() == 0  # (Qt's position is any number until the video is loaded)
+    qtbot.waitUntil(lambda: player.player.error() or player.player.position() > 200, timeout=20000)
+    if player.player.error(): pytest.skip("no Media Foundation or no sound device here")
+    assert player.pause_button.text() == "Pause" and player.bar.maximum() == 3000 and player.time.text().endswith("/ 0:03")
+    green = player.picture.grab().toImage().pixelColor(400, 200)
+    assert green.green() > 180 and green.red() < 30 and green.blue() < 30  # its frames are painted, in full range
+    player.play_or_pause(); qtbot.waitUntil(lambda: player.pause_button.text() == "Play", timeout=5000)
+    player.bar.setValue(2000); qtbot.waitUntil(lambda: player.player.position() == 2000, timeout=5000)
+    player.play_or_pause(); player.hide()
+    qtbot.waitUntil(lambda: player.pause_button.text() == "Play", timeout=5000)  # another page: no sound from a hidden video
+    opened: list[str] = []
+    monkeypatch.setattr(video_player.QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()) or True)
+    player.open_outside(); assert [Path(p) for p in opened] == [path]
+    with qtbot.waitSignal(player.closed): player.back_button.click()
+    path.rename(tmp_path / "renamed.mp4")
