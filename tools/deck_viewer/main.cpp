@@ -4265,6 +4265,9 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 const auto it=v.empty()?names.end():std::find(names.begin(),names.end(),v);
                 if(it==names.end())throw std::invalid_argument("--render-layer expects world, skater or hud");
                 render_show=static_cast<replay::demo::RenderShow>(it-names.begin());continue;}
+            if(arg=="--render-rays"&&i+1<argc){const std::string v=argv[++i];const auto& names=replay::demo::render_ray_names; // ==== ray tracing ==== (Render Video's row)
+                const auto it=std::find(names.begin(),names.end(),v);if(it==names.end())throw std::invalid_argument("--render-rays expects off, low, medium, high or ultra");
+                render::host_video_rays()=static_cast<int>(it-names.begin());continue;}
             if(arg=="--no-sound"){render_no_sound=true;continue;}
             if(arg=="--export-blend"&&i+1<argc){export_blend_dir=argv[++i];continue;} // ==== blend export ====
             if(arg=="--render-edit"&&i+1<argc){const std::filesystem::path edit_file=argv[++i]; // ==== replay studio ==== the Advanced Editor's edit (a headless render)
@@ -7366,7 +7369,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             if(registry.find("core:demo/render")<0){
                 registry.screens.push_back(replay::demo::render_settings_screen(g_render_choice,[]{
                     if(g_render_video_asked)g_render_video_asked();
-                    else std::cout<<"DEMO render asked: no game to render (the settings were opened outside a played demo)\n";},listed));
+                    else std::cout<<"DEMO render asked: no game to render (the settings were opened outside a played demo)\n";},listed,[]{return render::host_ray_tracing_missing();}));
                 ++registry.revision;}
         }
         // ==== video settings ==== Video Settings > Display, Graphics and Frame Rate (video_settings.hpp), over this scene's viewer. Each choice is
@@ -18270,7 +18273,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             for(std::size_t i=3;i<a.size();){const auto& x=a[i];
                 const bool value=x=="--demo-play"||x=="--demo-verify"||x=="--demo-record"||x=="--demo-start-at"||x=="--demo-buffer-at"||x=="--render"||x=="--fps"
                                  ||x=="--output"||x=="--quality"||x=="--bitrate"||x=="--encoder"||x=="--render-trim"||x=="--render-take"||x=="--render-controller"||x=="--audio-out"||x=="--frames"
-                                 ||x=="--render-edit"||x=="--render-fx-dir"||x=="--render-supersample"||x=="--render-motion-blur"||x=="--export-blend"||x=="--render-layer"||x=="--map-bend"
+                                 ||x=="--render-edit"||x=="--render-fx-dir"||x=="--render-supersample"||x=="--render-motion-blur"||x=="--render-rays"||x=="--export-blend"||x=="--render-layer"||x=="--map-bend"
                                  ||x=="--menu-input"||x=="--menu-open"||x=="--menu-screen"||x=="--script-input"||x=="--screenshot";
                 const bool flag=x=="--render-in-game"||x=="--no-hud"||x=="--no-sound"||x=="--startup-sequence"||x=="--hidden"||x=="--mute-audio"||x=="--demo-child"
                                 ||x=="--script-realtime"||x=="--script-live"||x=="--replay-trace"||x=="--render-fisheye-border-off";
@@ -18384,6 +18387,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             if(!menu->replay_editor().fisheye_border)extra.push_back("--render-fisheye-border-off");
             if(menu->replay_editor().other_fisheye)extra.push_back("--render-other-fisheye");
             if(!c.sound)extra.push_back("--no-sound");
+            if(c.rays>=0&&render::host_ray_tracing_missing().empty()){extra.push_back("--render-rays");extra.push_back(replay::demo::render_ray_names[static_cast<std::size_t>(c.rays)]);} // ==== ray tracing ====
             // ==== blend export ==== Export to Blender: the scene in blender\<the video's name>\ beside videos\ (research/DEMO_BLEND_EXPORT.md)
             const auto blend=to_blend?folder.parent_path()/"blender"/video.stem():std::filesystem::path();
             if(to_blend){extra.push_back("--export-blend");extra.push_back(blend.string());}
@@ -18392,7 +18396,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                                  studio_edit?static_cast<std::uint64_t>(std::llround(replay::studio::play_length(*studio_edit)*c.fps)):(to-from)*c.fps/60,blend,masks};
             if(to_blend)std::cout<<"DEMO export to Blender asked in the editor: the scene into "<<blend.string()<<'\n';
             if(studio_edit)std::cout<<"DEMO render of the Advanced Editor's edit: "<<studio_edit->camera.size()<<" camera key(s), plays "<<replay::studio::play_length(*studio_edit)<<" s\n";
-            std::cout<<"DEMO render asked in the editor: "<<c.width<<'x'<<c.height<<" at "<<c.fps<<" fps, quality "<<c.quality<<", shows "<<replay::demo::render_show_names[static_cast<std::size_t>(c.show)]<<", sound "<<(c.sound?"on":"off")
+            std::cout<<"DEMO render asked in the editor: "<<c.width<<'x'<<c.height<<" at "<<c.fps<<" fps, quality "<<c.quality<<", shows "<<replay::demo::render_show_names[static_cast<std::size_t>(c.show)]<<", ray tracing "<<(c.rays<0?"as in the game":replay::demo::render_ray_names[static_cast<std::size_t>(c.rays)])<<", sound "<<(c.sound?"on":"off")
                      <<", ticks "<<from<<" to "<<to<<" (trim "<<take.start_head<<" .. "<<take.end_head<<"), "<<take.camera.count()<<" camera clip(s), into "<<video.string()<<std::endl;
         };
         bool demo_load_requested=false;std::vector<std::filesystem::path> demo_listed;
@@ -23999,6 +24003,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     if(_dupenv_s(&e,&n,"SKATE3_TEST_DEMO_RENDER")==0&&e){unsigned w=0,h=0,f=0;double a=0.,b=1.;
                         if(sscanf_s(e,"%ux%u,%u,%lf,%lf",&w,&h,&f,&a,&b)>=3){g_render_choice.width=w;g_render_choice.height=h;g_render_choice.fps=f;
                             g_render_test_trim=std::make_pair(a,b);
+                            if(const int rays=env_int("SKATE3_TEST_DEMO_RENDER_RAYS");rays>=0)g_render_choice.rays=std::min(rays,4); // (Ray Tracing's row: 0 Off .. 4 Ultra)
                             if(const int show=env_int("SKATE3_TEST_DEMO_RENDER_SHOW");show>=0)g_render_choice.show=static_cast<replay::demo::RenderShow>(show); // (Show's row: 2 World Only, 3 Skater Only, 4 HUD Only)
                             // ==== blend export ==== SKATE3_TEST_DEMO_RENDER_BLEND=1: the editor menu's Export to Blender row instead
                             if(env_int("SKATE3_TEST_DEMO_RENDER_BLEND")==1&&model.export_blend)model.export_blend();
@@ -28594,7 +28599,7 @@ static int deck_viewer_main(int argc,char** argv){
     const auto tas_strip=[](std::vector<std::string> a){
         for(std::size_t i=3;i<a.size();){const auto& x=a[i];
             const bool value=x=="--demo-play"||x=="--demo-verify"||x=="--demo-record"||x=="--demo-start-at"||x=="--demo-buffer-at"||x=="--render"||x=="--fps"
-                             ||x=="--output"||x=="--quality"||x=="--bitrate"||x=="--encoder"||x=="--render-layer"||x=="--render-trim"||x=="--tas-open"||x=="--tas-new-at"
+                             ||x=="--output"||x=="--quality"||x=="--bitrate"||x=="--encoder"||x=="--render-layer"||x=="--render-rays"||x=="--render-trim"||x=="--tas-open"||x=="--tas-new-at"
                              ||x=="--party-play"||x=="--party-physics"||x=="--party-round"||x=="--party-cutscenes"||x=="--party-flag";
             const bool flag=x=="--render-in-game"||x=="--no-hud"||x=="--no-sound"||x=="--startup-sequence"||x=="--tas";
             if(value||flag)a.erase(a.begin()+static_cast<std::ptrdiff_t>(i),a.begin()+static_cast<std::ptrdiff_t>(std::min(a.size(),i+(value?2u:1u))));else ++i;}

@@ -8624,7 +8624,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // Low, Medium, High (user 2026-12-29: "allow low med high for raycount ect"): the rays a pixel of the light (twice as many for the occlusion), the paths
     // a pixel and their bounces, the glowing things a pixel picks, the smoothing's steps (more paths need less of it: finer light)
     struct RayQuality { std::uint32_t rays, paths, bounces, picks, steps; };
-    static constexpr RayQuality ray_qualities[3] = {{1, 1, 2, 1, 4}, {1, 2, 2, 2, 4}, {2, 4, 3, 4, 3}};
+    static constexpr RayQuality ray_qualities[4] = {{1, 1, 2, 1, 4}, {1, 2, 2, 2, 4}, {2, 4, 3, 4, 3}, {4, 8, 4, 4, 3}}; // (the last, Ultra: a rendered video's)
     static constexpr std::uint32_t ray_history_frames = 32; // (at most 63: ray_history.frag's six bits)
     bool ray_view_changed = false; // the map's sets name another view than ray_views[2]
     std::uint32_t rays_wanted = 0; // this frame's map.frag host_rays.x
@@ -9158,7 +9158,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             }
             if (ray_view_changed) { vkDeviceWaitIdle(device); write_map_shadow_descriptors(); }
             static const int quality = [] { char* v = nullptr; std::size_t n = 0; const int q = _dupenv_s(&v, &n, "SKATE3_RAY_QUALITY") == 0 && v ? std::atoi(v) : -1; std::free(v); return q; }(); // (as SKATE3_RAYS)
-            ray_quality = std::clamp(quality >= 0 ? quality : l.rays.quality, 0, 2);
+            ray_quality = std::clamp(quality >= 0 ? quality : l.rays.quality, 0, 3);
+            // (one draw that takes the card two seconds is a lost device to Windows: Ultra stops at 4K, a 4K video with supersampling gets High)
+            if (std::uint64_t{render_size.width} * render_size.height > 9'000'000u) ray_quality = std::min(ray_quality, 2);
             rays_wanted = wanted; // (the lamps' flag goes again where none is lit: write_shadow_uniform)
         } catch (const std::exception& e) { // no room on the card, or a driver that refuses: the picture goes on without them
             std::cout << "RAY_TRACING off: " << e.what() << '\n' << std::flush;
