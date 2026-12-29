@@ -68,6 +68,10 @@ struct DecorationPart {
     std::uint32_t shadow_first = 0, shadow_count = 0;
 };
 
+// ==== ray tracing ==== some of a decoration's little lights as one (set_decoration_lights): their middle, linear colour, and how much light a
+// surface square on to them gets 1 m off (a sunlit floor has 0.45). Drawn as cards by the host; the Emissive Lights' rays light the world with them.
+struct DecorationLight { std::array<float, 3> at{}, colour{}; float light = 0.f; };
+
 // Full-screen FE blur applied to the 3D scene before the UI (retail render manager
 // blur: radius in i_BlurRadius units, tint multiplied in by each of the two passes).
 // masked (RenderMan+0xDDE, PostFX 0x827F7270 +0xCDE): `hBlurMasked` (blur_hBlurMaskedPS: the stencil-128 pixels keep the unblurred,
@@ -475,6 +479,7 @@ public:
     // Rewrites vertices [first, first + n) of the last upload_dynamic_props in place (same indices, ranges and casters), copied at the
     // start of the next frame's command buffer behind pipeline barriers: no device wait, no reallocation (the skate.Park editor's held
     // items moving). False (nothing queued) when the range is outside that upload or too much is queued: upload again instead.
+    void set_decoration_lights(std::span<const DecorationLight> lights); // the ones the decorations have now
     bool update_dynamic_prop_vertices(std::uint32_t first, std::span<const assets::SkateVertex>);
     // ==== christmas ==== The Christmas decorations of the world (tools/deck_viewer/christmas_pack.hpp): opaque world geometry like the
     // dynamic props (map pipeline, the visual map's materials, drawn after the props), in a buffer of their own so the dropper's frequent

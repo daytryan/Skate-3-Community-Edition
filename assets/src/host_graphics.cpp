@@ -430,6 +430,7 @@ void publish() {
     l.dof.range = std::clamp(g.dof.range, 0.f, 100.f);
     l.sun_rays = std::clamp(g.sun_rays, 0.f, 2.f);
     l.god_rays = std::clamp(g.god_rays, 0.f, 2.f);
+    l.rays = g.rays;
     l.skin_scatter = g.subsurface_skin ? 1.f : 0.f;
     l.surface_detail = g.surface_detail;
     l.ambient_occlusion = g.ambient_occlusion;
