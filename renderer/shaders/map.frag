@@ -364,11 +364,11 @@ void s3_read_rays() {
     }
 #endif
 }
-// How much of the open sky's light comes to a thing that is not the world's (the skater, props), 0.1..1: only a closed place darkens it (its own
+// How much of the open sky's light comes to a thing that is not the world's (the skater, props), 0.18..1: only a closed place darkens it (its own
 // program has the sun and its shadows).
 float s3_ray_share(float sky_light) {
     if (!s3_rays || s3_ray_bounce.a <= 0.0) return 1.0;
-    return clamp(1.7 * dot(s3_ray_bounce.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(sky_light, 1e-4), 0.1, 1.0);
+    return clamp(1.7 * dot(s3_ray_bounce.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(sky_light, 1e-4), 0.18, 1.0);
 }
 const uint VIEW_LIT = 0u, VIEW_ALBEDO = 1u, VIEW_LIGHTMAP = 2u, VIEW_MATERIAL = 3u, VIEW_DECAL = 4u,
            VIEW_DISTANCE = 5u, // ==== baked reflections ==== the bake's own view (render/reflection_probes.hpp)
@@ -1856,7 +1856,10 @@ vec3 host_dynamic_light(vec3 n, vec3 p, float baked) {
         vec3 indirect = (sky + sky_fill) * occlusion;
         if (s3_rays) indirect *= s3_ray_open(); // ==== ray tracing ====
         host_weather_overcast(direct, indirect);
-        if (s3_rays && s3_ray_bounce.a > 0.0) indirect = s3_ray_bounce.rgb + sky_fill * occlusion; // ==== ray tracing ====
+        if (s3_rays && s3_ray_bounce.a > 0.0) { // ==== ray tracing ==== (the night's own fill in the colour of the light there is: a tunnel's, not the sky's)
+            const float found = dot(s3_ray_bounce.rgb, vec3(0.2126, 0.7152, 0.0722));
+            indirect = s3_ray_bounce.rgb + occlusion * mix(sky_fill, dot(sky_fill, vec3(0.2126, 0.7152, 0.0722)) * s3_ray_bounce.rgb / max(found, 1e-5), 0.7 * clamp(found * 400.0, 0.0, 1.0));
+        }
         host_sun_share = dot(direct, vec3(0.2126, 0.7152, 0.0722)) / max(dot(direct + indirect, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
         return direct + indirect;
     }

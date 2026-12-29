@@ -8760,7 +8760,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         ray_world_generation = map_geometry_generation;
         ray_materials.assign(material, material + map_materials.count);
         ray_world_scale = 1.f;
-        for (const VisualMaterial& m : ray_materials) if (m.flags & visual_material_flags::skate2_lightmap) { ray_world_scale = m.reserved[0] & 536870912u ? .7f : .33f; break; }
+        for (const VisualMaterial& m : ray_materials) if (m.flags & visual_material_flags::skate2_lightmap) { ray_world_scale = m.reserved[0] & 536870912u ? .8f : .6f; break; } // (HOST: at their own scale, 0.7 / 0.33, a Skate 2 tunnel's lamps lit next to nothing)
         ray_world_emitters.clear();
         {
             RayGlowParts parts;
@@ -8857,7 +8857,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     static constexpr int ray_glow_cells = 48, ray_glow_kept = 24;       // ray_glow.frag's
     static constexpr float ray_glow_cell = 4.f;                          // m
     struct RayEmitter { float at[4]{}, facing[4]{}, colour[4]{}, uv[4]{}; };
-    struct RayGlowPart { double area = 0.; double at[3]{}, facing[3]{}, uv[2]{}; float low[2]{1e9f, 1e9f}, high[2]{-1e9f, -1e9f}; };
+    struct RayGlowPart { double area = 0.; int triangles = 0; double at[3]{}, facing[3]{}, uv[2]{}; float low[2]{1e9f, 1e9f}, high[2]{-1e9f, -1e9f}; };
     using RayGlowParts = std::map<std::array<int, 7>, RayGlowPart>; // by material, place and facing
     std::vector<VisualMaterial> ray_materials; // the map's, as build_ray_world read them
     float ray_world_scale = 1.f; // map.frag host_foreign_baked_scale: a Skate 1 / Skate 2 map's brightness in the live light's units
@@ -8888,7 +8888,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             RayGlowPart& part = parts[{static_cast<int>(id), step(middle.x, 2.f), step(middle.y, 2.f), step(middle.z, 2.f), static_cast<int>(std::lround(n.x)), static_cast<int>(std::lround(n.y)),
                                        static_cast<int>(std::lround(n.z))}];
             const double area = 0.5 * doubled;
-            part.area += area;
+            part.area += area, ++part.triangles;
             for (int k = 0; k < 3; ++k) part.at[k] += area * (&middle.x)[k], part.facing[k] += area * (&n.x)[k];
             for (int k = 0; k < 2; ++k) {
                 const float uv[3] = {vertex[i[0]].uv[k], vertex[i[1]].uv[k], vertex[i[2]].uv[k]};
@@ -8913,7 +8913,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             const auto [bright, picture] = sign != ray_sign_glow.end() ? sign->second : std::pair{1.f, ray_materials[material].albedo};
             if (!(bright > 0.f)) continue;
             // (something small made to glow is a lamp, a tunnel's tubes: brighter than the picture can show it, where a big sign is not)
-            const float lamp = std::clamp(1.f / std::sqrt(static_cast<float>(part.area)), 1.f, 3.f);
+            // A plain small box of light is a lamp's own tube, and lights the room (user, 2026-12-29, a San Vanelona tunnel: the walls stayed black); letters
+            // and pictures have more triangles or more room.
+            const float lamp = std::clamp(1.f / std::sqrt(static_cast<float>(part.area)), 1.f, 3.f) * (part.area < 0.7 && part.triangles <= 6 ? 3.f : 1.f);
             e.facing[3] = ray_glow_gain * ray_world_scale * std::min(bright, 4.f) * lamp * static_cast<float>(part.area) / 3.14159265f;
             std::memcpy(&e.colour[3], &picture, sizeof(float));
             for (int k = 0; k < 2; ++k) e.uv[k] = static_cast<float>(part.uv[k] / part.area);
