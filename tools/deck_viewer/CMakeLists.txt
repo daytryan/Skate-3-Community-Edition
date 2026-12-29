@@ -720,7 +720,7 @@ if(TARGET skate3_missions)
   # (and the player's Skate 1 / Skate 2) each place's own: the arrival spots inside it, and rides over all of its edges and corners
   add_executable(skate3_online_edges_tests online_edges_tests.cpp offboard_contacts.cpp air_trajectory.cpp)
   target_link_libraries(skate3_online_edges_tests PRIVATE skate3_challenge skate3_missions skate3_assets skate3_debug_viewer skate3_anim_host skate3_core skate3_online_release Xinput9_1_0)
-  target_compile_definitions(skate3_online_edges_tests PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+  target_compile_definitions(skate3_online_edges_tests PRIVATE SKATE3_HAS_MISSIONS=1 UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
   if(MSVC)
     target_compile_options(skate3_online_edges_tests PRIVATE /bigobj)
   endif()

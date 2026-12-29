@@ -54,7 +54,7 @@ struct AreaScene { // the respawn scene of a flat, empty world: only the play ar
     bool occupants(const rsp::Matrix&) const { return true; }
     bool edges(const rsp::Matrix&) const { return true; }
 };
-rsp::Matrix at(ob::Point p) { auto m = rsp::kIdentity; m[3] = {p[0], 0.f, p[1], 1.f}; return m; }
+rsp::Matrix at(ob::Point p) { auto m = viewer::reference::kIdentity; m[3] = {p[0], 0.f, p[1], 1.f}; return m; }
 
 // One skater from `start` straight at `target` (outside) and on, `speed` m/s, 60 ticks a second.
 void ride(const ob::Boundaries& area, ob::Point start, ob::Point target, float speed, const std::string& what, Result& out) {
