@@ -29,6 +29,7 @@ THE ERIC SHIRT: NO T-SHIRT THROUGH IT, AND WORN OPEN (2026-12-29, branch `claude
 - Edit Clothing > Wear Style on the Eric Shirt: Option 2 is worn open, on Skate 3's own open shirt, with the Undershirt row. Not Skate 1's other 23 button shirts (their pictures are laid out differently).
 - Merged with the sleeves (`claude/s1-shirt-collars-d63a3c`, fefda7fc), their work untouched; their `collar_fit` leaves the open style out. `foreign_cosmetics_build_version` 12.
 - Checked with single files built against another worktree's libraries: ctests `undershirt_fit` (new) and `collar_fit`, all tops before and after drawn and looked at, Skate 3's own the same to the bit.
+- NOT checked yet, queued for a free PC: the full build, all tests, `waist_fit`, pictures in the running game, the Wear Style and Undershirt rows in Edit Skater, a ride (the open shirt's cloth).
 - State: committed on the branch, NOT pushed (needs driifty's OK).
 
 SKATE 1'S LONG SLEEVES (2026-12-29, branch `claude/s1-shirt-collars-d63a3c`, a side session of "Core: S3CE"; user, with a picture: "fix these arms look ass
