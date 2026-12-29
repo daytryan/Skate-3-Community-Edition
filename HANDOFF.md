@@ -22,6 +22,13 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+CLOSE GAME IN THE PAUSE MENU, NO XBOX WORDING (2026-12-29, GitHub PR 22 by daytryan, branch `menu-close-game`, merged by the CE main session;
+  user: "get the prs from github got some new stuff"; merged into CE main 2026-12-29)
+- Options > Close Game, the last row: asks first (No is picked), then closes as the window's X does. The game's texts no longer say Xbox LIVE, gamertag or
+  gamer card (`AptLocalization::use_plain_words`, all six languages); the Xbox LIVE tab reads Online; the party row is greyed (`party_row_works`).
+- Also fixed: a setting changed on a page still open as the window closes is saved; packing a long clip at the end holds the close watchdog.
+- Read whole before the merge. Tests: `crossbar`, `help_overlay`. NOT checked: Close Game in an online session.
+
 THE CHALLENGE MAPS SHOW EACH PLACE'S OWN MAP (2026-12-29, GitHub PR 21 by daytryan, branch `old-maps`, merged by the CE main session;
   user: "get the prs from github got some new stuff"; merged into CE main 2026-12-29)
 - The Challenge Map, the Online Challenge Map and Party Play's show the map of the picked row's world: Skate 1, Skate 2 and its DLC, the Skate 3 DLC,
