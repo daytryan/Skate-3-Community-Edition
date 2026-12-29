@@ -64,9 +64,12 @@ void TrickDisplayScreen::publish(TrickDisplayInput next,TrickDisplayEvents event
         // played: the published state does not say which ends are bails.
         if(previous.available!=input_.available){const AptValue args[]={AptValue::of(input_.available)};player_->call_method(screen_,"Show",args);player_->flush_actions();}
         if(!input_.available)return;
+        // CloseTrickDisplay = Show(false), then shown again: the movie queues every new trick and plays them one by one, and what is still
+        // queued goes with it (a replay wound back can queue hundreds).
+        if(events.close_tricks){for(const bool on:{false,true}){const AptValue args[]={AptValue::of(on)};player_->call_method(screen_,"Show",args);}player_->flush_actions();bank_seconds_=0.0;}
         if(events.new_trick||events.modified_trick){new_trick_=events.new_trick;bank_seconds_=0.0;call("UpdateDisplay");new_trick_=false;}
         if(previous.available&&previous.stance!=input_.stance)call("UpdateStance");
-        if(previous.available&&previous.sequence_score>0&&input_.sequence_score==0){
+        if(previous.available&&!events.close_tricks&&previous.sequence_score>0&&input_.sequence_score==0){
             bank_score_=previous.sequence_score;bank_seconds_=kSkate1BankSeconds;call("ActivateTrickScoring");}
         return;
     }
@@ -81,6 +84,13 @@ void TrickDisplayScreen::publish(TrickDisplayInput next,TrickDisplayEvents event
     // Original SetState event 11. Do not re-seek the timer at every render tick:
     // its gotoAndPlay must advance between changes of the integer timer sample.
     if(!previous.available||std::trunc(previous.line_time)!=std::trunc(input_.line_time)||previous.line_score!=input_.line_score)call("UpdateLineDisplay");
+}
+// The movie queues every new trick, so a jump gives it only the trick it ends in, and not again while the movie shows that name: it does
+// until the sequence ends (its score back at 0). A trick older than the records a jump reads has no name in them: the shown one stays.
+void TrickDisplayScreen::jump(TrickDisplayInput next){
+    const bool gone=input_.sequence_score==0&&next.sequence_score>0;
+    const bool named=!next.localized_trick_name.empty(),other=named&&(gone||next.localized_trick_name!=input_.localized_trick_name);
+    publish(std::move(next),{.new_trick=other,.modified_trick=named&&!other,.close_tricks=other});
 }
 std::string TrickDisplayScreen::localize(std::string_view key)const{
     if(movie_&&movie_->localization)if(auto s=movie_->localization->find(key)){std::string out;for(char16_t c:*s)out.push_back(c<128?static_cast<char>(c):'?');return out;}
@@ -156,7 +166,14 @@ AptValue TrickDisplayScreen::invoke(const AptValue& object,std::string_view meth
             if(method=="GetMomentumMaxPoints")return AptValue::of(1);
             if(method=="GetSequenceMultiplier")return AptValue::of(input_.multiplier>=3.f?"x3":input_.multiplier>=2.f?"x2":input_.multiplier>=1.5f?"x1.5":"x1");
             // [name, switch, fakie, wiped out, new trick] / [switch, fakie, can update]; Skate 1's names carry the '#' too
-            const auto name=input_.localized_trick_name.empty()?AptValue::of(std::string()):AptValue::of("#"+input_.localized_trick_name);
+            // ==== Classic Look ==== in capitals, as every trick name in Skate 1's language files (UTF-8: a .. z, and C3 A0 .. BE, the accented ones)
+            std::string capitals=input_.localized_trick_name;
+            for(std::size_t i=0;i<capitals.size();++i){
+                const auto c=static_cast<unsigned char>(capitals[i]);
+                const bool accented=i>0&&static_cast<unsigned char>(capitals[i-1])==0xC3u&&c>=0xA0u&&c<=0xBEu&&c!=0xB7u;
+                if((c>='a'&&c<='z')||accented)capitals[i]=static_cast<char>(c-0x20u);
+            }
+            const auto name=capitals.empty()?AptValue::of(std::string()):AptValue::of("#"+capitals);
             if(method=="GetCurrentTrickMetrics")return array({name,AptValue::of(input_.stance[0]),AptValue::of(input_.stance[1]),AptValue::of(false),AptValue::of(new_trick_)});
             if(method=="GetCurrentTrickStance")return array({AptValue::of(input_.stance[0]),AptValue::of(input_.stance[1]),AptValue::of(true)});
         }

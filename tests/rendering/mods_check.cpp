@@ -11,6 +11,7 @@
 #include "../../tools/deck_viewer/hdr_settings.hpp"
 #include "../../tools/deck_viewer/video_settings.hpp"
 #include "skate3/assets/cas_sources.hpp"
+#include "skate3/assets/classic_look.hpp"
 #include "skate3/assets/apt_renderer.hpp"
 #include "skate3/assets/custom_fonts.hpp"
 #include "skate3/assets/fe_format.hpp"
@@ -87,7 +88,7 @@ int main() {
             // (id, config key, on by default) in the menu's order (by id)
             struct Expected { const char* id; const char* key; bool on; };
             constexpr Expected expected[] = {
-                {"christmas", "christmas", true}, {"clean-replays", "clean_replays", true}, {"custom-challenges", "custom_challenges", true},
+                {"christmas", "christmas", true}, {"classic-look", "classic_look", false}, {"clean-replays", "clean_replays", true}, {"custom-challenges", "custom_challenges", true},
                 {"custom-font", "custom_font", true}, {"custom-logos", "custom_logos", true}, {"graphics-overhaul", "graphics_overhaul", true},
                 {"hud-colours", "hud_colours", true}, {"hud-style", "hud_style", true}, {"media-controls", "media_controls", false},
                 {"movable-hud", "movable_hud", true}, {"party-play-plus", "party_play_plus", true}, {"pb-leaderboard", "pb_leaderboard", true},
@@ -99,10 +100,10 @@ int main() {
                 keys = keys && all[i].config_key == expected[i].key;
                 defaults = defaults && all[i].default_on == expected[i].on;
             }
-            check(ids, "the game has fifteen built-in mods (Regular Board Catch and the Skater Trail taken out 2026-12-08, HUD Style and Custom "
-                       "Challenges in 2026-12-09, PB Leaderboard 2026-12-11, Trick Packs 2026-12-16)");
+            check(ids, "the game has sixteen built-in mods (Regular Board Catch and the Skater Trail taken out 2026-12-08, HUD Style and Custom "
+                       "Challenges in 2026-12-09, PB Leaderboard 2026-12-11, Trick Packs 2026-12-16, Classic Look 2026-12-26)");
             check(keys, "each has its on / off key for the launcher's config.ini");
-            check(defaults, "every mod starts on but Media Controls and the Realistic Mod");
+            check(defaults, "every mod starts on but Classic Look, Media Controls and the Realistic Mod");
             check(modding::mod_id("Graphics_Overhaul") == std::optional<std::string>("graphics-overhaul") && !modding::mod_id("nope"),
                   "--mod takes a mod's id or its config key, any case");
         }
@@ -432,6 +433,30 @@ int main() {
         o.mute_audio = true;
         auto host = viewer::host::PauseMenuHost::load(o);
         check(bool(host), "front end loaded");
+        { // ==== online ==== the LB menu's B row: Object Dropper offline, Spectate Player in an online free skate, and back
+            auto* quick = host->phone_list_screen();
+            check(quick != nullptr, "the LB menu loaded");
+            auto& model = host->phone_list_model();
+            const auto shows = [&](std::u16string_view row) {
+                quick->update(.1);
+                std::vector<std::u16string> t;
+                texts(quick->player()->root(), t);
+                return std::find(t.begin(), t.end(), row) != t.end();
+            };
+            model.object_dropper = true;
+            quick->open();
+            check(!shows(u"Spectate Player"), "offline the LB menu has no Spectate Player");
+            model.object_dropper = false;
+            model.spectate = true;
+            quick->refresh();
+            check(shows(u"Spectate Player"), "online its B row reads Spectate Player");
+            model.spectate = false;
+            model.object_dropper = true;
+            quick->refresh();
+            check(!shows(u"Spectate Player"), "offline again it is Object Dropper's");
+            quick->close();
+            model.object_dropper = false;
+        }
         { // ==== location photos ==== the generated photos' names (LP_<name> resources; none in a test exe), Skate 2's own photos
             check(viewer::host::PauseMenuHost::location_photo_name("fe:skate1_Z_ArtGallery") == "skate1_z_artgallery" &&
                   viewer::host::PauseMenuHost::location_photo_name("fe:skate2_dlc_c_1x_41_jam-comm") == "skate2_dlc_c_1x_41_jam_comm", "location photo names");
@@ -1716,6 +1741,53 @@ int main() {
                           chat_shows(),
                       "Skate 1's HUD: its trick display (hudComponents/trickdisplay) runs and draws, its timer is Skate 1's timerhud, chat shown");
             else std::cout << "    (no SKATE1_DATA: the Skate 1 checks are skipped)\n";
+            if (assets::hud_game_available(G::skate1)) { // the Replay Editor wound back (a new trick a frame), then left: none of them plays on in the game
+                auto* hud = host->trick_display_screen();
+                assets::TrickDisplayInput in;
+                in.available = true; in.line_capacity = 6.f;
+                hud->publish(in);
+                for (int i = 0; i < 100; ++i) {
+                    auto wound = in;
+                    wound.localized_trick_name = i / 10 % 2 ? "Kickflip" : "Heelflip"; wound.sequence_score = 100 + i;
+                    hud->publish(wound, {.new_trick = true});
+                    hud->update(1. / 60.);
+                }
+                hud->publish(in, {.close_tricks = true});
+                bool plays_on = false;
+                for (int i = 0; i < 300; ++i) {
+                    hud->update(1. / 60.);
+                    std::vector<std::u16string> t;
+                    texts(hud->player()->root(), t);
+                    plays_on = plays_on || std::ranges::any_of(t, [](const auto& s) { return s.find(u"lip") != s.npos || s.find(u"LIP") != s.npos; });
+                }
+                check(!plays_on, "Skate 1's HUD: the tricks of a replay wound back do not go on playing once the editor is left");
+                in.localized_trick_name = "Kickflip"; in.sequence_score = 50;
+                hud->publish(in, {.new_trick = true});
+                bool own = false;
+                for (int i = 0; i < 12 && !own; ++i) { // (the movie takes a few frames to put a trick up, a first one too)
+                    hud->update(1. / 60.);
+                    std::vector<std::u16string> t;
+                    texts(hud->player()->root(), t);
+                    own = std::ranges::any_of(t, [](const auto& s) { return s.find(u"Kickflip") != s.npos || s.find(u"KICKFLIP") != s.npos; });
+                }
+                check(own, "and the next own trick shows");
+                const auto wound_to = [&](const char* name, int score) { // the Replay Editor wound there, then left alone for half a second
+                    auto at = in;
+                    at.localized_trick_name = name; at.sequence_score = score;
+                    hud->jump(at);
+                    for (int i = 0; i < 30; ++i) hud->update(1. / 60.);
+                    std::vector<std::u16string> t;
+                    texts(hud->player()->root(), t);
+                    return std::ranges::any_of(t, [](const auto& s) { return s.find(u"Kickflip") != s.npos || s.find(u"KICKFLIP") != s.npos; });
+                };
+                check(wound_to("Kickflip", 80), "wound back inside a trick, its name stays");
+                check(wound_to("", 60), "and where the replay's records no longer name it");
+                in.sequence_score = 0;
+                hud->publish(in);
+                for (int i = 0; i < 300; ++i) hud->update(1. / 60.); // banked: the movie takes the name away
+                check(wound_to("Kickflip", 50), "wound back into a trick already banked, its name is there again");
+                hud->publish({});
+            }
             press(assets::FeInput::right);
             tick();
             check(style_storage().find("game\ts:skate3") != std::string::npos && host->hud_game() == G::skate3 && !source().starts_with("[Skate") && draws(),
@@ -1736,6 +1808,31 @@ int main() {
                 press(assets::FeInput::left);
                 tick();
                 check(host->hud_game() == G::skate3 && style_storage().find("game\ts:skate3") != std::string::npos, "and back to Skate 3's for the rest");
+            }
+            // ==== Classic Look ==== on, it sets the HUD (the map's game), whatever HUD Style picks or does; off, HUD Style's pick is back
+            if (assets::hud_game_available(G::skate2)) {
+                assets::set_map_game(G::skate2);
+                mm.set_enabled("classic-look", true);
+                pump();
+                tick();
+                check(host->hud_game() == G::skate2, "Classic Look on a Skate 2 map: Skate 2's HUD");
+                mm.set_enabled("hud-style", false);
+                pump();
+                tick();
+                check(host->hud_game() == G::skate2, "HUD Style off leaves Classic Look's HUD");
+                open_mod("Classic Look");
+                check(has(u"Off (Video Settings)") && assets::look_now().effects == G::skate3, "its Screen Effects wait for Video Settings > Classic Effects");
+                assets::set_classic_effects(true);
+                open_mod("Classic Look");
+                check(!has(u"Off (Video Settings)") && assets::look_now().effects == G::skate2, "on: the row's game, a Skate 2 map's Skate 2");
+                assets::set_classic_effects(false);
+                mm.set_enabled("hud-style", true);
+                pump();
+                mm.set_enabled("classic-look", false);
+                pump();
+                tick();
+                check(host->hud_game() == G::skate3, "Classic Look off: HUD Style's own pick again");
+                assets::set_map_game(G::skate3);
             }
         }
 
@@ -2477,7 +2574,7 @@ int main() {
         // real movie: their one entry after its own rows, the pages its tabs, a row that does nothing now greyed out and passed, the question of a new picture
         {
             namespace vs = video_settings;
-            bool on[6] = {false, true, false, false, true, true};
+            bool on[7] = {false, true, false, false, true, true, false};
             std::string resolution = "native", vulkan = "auto";
             int scale = 100, fov = 100;
             float exposure = 0.f, cap = 60.f, background = 30.f, gpu = 100.f;
@@ -2486,7 +2583,7 @@ int main() {
             const auto value = [](auto& v) { using T = std::remove_reference_t<decltype(v)>; return vs::Value<T>{[&v] { return v; }, [&v](T n) { v = std::move(n); }}; };
             vs::Confirm confirm;
             vs::Host h;
-            h.fullscreen = value(on[0]); h.vsync = value(on[1]); h.fps_counter = value(on[2]); h.performance_mode = value(on[3]); h.colour_grade = value(on[4]); h.gpu_limit_on = value(on[5]);
+            h.fullscreen = value(on[0]); h.vsync = value(on[1]); h.fps_counter = value(on[2]); h.performance_mode = value(on[3]); h.colour_grade = value(on[4]); h.gpu_limit_on = value(on[5]); h.classic_effects = value(on[6]);
             h.resolution = value(resolution); h.vulkan = value(vulkan); h.resolution_scale = value(scale); h.fov_percent = value(fov); h.exposure_ev = value(exposure);
             h.max_fps = value(cap); h.background_fps = value(background); h.gpu_limit = value(gpu); h.msaa = value(msaa);
             h.window = [] { return std::array<std::uint32_t, 2>{2560, 1440}; };
