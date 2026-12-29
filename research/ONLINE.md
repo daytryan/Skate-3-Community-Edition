@@ -1089,7 +1089,7 @@ was wired to ChallengeFades slot 0 (a graph's OutOfBoundsTime effect). Hidden ru
 Spot Battle, GIRL, Piers of S.K.A.T.E.; in S.K.A.T.E. leaving the spot is the graph's own failure, "Left spot volume and not
 tricking"). The thing the user described is another system: **Sk8::Challenge::InvisibleBoundaryManager** (Skate 2's executable
 as the Skate 2 port follows it, `crates/skate2-core/src/challenge/invisible_boundary.rs`). Every online game has a polygon in
-`data/boundary/<challenge or free skate location>.xml` (miscload.big; Skate 3's holds 822, every `*_ol` / `ots_*` / `hom_*` /
+`data/boundary/<challenge or free skate location>.xml` (miscload.big; Skate 3's holds 561, every `*_ol` / `ots_*` / `hom_*` /
 `1up_*` / `skate_*` / `freeskate_*` place and Skate 2's: `<Boundary><Point>x, z</Point>...`). Update posts
 cMsgOutOfBoundaryAmount (the teleport static's noise pass, research/SESSION_MARKER.md) within 13 m of an edge, 0.1 there to 0.5 at
 5 m and outside; the network game's collision constraint sends a skater that is outside back to a breadcrumb, and breadcrumbs are

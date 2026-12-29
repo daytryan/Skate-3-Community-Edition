@@ -4,10 +4,10 @@
 //   skate3_online_edges_tests                       the made-up areas only
 //   skate3_online_edges_tests <game data folder>    every place too: a line each (its map, file, points, metres to spare), with the
 //                                                   player's Skate 1 / Skate 2 (SKATE1_DATA, SKATE2_DATA, SKATE2_DLC) their places
-//   ... --ground <map stem>                         diagnostic: the map's ground, to draw an area of our own round it
 // For each area: skaters ride from the start at points all along every edge and at its corners, slowly and fast. On the way the static
 // has to come up, the first tick outside has to be seen, the breadcrumb the game's own history then gives has to be inside with 13 m to
 // spare and free of static, and it must not be sent back again from there.
+// A place no game has an edge for stays without one (without_edge: the whole list).
 #include "online_boundary_files.hpp"
 #include "online_play.hpp"
 #include "party_play_host.hpp"
@@ -16,10 +16,7 @@
 #include "skate2_online_places.hpp"
 #include "skate2_party_play.hpp"
 #include "../../viewer/examples/world_directory.hpp"
-#include "skate3/assets/world_district.hpp"
 #include "skate3/challenge/retail_catalog.hpp"
-#include "skate3/collision.hpp"
-#include "skate3/viewer/debug_viewer.hpp"
 
 #include <future>
 #include <iostream>
@@ -154,6 +151,14 @@ void boxes(Place& place, const missions::ChallengeDataProvider& data, const asse
 void starts_along(Place& place, const std::array<float, 16>& m) { // main.cpp's arrival: 1.2 m a slot along the locator's right axis
     for (int slot = 0; slot < 8; ++slot) place.starts.push_back({m[12] + m[0] * 1.2f * static_cast<float>(slot), m[14] + m[2] * 1.2f * static_cast<float>(slot)});
 }
+// The places no game has an edge for. The rest must have theirs, and one of these that gets one leaves the list.
+bool without_edge(const Place& p) {
+    static const std::set<std::string> names{
+        "freeskate_dlc_maloof", "freeskate_dlc_dannyway", "freeskate_dlc_zenplaza_full", "freeskate_dlc_zenplaza_empty", "freeskate_dlc_backlotpark",
+        "freeskate_dlc_backlotpark_empty", "freeskate_dlc_dtpark_night", "freeskate_dlc_dtpark_night_empty", "ots_dwgh_01_ol", "hom_dwgh_01_ol",
+        "skate1_free_z_diypark", "skate1_free_z_monument", "skate1_free_z_urbanrestop"};
+    return names.contains(p.name) || (p.kind.starts_with("Skate 2") && p.map != "sanvanelona"); // (Skate 2's DLC worlds)
+}
 std::string lower(std::string s) {
     for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return s;
@@ -200,6 +205,22 @@ std::vector<Place> every_place(const std::filesystem::path& data) {
         Place p{"Skate 3 game", c.name, stem, {}, {}};
         start_of(p, c.name);
         boxes(p, *self, spatial);
+        auto own = spatial; // where its rounds start and wait (online_challenge.hpp load, teleport_player)
+        assets::prefer_group_locations(own, data / "content", c.name);
+        for (const char* field : {"StartLocation", "StartLocationRotation", "TurnBasedAttemptSpawnPoint", "WaitLocationRotation", "TurnBasedWaitingLocation"})
+            if (const auto v = self->field(field)) {
+                std::vector<std::string> spots;
+                if (v->kind == missions::ChallengeValue::Kind::String) spots.push_back(v->s);
+                for (const auto& i : v->items) if (i.kind == missions::ChallengeValue::Kind::String) spots.push_back(i.s);
+                for (const auto& spot : spots) {
+                    const auto it = own.locations.find(spot);
+                    if (it == own.locations.end()) continue;
+                    const auto& at = it->second.rows[3];
+                    p.starts.push_back({at[0], at[2]});
+                    if (const auto& other = spatial.locations.at(spot).rows[3]; std::hypot(at[0] - other[0], at[2] - other[2]) > .1f)
+                        std::printf("%s: its own %s is at %.1f %.1f, another game's at %.1f %.1f\n", c.name.c_str(), spot.c_str(), at[0], at[2], other[0], other[2]);
+                }
+            }
         for (const auto& v : party_play::kManualVariants)
             if (v.game == c.name) { auto manual = p; manual.name += party_play::kManualSuffix; out.push_back(std::move(manual)); }
         out.push_back(std::move(p));
@@ -248,33 +269,6 @@ std::vector<Place> every_place(const std::filesystem::path& data) {
     return out;
 }
 
-// --ground: a map of the ground a skater can stand on (its lowest and highest height a square) and the surfaces that send him back.
-int ground(const std::filesystem::path& data, const std::string& stem) {
-    const auto stream = viewer::find_district_stream(stem + ".skate", data / "big");
-    if (!stream) { std::cerr << "no map " << stem << '\n'; return 1; }
-    std::cout << stem << ": " << stream->describe() << '\n';
-    assets::DistrictLoadOptions o;
-    o.textures = o.models = false;
-    const auto archive = stream->pack.empty() ? std::make_unique<assets::WorldArchive>(stream->data_dir, stem)
-                                              : std::make_unique<assets::WorldArchive>(assets::WorldStreamLocation{stream->pack, stream->directory});
-    const auto district = assets::load_district(*archive, o);
-    const auto rwcm = std::find_if(district.map.extensions.begin(), district.map.extensions.end(), [](const auto& e) { return std::string_view(e.tag.data(), 4) == "RWCM" && e.schema == 1; });
-    if (rwcm == district.map.extensions.end()) { std::cerr << "no collision\n"; return 1; }
-    const auto world = decode_rwcmset(rwcm->payload);
-    std::map<unsigned, std::pair<std::size_t, std::array<float, 6>>> surfaces;
-    for (const auto& t : world.triangles) {
-        const auto &a = t.points[0], &b = t.points[1], &c = t.points[2];
-        const float ny = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z), nx = (b.y - a.y) * (c.z - a.z) - (b.z - a.z) * (c.y - a.y), nz = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-        if (std::abs(ny) < .5f * std::sqrt(nx * nx + ny * ny + nz * nz)) continue; // a wall
-        auto& [n, r] = surfaces.try_emplace(t.has_surface ? t.surface : 0xFFFFFu, 0u, std::array<float, 6>{1e9f, -1e9f, 1e9f, -1e9f, 1e9f, -1e9f}).first->second;
-        ++n;
-        for (const auto& q : t.points) r = {std::min(r[0], q.x), std::max(r[1], q.x), std::min(r[2], q.y), std::max(r[3], q.y), std::min(r[4], q.z), std::max(r[5], q.z)};
-    }
-    for (const auto& [s, v] : surfaces)
-        std::printf("  surface %05X: %6zu flat triangles, x %.0f..%.0f y %.0f..%.0f z %.0f..%.0f\n", s, v.first, v.second[0], v.second[1], v.second[2], v.second[3], v.second[4], v.second[5]);
-    return 0;
-}
-
 } // namespace
 
 int main(int argc, char** argv) try {
@@ -283,7 +277,6 @@ int main(int argc, char** argv) try {
         rides += r.rides;
         for (const auto& f : r.failures) ++failures, std::cerr << "FAIL: " << what << ": " << f << '\n';
     };
-    if (argc >= 4 && std::string_view(argv[2]) == "--ground") return ground(argv[1], argv[3]);
     { // made-up areas: a notch, a corner of 6 degrees, a neck thinner than twice the 13 m, corners on one line with others
         const std::vector<std::pair<std::string, ob::Polygon>> shapes{
             {"square", {{0.f, 0.f}, {200.f, 0.f}, {200.f, 200.f}, {0.f, 200.f}}},
@@ -325,7 +318,8 @@ int main(int argc, char** argv) try {
                 const auto& p = places[i];
                 auto& r = results[i];
                 if (p.open) continue;
-                r.check(areas[i].polygon.has_value(), "no edge");
+                if (without_edge(p)) r.check(!areas[i].polygon, "has an edge now: off the list of places without one");
+                else r.check(areas[i].polygon.has_value(), "no edge");
                 r.check(!p.starts.empty(), "no arrival spot found");
                 if (!areas[i].polygon || p.starts.empty()) continue;
                 const ob::Boundaries area{{*areas[i].polygon}};
