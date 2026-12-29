@@ -25617,12 +25617,13 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         const auto& online_h=online_to&&online_to->camera?*online_to->camera:online_to?online_to->root:Mat4{};
                         const float online_ax=online_h[8],online_az=online_h[10],online_len=std::sqrt(online_ax*online_ax+online_az*online_az);
                         const float online_sn=online_len>1e-4f?online_ax/online_len:0.f,online_cs=online_len>1e-4f?online_az/online_len:1.f;
-                        if(online_to&&!(online_host&&online_host->running())&&location_teleport({online_cs,0.f,-online_sn,0.f, 0.f,1.f,0.f,0.f, online_sn,0.f,online_cs,0.f,
+                        const bool online_past_edge=online_to&&online_bounds_active&&!online_bounds.is_position_ok(online_to->root[12],online_to->root[14],0.f); // in Free Roam, or an older version without this place's edge: he would be sent straight back
+                        if(online_to&&!online_past_edge&&!(online_host&&online_host->running())&&location_teleport({online_cs,0.f,-online_sn,0.f, 0.f,1.f,0.f,0.f, online_sn,0.f,online_cs,0.f,
                                 online_to->root[12],online_to->root[13],online_to->root[14],1.f},true,graph?std::optional<std::uint32_t>(graph->natural_checkpoint_stance()):std::nullopt)){
                             if(online_free_watch){online_free_watch=0;online_free_lost=0;}
                             camera_force_reset=true;online_notices.push_back("Spawned on "+online_to->name);
                             std::cout<<"ONLINE spawn on "<<online_to->name<<'\n';
-                        }else{online_notices.push_back("Can't spawn on that player right now");std::cout<<"ONLINE spawn on player: refused\n";}
+                        }else{online_notices.push_back(online_past_edge?online_to->name+" is outside the play area":std::string("Can't spawn on that player right now"));std::cout<<"ONLINE spawn on player: refused\n";}
                     }
                     // ==== tournament ==== a commentator watches: one of the match's two, or anyone between the matches; RB / LB change to another
                     if(caster&&online.tournament()){

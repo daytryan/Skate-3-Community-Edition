@@ -1148,7 +1148,19 @@ Party Play).
 In 14 Spot Battles a corner of the scoring box is outside the edge. `ots_dwtn_01_ol`'s `StartLocation` names the next battle's spot; no turn
 game reads that field.
 
-**Between versions.** Nothing about the edge is sent: each game holds its own skater. An older build in the session has the edges it had.
+**Between versions (V.0.5.4 and older with this one).** Nothing about the edge is sent and no rule of a round reads it: each game holds and
+scores its own skater, and a send-back reaches the others as the teleport it already was. The places, their keys and the protocol are the same.
+- Skate 1 games, San Van's free skates, (Manual) rows, Black Box Park's 1-Up: the older game has no edge there. Its player can ride out and is
+  seen out there; a player with this version gets the static and is sent back. Which tricks count is the scripts' and scoring boxes' as before.
+- New San Vanelona's Downtown West: the older game holds Skate 3's polygon, which its player is outside of all the time (static, and after two
+  send-backs left alone). This version's player has the right one.
+- `hom_indu_02_ol`: the older game starts its own player at the wrong spot, this one at the right spot. Each game places only its own.
+- Spawn on Player (LB + X) on somebody past this game's edge (an older version there, or Free Roam) is refused, "<name> is outside the play
+  area": the edge would send him straight back.
+- Demos: V.0.5.4 skips the new notes (`bounds_wait`, `sent_back`) and knows the edge of a Party Play run by its `bounds` note. It has no edge
+  for a run at a place it has no file name for, so such a run plays differently there once the edge sent the rider back. The other way round, a
+  demo an older game recorded in New San Vanelona's Downtown West had the wrong edge: this version plays it with the right one, so its two
+  send-backs at the arrival are missing (not handled).
 
 **In a demo:** `bounds`, `bounds_wait` and `sent_back` (research/DEMO_FILES.md).
 
