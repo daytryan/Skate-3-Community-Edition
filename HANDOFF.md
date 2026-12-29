@@ -22,6 +22,23 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+TESTING TAKES HALF AS LONG (2026-12-29, branch `test-prune` on CE main 29d1c70f, worktree `.CLAUDE WORKSPACES\skate3-ce-flaky-tests`, side session of the CE
+  main session; user: "could you prune some of the tests, alot are old asf, keep them if you think its needed just testing takes a while yk"; not merged)
+- A full ctest takes 38 to 47 s here (ten at a time); before, 74 s on a quiet PC and 107 s on a busy one. 287 tests instead of 309.
+- Most tests are short (about 200 take under a second), so dropping old ones gains nothing. The time was in a few that did needless work:
+  - `foreign_cosmetics` (62 -> 38 s on small cores): 980 lines that measured and printed, with no check in them, are out. All 604 checks give the same results.
+    To measure again: `git show 29d1c70f:assets/tests/foreign_cosmetics_tests.cpp`. It reads each texture once.
+  - `waist_fit`: without the 53 pairs of Skate 3 marquee trousers it drew and never judged; on half the processor, beside the other tests instead of alone.
+  - `old_city_ambience` (41 -> 12 s): one bed per game in full, 20 s of each other one. Damage later in those beds goes unseen.
+  - `vulkan12`: a shader without a discard is validated once, not twice.
+- The 22 tests that could only skip here (and counted as passed) exist only where their private recording does: `*_vs_rust`, speed_wobble_tu3, the animation
+  graph replays, anim_pose_tu3_interpreter. The recordings are in skate 3 cpp's `research\private`; linked in for one run, all of them ran: 0 mismatches.
+- 39 tools that no test, script or target uses are no longer built each time (list: "tools by hand" in CMakeLists.txt). To get one:
+  `cmake --build build/game --config Release --target skate3_<name>`. A change that breaks one shows only then.
+- Checked: full build; ctest 286 of 286 in four full runs, two of them with the waist test apart (-E world_query_candidate, SKATE1_DATA and SKATE2_DATA set);
+  `old_city_ambience` still fails on a damaged ambience.big; two of the tools built on request.
+- Open: the build itself was not timed before and after.
+
 CLOTHES ARE DRAWN FROM BOTH SIDES (2026-12-29, branch `clothes-both-sides` on CE main 671472dc, worktree `.CLAUDE WORKSPACES\skate3-ce-clothes`, session
   "performance bugs"; user: "make clothing not do backface culling ples"; merged into CE main 2026-12-29: "it looks good merge it")
 - What a skater wears (tops, trousers, shoes, socks, hats, belts, wrist items, props, rings) shows its inside at a neck hole, a sleeve end, a hem or a skirt
