@@ -3,12 +3,8 @@
 User, 2026-12-29: "ray reconstruction would be cool also anything to improve prof would be good". Read at the sources on 2026-12-29 (links below); nothing of it was
 downloaded, built or measured here yet. HOST throughout: off by default, off = the game as it was.
 
-**Decided (user, 2026-12-29): "i dont rlly want dlss", then "i dont want frame gen or upscale but im good with ray recon".** So: no upscaler of anybody's (nothing of AMD's or Intel's is
-downloaded or built in), no frame generation, no DLSS Super Resolution. Ray Reconstruction alone, at the picture's own size (NVIDIA calls that DLAA), as a choice for the picture, off by default: it
-costs time, it wins none.
-
-Fetched for it on that word, to `.deps/nvidia-ngx-310.9.16` (ignored by git, on this PC alone, never committed): headers, `nvsdk_ngx_d.lib`, `nvngx_dlssd.dll` (48.3 MB), the licence and the guide;
-each file's hash is the repository's (github.com/NVIDIA/DLSS, tag v310.9.16).
+**Decided (user, 2026-12-29): none of it.** "i dont rlly want dlss", "i dont want frame gen or upscale", then on Ray Reconstruction "okay scrap ray recon just optimise the rtx". Nothing of
+NVIDIA's, AMD's or Intel's is in the build or on this PC (Ray Reconstruction's files were fetched for an hour and deleted). Do not offer it again; the facts below are kept so that nobody looks them up twice.
 
 ## Not wanted: an upscaler for every card
 
@@ -29,7 +25,7 @@ Inputs: colour before the tone curve and before bloom / depth of field, linear (
 the jitter), jitter Halton(2, 3) - 0.5 with 8 x (output / render)^2 steps, a reactive mask for what blends, exposure or its own, mip bias log2(render / output) - 1.
 Steps: 1.0 (native), 1.5 Quality, 1.7 Balanced, 2.0 Performance, 3.0.
 
-## Ray Reconstruction (and DLSS, not wanted) (SDK 310.9.16, 2026-10-16)
+## Not wanted: Ray Reconstruction and DLSS (SDK 310.9.16, 2026-10-16)
 
 - **Cards**: any RTX card, 20 and 30 series included. DLSS from driver 512.15, Ray Reconstruction from 580; the user's 621.40 does both.
 - **Cost on an RTX 3070** (NVIDIA's tables, Performance mode = half the width and height):
