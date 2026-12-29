@@ -27,6 +27,9 @@ RAY TRACING FASTER (2026-12-29, branch `claude/rt-speed-and-rr-732d33`, worktree
 - Decided: no upscaler (FSR, XeSS, DLSS), no frame generation, no Ray Reconstruction. The whole task is speed. What was looked up: research/UPSCALING.md.
 - Written, NOT BUILT, NOT MEASURED: the paths' and the glowing things' light smoothed in one go (perf bit 4000), fewer rays where the frames before have plenty (8000), a cut-out triangle read
   at one go, the reflections' surface test before its picture. `SKATE3_PERF_SWEEP="name:rays=<folder>"` tries other ray shaders by turns in one run.
+- Written after that, NOT BUILT either: skaters that are not shown (a map's challenge skaters: 31 MB of shapes fitted anew every frame at University and DownTown, under 1 MB without them)
+  stay out of the rays' scene; its tables and light lists are on the card, not in the PC's memory; no ray for a light too weak to see beside the sky's; map.frag looks once for a reflection where
+  it looked nine times.
 - From the ray tracing chat's old logs, 2560 x 1440, San Vanelona at night in rain, 20.5 ms a frame: the world pass 5.7 (4.2 without rays), sun and lamp rays 2.9, paths 2.7, reflections 2.2,
   smoothing 1.2, glow 1.2, structures 0.6.
 - Next: the queued build and measuring run (scratch plan1.json), then the dearest part first, pictures before and after.

@@ -9018,7 +9018,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         });
         for (std::size_t j = 0; j < jobs.size(); ++j) destroy(*jobs[j].into), *jobs[j].into = small[j]; // (the device is idle)
         std::cout << "RAY_TRACING world: " << jobs.size() << " structures of " << ray_sets.size() << " sets, " << triangles << " triangles (" << cut << " cut out), " << (after >> 20) << " MB (" << (before >> 20) << " before compaction) + "
-                  << (all.size() * 4 + cuts.size() * sizeof(RayCut) >> 20) << " MB indices and cut-outs, " << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() << " ms\n";
+                  << ((all.size() * 4 + cuts.size() * sizeof(RayCut)) >> 20) << " MB indices and cut-outs, " << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() << " ms\n";
     }
     void release_ray_world() {
         for (RaySet& s : ray_sets) for (RayStructure& r : s.structures) destroy(r);
