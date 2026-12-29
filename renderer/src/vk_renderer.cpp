@@ -9696,9 +9696,10 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         if (!depth || !colour_view) return;
         const VkImageView sources[3] = {colour_view, dof_views[0], dof_views[1]};
         for (std::size_t s = 0; s < dof_sets.size(); ++s) {
-            const VkDescriptorImageInfo infos[2] = {{park_point_sampler, depth, VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL},
-                                                     {blur_sampler, sources[s], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
-            for (std::uint32_t b = 0; b < 2; ++b) {
+            const VkDescriptorImageInfo infos[3] = {{park_point_sampler, depth, VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL},
+                                                     {blur_sampler, sources[s], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+                                                     {park_point_sampler, depth, VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL}}; // (until the god rays' own map is there: ray traced shafts make none)
+            for (std::uint32_t b = 0; b < 3; ++b) {
                 VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
                 write.dstSet = dof_sets[s];
                 write.dstBinding = b;
