@@ -22,6 +22,18 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+TEAM LOGOS WITHOUT THE BLACK BOX (2026-12-29, branch `team-logo-alpha` from CE main 906660bf, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`, session
+  "Online", a side session of the CE main session; user: "teams logos arent transparent on team challenges, they are meant to be")
+- The red and the blue team's logo stood on a black box, squashed, on the results card and in the banners. The port loaded Edit Skater's thumbnail of the
+  logo (fedynamic.big, picked by its name); the real game loads the logo's own texture by its id (createacharacter.big, TU3 825A5B20): cut out, 256 x 128.
+  So does the port now. research/CAREER_STORY.md section 32; code: viewer/examples/pause_menu_host.hpp, "the team logos from the GAME".
+- The same pictures serve the career's team results, the magazine covers and Edit Skaters' logo list (not reachable in CE). The start-up preview tool
+  (skate3_startup_viewer) had the same mistake: fixed, it reads all 42 (its logo picker not looked at). Start-up costs the same: 1.9 ms to open the archive.
+- Checked: full build; ctest 308 of 308. New test in skate3_hud_colour_check: fails on the old loader, passes now. All 16 logos on the results card and a turn's
+  banner of each team, drawn by the real Vulkan renderer in software (SwiftShader), no validation message.
+- NOT checked: a team challenge in the game itself (the user was playing).
+- State: merged into CE main on "CE and cpp", not pushed. skate 3 cpp's career loads the same thumbnails: the same fix goes there next (branch `team-logo-alpha`).
+
 PLAYTEST 951463 (2026-12-28, CE main b8a11eb8; user: "make sure everything is main, and all upstream is pulled once online is done were gonna make a playtest").
   Replaces 373976, which is release V.0.5.3.
 - Everything merged after 373976: the entries between this one and PLAYTEST 373976. Notes since V.0.5.3: build-dist\discord-951463.md.
