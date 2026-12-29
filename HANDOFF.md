@@ -76,8 +76,9 @@ TEAM LOGOS WITHOUT THE BLACK BOX (2026-12-29, branch `team-logo-alpha` from CE m
   (skate3_startup_viewer) had the same mistake: fixed, it reads all 42 (its logo picker not looked at). Start-up costs the same: 1.9 ms to open the archive.
 - Checked: full build; ctest 308 of 308. New test in skate3_hud_colour_check: fails on the old loader, passes now. All 16 logos on the results card and a turn's
   banner of each team, drawn by the real Vulkan renderer in software (SwiftShader), no validation message.
-- NOT checked: a team challenge in the game itself (the user was playing).
-- State: merged into CE main on "CE and cpp", not pushed. skate 3 cpp's career loads the same thumbnails: the same fix goes there next (branch `team-logo-alpha`).
+- Checked in the game: a team 1-Up of three rounds between two hidden games on the local 0.3.9 server. Both logos cut out in every banner and on the results
+  card, in both games.
+- State: merged into CE main on "CE and cpp", not pushed. The same fix is in skate 3 cpp's main (4a67caf7).
 
 PLAYTEST 951463 (2026-12-28, CE main b8a11eb8; user: "make sure everything is main, and all upstream is pulled once online is done were gonna make a playtest").
   Replaces 373976, which is release V.0.5.3.
@@ -104,9 +105,10 @@ EDIT SKATERS' CHANGE NAME WORKS WHILE ONLINE (2026-12-28, branch `live-name` fro
   0.3.8 and 0.3.9: twelve cases each (alone, as host, as guest, private, gone private, full, refused, two names at once, AFK, chat and a round after it, a
   challenge under way, the server gone in the middle). A rename takes under 0.1 s there, the skater is back for the others 0.1 s after the old one went. Two
   hidden games on the local 0.3.9: guest, then host, renamed in Edit Skaters with the menu up; same session, nobody moved, names right on the scoreboard.
-- NOT checked: the "Nickname not permitted." popup and two skaters in custom pictures in the game (the user's game was open; the rest of the refusal by the
-  tests above), the tournament's popup, a real internet connection. skate 3 cpp has no online: nothing to take over there.
-- State: committed on `live-name`, not pushed; the CE main session merges it for the next playtest (user: "make sure everything is main ... once online is done").
+- Checked 2026-12-29, two hidden games, both skaters in custom pictures: a refused name ("Nickname not permitted.", the old name stays on the card and in
+  config.ini), then both renamed: the pictures stay on.
+- NOT checked: the tournament's popup, a real internet connection. skate 3 cpp has no online: nothing to take over there.
+- State: merged into CE main b8a11eb8, on GitHub, in playtest 951463.
 
 HOTKEYS IN THE LAUNCHER: SETTINGS > GAME > HOTKEYS (2026-12-28, MERGED into CE main (user: "Merge it"), not pushed; branch `launcher-hotkeys`; worktree `.CLAUDE WORKSPACES\skate3-ce-hotkeys`; side session of the CE
   main session; user: "claude add a way to customize hotkeys in settings in the launcher")
