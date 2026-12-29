@@ -2001,16 +2001,11 @@ Also since the merge:
   (collisions 683 + 763), pop + L4, Class_Flips per trick part, inverted catches 1163 / 1159, Treatments.abk samples 17 / 16
   (Skate 2's pre-land whoosh), the flick-out scrape 97, catches 1115 / 1112, the wheel hit, L4 land.
 
-## The switch-over build: 0.3.9 and 0.3.8 servers (2026-12-24)
+## The switch-over build: 0.3.9 and 0.3.8 servers (2026-12-24, removed 2026-12-29)
 
-One build for the time around the official server's update, as 02b932cc was for 0.3.7 -> 0.3.8. Both releases speak protocol 20, so only the build
-secret differs: a server refuses the other release's with `refuse::BUILD`, and `run_client` then connects once more with 0.3.8's
-(`fallback_build`, `ClientEvent::fallback` on the sign-in). The section below rests on "0.3.8 and 0.3.9 builds never share a server"; this build
-breaks that, so on a 0.3.8 server the session swaps two things (`Session::old_server`):
-- its challenge list, before it tells the server its content: `challenges_before_039`, v.0.5.1's keys for the revert spots, the Hall of
-  Meat battles and the Death Races;
-- its chat letters: none past ASCII (a 0.3.8 server drops the connection that sends one).
-Proposals and Custom Physics need nothing: a server without them never says their option. Remove it all with 0.3.8.
+Playtests 373976 (V.0.5.3) and 951463 joined both: refused with `refuse::BUILD`, the client connected once more with 0.3.8's build secret and used
+v.0.5.1's challenge keys and plain chat letters there. The official server runs 0.3.9, so it is gone (commit "Online: only 0.3.9 servers"; its parent has
+the whole thing, for the next release's switch-over).
 
 ## Revert maps, Hall of Meat battles and Death Races shared with the Skate 2 port (2026-12-23, release 0.3.9)
 
@@ -3400,7 +3395,7 @@ the spot's marker takes the owner's colour (`Map` / `VisualIndicators` calls, re
 **Results.** `Online.OnlineChallengeComplete(rows, teams)` gives both tables; `result_screen` builds the movie's from them. The place comes from the first number
 alone (825BCE90): players level on it share a place. HOST: TU3's script marks the scores that do not count by player number, so its mark lands on another
 row when the teams' players alternate; here it is on the player's. The team logo is TU3's (825A5B20): class `challenge_team_logos`, eight for each colour, by the session's
-number.
+number; the picture is the logo's own cut-out texture (CAREER_STORY.md 32).
 
 **As TU3 has it, though it looks odd.** A tied Spot Battle or Hall of Meat says "Red Team Wins!", then the result screen says DRAW: the scripts' `challenge_finished`
 takes team 1 unless team 2 ranks first, and a tie ranks both second. With teams on, a race's standings have no times (the movie's own rule). The assignment
