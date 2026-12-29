@@ -47,6 +47,7 @@ void main() {
     }
     const RayHit there = ray_find(seen.place, reflect(view, seen.normal), 300.0, RAY_ALL, 0.002);
     if (!there.found) return;
+    if (ray_glows(there)) { result = vec4(tone(there.colour * 4.0), seen.distance / length(h.xyz)); return; } // (the lit signs' program: about 4 x its picture)
     vec3 light = ray_lamp_light(there.place, there.normal);
     const vec3 baked = s3_frame.host_light.x == 0.0 ? ray_baked(there) : vec3(-1.0);
     if (baked.x >= 0.0) light += baked * (ray_own_sky() ? host_sky_level() : 1.0); // without Dynamic Lighting: the lightmap's light, the sun in it

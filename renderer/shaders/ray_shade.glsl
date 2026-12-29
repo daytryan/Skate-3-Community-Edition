@@ -82,6 +82,9 @@ RayHit ray_find(vec3 from, vec3 direction, float farthest, uint mask, float spre
     hit.colour = texel * texel; // (the game's pictures are square roots of light)
     return hit;
 }
+// What is made to glow (visual_material_flags::host_emissive) is as bright by night as by day, and that bright (vk_renderer.cpp ray_glow_gain).
+const float ray_glow_gain = 1.6;
+bool ray_glows(RayHit hit) { return (hit.flags & (1u << 26)) != 0u; }
 // The baked lightmap there, as light; below 0: it has none, or another game's (which this does not decode).
 vec3 ray_baked(RayHit hit) {
     if (hit.lightmap == 0u || (hit.flags & (8192u | 33554432u)) != 0u) return vec3(-1.0);

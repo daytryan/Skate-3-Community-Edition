@@ -71,7 +71,7 @@ inline assets::HostGraphics host_graphics_for(const studio::Graphics& g, assets:
         h.lamp_hue = x->lamp_hue; h.lamp_saturation = x->lamp_saturation; h.lamp_value = x->lamp_value;
         h.fog_look = {x->fog_density, x->fog_start, x->fog_brightness, std::clamp(x->fog_tint, 0, render::host_fog_tint_count - 1)};
         h.sun_rays = x->sun_rays; h.god_rays = x->god_rays;
-        h.rays = {x->ray_shadows, x->ray_lamps, x->ray_occlusion, x->ray_reflections, x->ray_path}; // ==== ray tracing ====
+        h.rays = {x->ray_shadows, x->ray_lamps, x->ray_occlusion, x->ray_reflections, x->ray_glow, x->ray_path}; // ==== ray tracing ====
         h.dof = {x->dof, x->dof_focus, x->dof_distance, x->dof_strength, x->dof_range, x->dof_in_front};
         h.water_shader = x->water_shader; h.water_ocean = x->water_ocean; h.water_reflection_detail = x->water_reflection_detail;
         h.water_fine_waves = x->water_fine_waves; h.water_shore_foam = x->water_shore_foam; h.water_caustics = x->water_caustics;
@@ -96,7 +96,7 @@ inline studio::OverhaulSettings overhaul_settings_of(const assets::HostGraphics&
     x.lamp_hue = h.lamp_hue; x.lamp_saturation = h.lamp_saturation; x.lamp_value = h.lamp_value;
     x.fog_density = h.fog_look.density; x.fog_start = h.fog_look.start; x.fog_brightness = h.fog_look.brightness; x.fog_tint = h.fog_look.tint;
     x.sun_rays = h.sun_rays; x.god_rays = h.god_rays;
-    x.ray_shadows = h.rays.shadows; x.ray_lamps = h.rays.lamps; x.ray_occlusion = h.rays.occlusion; x.ray_reflections = h.rays.reflections; x.ray_path = h.rays.path;
+    x.ray_shadows = h.rays.shadows; x.ray_lamps = h.rays.lamps; x.ray_occlusion = h.rays.occlusion; x.ray_reflections = h.rays.reflections; x.ray_glow = h.rays.glow; x.ray_path = h.rays.path;
     x.dof = h.dof.on; x.dof_focus = h.dof.focus; x.dof_distance = h.dof.distance; x.dof_strength = h.dof.strength; x.dof_range = h.dof.range;
     x.dof_in_front = h.dof.in_front;
     x.water_shader = h.water_shader; x.water_ocean = h.water_ocean; x.water_reflection_detail = h.water_reflection_detail;

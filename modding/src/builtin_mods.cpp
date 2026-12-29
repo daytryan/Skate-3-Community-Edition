@@ -494,7 +494,7 @@ class GraphicsOverhaul final : public Mod {
         bool god_rays = false;
         double god_ray_strength = 5;
         // ==== ray tracing ==== (HostLighting::Rays; research/RAY_TRACING.md): off by default, not in presets
-        bool ray_shadows = false, ray_lamps = false, ray_occlusion = false, ray_reflections = false, ray_path = false;
+        bool ray_shadows = false, ray_lamps = false, ray_occlusion = false, ray_reflections = false, ray_glow = false, ray_path = false;
         bool dof = false, dof_near = false;
         int dof_focus = 0;
         double dof_distance = 10, dof_strength = 4, dof_range = 4;
@@ -732,7 +732,7 @@ class GraphicsOverhaul final : public Mod {
         storage.set("dof", cfg_.dof); storage.set("dof_focus", static_cast<double>(cfg_.dof_focus)); // not in presets either
         storage.set("dof_distance", cfg_.dof_distance); storage.set("dof_strength", cfg_.dof_strength);
         storage.set("dof_range", cfg_.dof_range); storage.set("dof_near", cfg_.dof_near);
-        storage.set("ray_shadows", cfg_.ray_shadows); storage.set("ray_lamp_shadows", cfg_.ray_lamps); storage.set("ray_occlusion", cfg_.ray_occlusion); storage.set("ray_reflections", cfg_.ray_reflections); storage.set("path_tracing", cfg_.ray_path); // nor these
+        storage.set("ray_shadows", cfg_.ray_shadows); storage.set("ray_lamp_shadows", cfg_.ray_lamps); storage.set("ray_occlusion", cfg_.ray_occlusion); storage.set("ray_reflections", cfg_.ray_reflections); storage.set("ray_emissive", cfg_.ray_glow); storage.set("path_tracing", cfg_.ray_path); // nor these
         storage.save();
     }
 
@@ -953,7 +953,7 @@ private:
         g.fog_look.tint = cfg_.fog_tint;
         g.sun_rays = cfg_.sun_rays ? static_cast<float>(cfg_.sun_ray_strength / 5.0) : 0.f;
         g.god_rays = cfg_.god_rays ? static_cast<float>(cfg_.god_ray_strength / 5.0) : 0.f;
-        g.rays = {cfg_.ray_shadows, cfg_.ray_lamps, cfg_.ray_occlusion, cfg_.ray_reflections, cfg_.ray_path};
+        g.rays = {cfg_.ray_shadows, cfg_.ray_lamps, cfg_.ray_occlusion, cfg_.ray_reflections, cfg_.ray_glow, cfg_.ray_path};
         g.dof.on = cfg_.dof;
         g.dof.focus = cfg_.dof_focus;
         g.dof.distance = static_cast<float>(cfg_.dof_distance);
@@ -2053,6 +2053,7 @@ public:
         cfg_.ray_lamps = storage.flag("ray_lamp_shadows", false);
         cfg_.ray_occlusion = storage.flag("ray_occlusion", false);
         cfg_.ray_reflections = storage.flag("ray_reflections", false);
+        cfg_.ray_glow = storage.flag("ray_emissive", false);
         cfg_.ray_path = storage.flag("path_tracing", false);
         read_presets();
         render::set_automatic_sign_glow_enabled(true);
@@ -2140,7 +2141,8 @@ public:
                 ray_row("Lamp Shadows", &Settings::ray_lamps),
                 ray_row("Ambient Occlusion", &Settings::ray_occlusion),
                 ray_row("Reflections", &Settings::ray_reflections),
-                ray_row("Path Tracing", &Settings::ray_path), // (the first three, and the light from surface to surface; map.frag reads it with Dynamic Lighting)
+                ray_row("Emissive Lights", &Settings::ray_glow), // (signs, neon, Christmas lights, the arrows)
+                ray_row("Path Tracing", &Settings::ray_path), // (all but the reflections, and the light from surface to surface; map.frag reads it with Dynamic Lighting)
                 note,
             }));
         }

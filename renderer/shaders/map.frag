@@ -310,6 +310,8 @@ layout(constant_id = 13) const bool s3_rays = false;
 layout(set = 0, binding = 29) uniform texture2D host_ray_light;
 layout(set = 0, binding = 30) uniform texture2D host_ray_bounce;
 layout(set = 0, binding = 31) uniform texture2D host_ray_mirror;
+layout(set = 0, binding = 32) uniform texture2D host_ray_glow;
+vec4 s3_ray_glow = vec4(0.0); // the light of what glows round here (signs, Christmas lights, the arrows: host_neon_light's too), a 1: known here
 vec4 s3_ray_mirror = vec4(0.0); // what this surface reflects (display values), a 1: known here
 vec3 s3_ray = vec3(-1.0);
 vec4 s3_ray_bounce = vec4(0.0); // the light from everywhere but the sun and the lamps (Path Tracing), a 1: known here
@@ -329,6 +331,10 @@ void s3_read_rays() {
     for (int k = 0; k < 5; ++k) {
         const vec4 ray = texelFetch(sampler2D(host_ray_light, samplers[0]), ivec2(gl_FragCoord.xy) + beside[k], 0);
         if (abs(ray.w - here) > 0.02 * here + 0.02) continue;
+        if ((s3_frame.host_rays.x & 32u) != 0u) s3_ray_glow = vec4(texelFetch(sampler2D(host_ray_glow, samplers[0]), ivec2(gl_FragCoord.xy) + beside[k], 0).rgb, 1.0);
+#ifdef SKATE3_NATIVE_CHARACTER
+        return; // (the skater keeps the game's own shadows; what glows lights him too)
+#endif
         s3_ray = mix(vec3(-1.0), ray.xyz, notEqual(s3_frame.host_rays.xxx & uvec3(1u, 2u, 4u), uvec3(0u)));
         if ((s3_frame.host_rays.x & 8u) != 0u) s3_ray_bounce = vec4(texelFetch(sampler2D(host_ray_bounce, samplers[0]), ivec2(gl_FragCoord.xy) + beside[k], 0).rgb, 1.0);
         return;
@@ -2322,9 +2328,7 @@ void main() {
     // Industrial harbour) and show twice in the reflection.
     if (m3.x == 32u && s3_frame.host_reflect.w > 0.0 && (s3_frame.host_water.x & 1u) != 0u && s3_lit_view) discard;
 #endif
-#ifndef SKATE3_NATIVE_CHARACTER
     s3_read_rays(); // ==== ray tracing ====
-#endif
     const bool sky_pixel = s3_class_has(S3_CLASS_NO_SKY) && (m2.w & 128u) != 0u;
     vec3 sky_view = vec3(0.0);
     if (sky_pixel && s3_lit_view) {
@@ -2695,7 +2699,8 @@ void main() {
     // Any lamp's light here: 1 while lamps are sent (vk_renderer.cpp sends the street lamps while they are lit, a custom map's day
     // lights always); each lamp's own level is in host_lamp_reach (host_lamp_level), so the lamp loops below take 1 as their strength.
     const float host_lamps_lit = s3_on(OFF_LAMPS) && s3_lit_view && s3_frame.host_lamp_params.x > 0.0 ? 1.0 : 0.0;
-    const bool host_neon_on = s3_on(OFF_LAMPS) && s3_lit_view && s3_frame.host_neon_params.x > 0.0; // Neon Indicators' light
+    const bool host_glow_on = s3_rays && s3_ray_glow.a > 0.0 && s3_lit_view; // ==== ray tracing ==== (it has the arrows' light in it)
+    const bool host_neon_on = s3_on(OFF_LAMPS) && s3_lit_view && s3_frame.host_neon_params.x > 0.0 && !host_glow_on; // Neon Indicators' light
     float weather_light = -1.0; // ==== weather ==== the live light level (snow's light), set by the block below
     if (host_dynamic) {
         vec3 hn = dot(world_normal, world_normal) > 1e-8 ? normalize(world_normal) : vec3(0.0, 1.0, 0.0);
@@ -2757,6 +2762,7 @@ void main() {
         if (host_lamps_lit > 0.0)
             light += host_lamp_light(hn, world_position, host_lamps_lit, true, blocked_lamps);
         if (host_neon_on) light += host_neon_light(hn, world_position);
+        if (host_glow_on) light += s3_ray_glow.rgb; // ==== ray tracing ====
         const float level = max(dot(light, luma), 1e-4);
         host_light_tint = sqrt(clamp(light / level, vec3(0.5), vec3(1.6)));
         // Each shadow only blocks its own light. Apply both in linear luminance so the shadow cannot add a colour cast.
@@ -3489,6 +3495,8 @@ void main() {
             host_lamp_highlight *= exposure * uintBitsToFloat(pc.extra.z);
         }
     }
+    if (host_glow_on && !host_dynamic && !host_emissive_material && (m2.w & 128u) == 0u && dot(world_normal, world_normal) > 1e-8) // ==== ray tracing ====
+        host_lamp_share += s3_ray_glow.rgb / host_full_light(gl_FrontFacing ? normalize(world_normal) : -normalize(world_normal), dynamic_sun, world_receiver);
     // ==== ray tracing ==== where the light is the lightmap's, the share the rays find open (Dynamic Lighting: the sky's light alone, above)
     if (s3_rays && world_receiver && !host_dynamic && !host_emissive_material && s3_lit_view) colour *= sqrt(s3_ray_open());
     const vec3 deck_base = colour;
@@ -3547,7 +3555,7 @@ void main() {
         }
     }
     // Street Lamps where the sky tint above did not run (no custom sky, or Sky Lighting off), outside Dynamic Lighting
-    if ((host_lamps_lit > 0.0 || host_neon_on) && !host_lamp_done) {
+    if ((host_lamps_lit > 0.0 || host_neon_on || host_glow_on) && !host_lamp_done) {
         if (world_receiver) colour *= sqrt(1.0 + host_lamp_share);
         else colour = tone_out(host_tone_in(colour) * (1.0 + host_lamp_share));
     }

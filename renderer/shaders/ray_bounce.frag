@@ -77,6 +77,7 @@ void main() {
             const vec3 direction = toward(facing, even(uvec2(gl_FragCoord.xy), path * 8u + bounce));
             const RayHit hit = ray_find(from, direction, 400.0, RAY_ALL, 0.3);
             if (!hit.found) { sum += through * sky_toward(direction); break; }
+            if (ray_glows(hit)) { sum += bounce == 0u ? vec3(0.0) : through * hit.colour * ray_glow_gain; break; } // (seen from the first surface: ray_glow.frag's)
             through *= hit.colour;
             sum += through * light_on(hit);
             if (bounce + 1u == pc.what.w) sum += through * ray_sky_light(hit.normal) * ray_baked_open(hit); // where the path is cut off
