@@ -5,6 +5,7 @@
 #include <cstdlib>
 #pragma warning(disable : 4244 4305) // GLSL's literals carry no f: they are doubles here
 namespace {
+using std::pow;
 using std::sqrt;
 float min(float a, float b) { return a < b ? a : b; }
 float max(float a, float b) { return a > b ? a : b; }
@@ -44,7 +45,17 @@ int main() {
         require(share >= before, "a brighter pixel never spreads a smaller share");
         before = share;
     }
-    require(picture_bloom_share(.1f) == 0.f && picture_bloom_share(picture_bloom_white) < .05f && picture_bloom_share(1.f) >= 1.f, "an ordinary daylight surface keeps its light, a lamp gives all of it");
+    require(picture_bloom_share(.07f) == 0.f && picture_bloom_share(picture_bloom_white) > .15f && picture_bloom_share(picture_bloom_white) < .3f && picture_bloom_share(1.f) >= 1.f,
+            "shade keeps its light, a white wall or sign gives a little, the sun all of it");
+    // the glow's own limit: a faint one stays as it is, more light is never less glow, and a whole sky at the curve's end does not white out what is before it
+    require(picture_bloom_kept(.002f) > .98f, "a faint glow is hardly held back");
+    before = 0.f;
+    for (int i = 0; i <= 150; ++i) {
+        const float glow = static_cast<float>(i) / 100.f, kept = glow * picture_bloom_kept(glow);
+        require(kept >= before && kept < .12f, "a brighter glow never adds less, and never more than its limit");
+        before = kept;
+    }
+    require(picture_bloom_shown(.02f + before) * 1.41f < .75f, "a dark shape before the brightest sky stays readable");
     // the chain, at every size a player or Render Video has: 4:3, 16:9, ultrawide, tiny, 4 x 4K
     constexpr std::uint32_t sizes[][2] = {{640, 480}, {1280, 720}, {1920, 1080}, {2560, 1440}, {3440, 1440}, {5120, 1440}, {3840, 2160}, {15360, 8640}, {1600, 1200}, {1, 1}, {4, 900}, {33, 17}};
     for (const auto& [w, h] : sizes) {

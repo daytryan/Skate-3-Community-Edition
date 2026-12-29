@@ -8431,11 +8431,11 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         };
         image_barrier(cb, colour_image, aspect, colour, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                       fs, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-        draw_level(b.down, 0, 0, 0.f, 0.f, false);
-        for (std::size_t i = 1; i < b.levels.count; ++i) draw_level(b.down, i + 1, i, 1.f, 0.f, false); // (set i + 1: level i - 1)
-        // level i + (their weights' ratio) x level i + 1, from the smallest up: level 0 x its own weight is then the sum of them all
+        draw_level(b.down, 0, 0, 0.f, level[0].weight, false);
+        for (std::size_t i = 1; i < b.levels.count; ++i) draw_level(b.down, i + 1, i, 1.f, 1.f, false); // (set i + 1: level i - 1)
+        // level i + (their weights' ratio) x level i + 1, from the smallest up: level 0 is then the sum of them all, each x its weight
         for (std::size_t i = b.levels.count - 1; i-- > 0;) draw_level(b.up, i + 3, i, 2.f, level[i + 1].weight / level[i].weight, true);
-        const float push[4] = {float(render_size.width), float(render_size.height), 3.f, strength * level[0].weight};
+        const float push[4] = {float(render_size.width), float(render_size.height), 3.f, strength};
         classic_pass(cb, b.composite, b.layout, b.sets[1], blur_images[0], blur_views[0], render_size, push, sizeof push);
         image_barrier(cb, blur_images[0], aspect, fs, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                       transfer, VK_ACCESS_2_TRANSFER_READ_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);

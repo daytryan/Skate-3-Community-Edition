@@ -17,7 +17,7 @@ struct PictureBloomLevels {
 // Level 0 is half the picture, each next one half the one before, down to about eight lines. A level's weight goes by the size its blur has in
 // the picture (its texel over the picture's height), not by its number, so the glow is as wide at 720 lines as in a 4K video. The weights add up to 1.
 inline PictureBloomLevels picture_bloom_levels(std::uint32_t width, std::uint32_t height) {
-    constexpr float falloff = 0.35f; // HOST, by eye: 0 = every width of glow as strong, higher = tighter
+    constexpr float falloff = 0.6f; // HOST, by eye: 0 = every width of glow as strong, higher = tighter
     PictureBloomLevels out;
     std::uint32_t w = width, h = height;
     float sum = 0.f;

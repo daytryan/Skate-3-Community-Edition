@@ -3,14 +3,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // ==== picture bloom ==== (HOST, Community Edition; not TU3) the Graphics Overhaul's Bloom (vk_renderer.cpp record_picture_bloom; research/OVERHAUL_BLOOM.md).
 // The filters: Jimenez, "Next Generation Post Processing in Call of Duty: Advanced Warfare" (SIGGRAPH 2014), 13 taps down, a 3 x 3 tent up. Stages:
-//  0  the scene -> level 0 (half size): its bright light, each group of taps weighted by 1 / (1 + its brightness), so a tiny bright pixel does not flicker;
+//  0  the scene -> level 0 (half size): its bright light, each group of taps weighted by 1 / (1 + its brightness), so a tiny bright pixel does not flicker,
+//     times level 0's weight (so each level holds that much, and what stage 2 leaves in level 0 is the whole glow);
 //  1  level n - 1 -> level n;
 //  2  level n + 1 -> level n, added to it (the blend), times what it counts for beside level n;
 //  3  the scene and the glow over it, in light, back through the tone curve, for the game's own last colour step.
 #include "picture_bloom.glsl"
 layout(binding = 0) uniform sampler2D source;
 layout(binding = 1) uniform sampler2D glow; // stage 3: level 0
-layout(push_constant) uniform Push { vec4 target; } pc; // the target's size, the stage, stage 2 / 3: the factor
+layout(push_constant) uniform Push { vec4 target; } pc; // the target's size, the stage, its factor (stage 3: the strength)
 layout(location = 0) out vec4 result;
 
 vec3 light_of(vec3 c) { return vec3(picture_bloom_light(c.r), picture_bloom_light(c.g), picture_bloom_light(c.b)); }
@@ -36,7 +37,7 @@ void main() {
     if (stage == 3) {
         const vec4 scene = texelFetch(source, ivec2(gl_FragCoord.xy), 0);
         // only what is brighter than the pixel's own share of it: a wide bright wall or sky gets no brighter by its own light
-        const vec3 own = bright(scene.rgb), add = max(tent(glow, uv) - own, vec3(0.0)) * pc.target.w;
+        const vec3 over = max(tent(glow, uv) - bright(scene.rgb), vec3(0.0)), add = over * picture_bloom_kept(brightest(over)) * pc.target.w;
         const vec3 light = light_of(scene.rgb) + add;
         vec3 shown = vec3(picture_bloom_shown(light.r), picture_bloom_shown(light.g), picture_bloom_shown(light.b));
         // under half an 8-bit step of noise either way: a wide soft glow without bands; where nothing is added the pixel comes out as it went in
@@ -59,5 +60,5 @@ void main() {
         sum += box[n] * w;
         weights += w;
     }
-    result = vec4(sum / weights, 1.0);
+    result = vec4(sum / weights * pc.target.w, 1.0);
 }
