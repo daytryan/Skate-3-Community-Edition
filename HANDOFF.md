@@ -22,6 +22,17 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+THE DEBUG CAM WORKS WHILE YOU WATCH SOMEONE ONLINE (2026-12-29, branch `spectate-debug-cam` on CE main 4ec3f10b, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`,
+  session "Online"; user: "make it so when your spectating someone or watching someone play in spot battle or other game modes allow the debug cam to work atm it still
+  attached to the user", "merge it once the checks pass"; merged into CE main 2026-12-29)
+- Before: it opened, this game froze, and the view stayed on the watched player, whose camera is set once more after it (3a90efad, 12-05).
+- Now, in someone else's turn and in Spectate, it has the view and the game runs on. F2 / D-pad Left + right stick click: back to the player. B: the same in a round; in
+  free skate the skater is put on his board there, as always, and the watching ends. It closes by itself when the own turn starts. research/ONLINE.md, last section.
+- Checked: full build and ctest 309 of 309 with main 01129163; with 4ec3f10b main.cpp was compiled alone, no full build or test run. Two hidden games on a local server
+  with the real button pair and sticks from a pretend pad: free skate against the version before, and a whole Spot Battle (numbers in ONLINE.md).
+- NOT checked: a real controller, three or more players, a tournament commentator's F2, the sound from the camera's place, turn games other than Spot Battle.
+- Open, from reading only: on your own turn in a round it still freezes this game alone, and B puts the skater anywhere. Blocking it there is the user's call.
+
 TESTING TAKES HALF AS LONG (2026-12-29, branch `test-prune` on CE main 29d1c70f, worktree `.CLAUDE WORKSPACES\skate3-ce-flaky-tests`, side session of the CE
   main session; user: "could you prune some of the tests, alot are old asf, keep them if you think its needed just testing takes a while yk"; merged into CE main 2026-12-29)
 - A full ctest takes 38 to 47 s here (ten at a time); before, 74 s on a quiet PC and 107 s on a busy one. 287 tests instead of 309.

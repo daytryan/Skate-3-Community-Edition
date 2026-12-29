@@ -3453,3 +3453,12 @@ cam to work atm it still attached to the user". HOST.
   same; in free skate this game's skater is put on his board there, as always, and the watching ends.
 - It closes by itself when the watching ends: the own turn starts, the round is over, the player is gone.
 - Everywhere else as before: it freezes this game, also on the own turn of an online round.
+- Checked with two hidden games on a local server, the watcher on a pretend pad (`--virtual-pad ds4 --virtual-pad-input`: the real
+  button pair and sticks, one read a presented frame at 30 fps), the drawn camera from `SKATE3_CAMERA_TRACE`, the player's place
+  from `SKATE3_ONLINE_FRAME_LOG`:
+  - Free skate, the version before: 342 frames open, 0 game ticks, the camera 1.8 to 2.1 m from the player all along. Now: 340
+    frames, 706 ticks, flown 9.8 m round him. The buttons again: back on him. Opened again, flown off, B: put down there and no
+    longer spectating.
+  - A Spot Battle (`ots_univ_01_ol`) to its end: open in his first turn (708 ticks ran meanwhile), B: watching again. Open in his
+    next turn until it closed by itself as the own turn came up. All 30 states and the results alike in both games.
+  - Not: a real controller, three or more players, a commentator's F2, the sound from the camera's place, the other turn games.
