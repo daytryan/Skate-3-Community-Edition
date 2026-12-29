@@ -2201,8 +2201,13 @@ public:
                 const auto why = render::host_ray_tracing_missing();
                 return !why.empty() ? why : std::string(cfg_.ray_path && !cfg_.lighting ? "Path Tracing needs Dynamic Lighting" : (cfg_.ray_shadows || cfg_.ray_lamps) && !cfg_.shadows ? "Shadows need Dynamic Shadows" : "Lowers the frame rate");
             };
+            // (one row must stay for the cursor: the game's list looks for the next enabled row without end when none is)
+            auto sun = ray_row("Sun Shadows", &Settings::ray_shadows);
+            sun.enabled = {};
+            sun.text = [shown = sun.text] { return render::host_ray_tracing_missing().empty() ? shown() : std::string("Not Available"); };
+            sun.change = [step = sun.change](int direction) { if (render::host_ray_tracing_missing().empty()) step(direction); };
             screens.push_back(screen("ray_tracing", "Ray Tracing", {
-                ray_row("Sun Shadows", &Settings::ray_shadows),
+                sun,
                 ray_row("Lamp Shadows", &Settings::ray_lamps),
                 ray_row("Ambient Occlusion", &Settings::ray_occlusion),
                 ray_row("Reflections", &Settings::ray_reflections),
