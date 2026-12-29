@@ -8872,6 +8872,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             const std::uint32_t id = vertex[i[0]].material;
             const VisualMaterial& m = ray_materials[id];
             if (!(m.flags & host_emissive) && !((m.flags & host_neon_page) && !(m.flags & colorize))) continue;
+            if ((m.flags & host_emissive) && !(m.flags & native_world) && m.lightmap) continue; // (ray_shade.glsl RayHit::glow)
             if (m.flags & (128u | skate2_sky | water_surface) || (m.family >= host_family_glare && m.family <= host_family_additive) || m.family == host_family_light_card) continue;
             const Vec3 a = point_of(vertex[i[0]]), b = point_of(vertex[i[1]]), c = point_of(vertex[i[2]]), across = cross(b - a, c - a);
             const float doubled = length(across);

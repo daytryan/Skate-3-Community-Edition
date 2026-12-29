@@ -98,7 +98,8 @@ RayHit ray_find(vec3 from, vec3 direction, float farthest, uint mask, float spre
     hit.shiny = materials[3u * material + 2u].y != 0u;
     hit.ramp = materials[3u * material + 2u].z;
     uint picture = m.x;
-    hit.glow = (hit.flags & (1u << 26)) != 0u ? 1.0 : 0.0;
+    // (a sign without its own program, a Skate 1 / 2 one in a build that lacks theirs, is drawn by its lightmap: no light of its own)
+    hit.glow = (hit.flags & (1u << 26)) != 0u && ((hit.flags & 64u) != 0u || m.y == 0u) ? 1.0 : 0.0;
     if (hit.glow > 0.0 && (hit.flags & 64u) != 0u && materials[3u * material + 2u].w != 0u) {
         const uint row = (material - 1u) * 96u;
         const float bright = uintBitsToFloat(ray_bank[row + 1u]);
