@@ -220,14 +220,18 @@ by its file's name, so a replay named in Name Replay (after Save Replay) or rena
 plays the ride again out of sight: that takes from 20 seconds to minutes. Older versions of the game open the new files as before.
 
 **In the launcher**: the **Reel** page (sidebar) lists the same demos and saved replays with their pictures (the red dot in the
-corner of a demo's), map, length and date. For the one picked:
+corner of a demo's), map, length and date, and with them your videos: every finished `.mp4` in `gamedata\videos`, from Render Video, Quick
+Export or the launcher (a play sign in the corner of its picture, which is a frame of it). **All**, **PBs** and **Videos** pick what is shown.
+For a demo or saved replay:
+- **Export Video**: the game, out of sight, draws it into `gamedata\videos\<name>.mp4` at 1920x1080 and 60 frames a second (Render
+  Video's defaults), with its sound; the page shows the progress, **Cancel Export** stops it (nothing is kept), and the finished video is
+  listed at once. A saved replay renders its ride through its edit: the Advanced Editor's when it has one, else the normal editor's take
+  and trim.
 - **Export Demo...**: a copy of the demo anywhere (a saved replay's ride, as a `.s3demo`);
 - **Rename...**: by the game's Rename Demo rule (no `\ / : * ? " < > |`, no CON / NUL ..., not a name another one has);
-- **Delete...**: after asking, to the Recycle Bin;
-- **Render**: the game, out of sight, draws it into `gamedata\videos\<name>.mp4` at 1920x1080 and 60 frames a second (Render
-  Video's defaults), with its sound; the page shows the progress and where the video went, and **Cancel Render** stops it (nothing
-  is kept). A saved replay renders its ride through its edit: the Advanced Editor's when it has one, else the normal editor's take
-  and trim.
+- **Delete...**: after asking, to the Recycle Bin.
+
+For a video: **Play** (your PC's own video player), **Export Copy...** (a copy of it anywhere), **Rename...** and **Delete...** as above.
 
 Renaming or deleting a demo in `demos\PBs` from the launcher leaves the PB Leaderboard's run without its demo.
 
