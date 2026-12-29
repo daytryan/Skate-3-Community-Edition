@@ -126,10 +126,11 @@ CLOTHES ARE DRAWN FROM BOTH SIDES (2026-12-29, branches `clothes-both-sides` (me
   coloured on 458 of the game's clothes, 800 pictures: at openings, and the linings above.
 - Checked for `clothes-own-inside` with main 4ec3f10b: full build 0 warnings, ctest 292 of 292; the rule run over all 1,244 clothes of the game and 1,128 pack
   items; 24 pictures against the original: skirt, belts and linings as before, the openings (unzipped hoodie, shorts, a tucked polo) still filled.
+  One run in University at the normal spawn with the user's skater and the pros: clean, 27 models loaded as before; the
+  skater's picture is the merged version's but for 11 pixels at the shoes.
 - Known, left: the strip under Ryan Gallant's hoodie that stands in for a tee shows its inside from below and behind, a white band (the original: a gap).
 - Speed: NOT measured. Six runs at 17:16 fell into the time the PC was hot and pinned to its small cores, so they do not count; `speed.sh` again when the user
   says so (it needs a quiet PC).
-- Waits for the user's game to be closed: one run in University with the pros around (the pictures are from the item camera).
 - Not checked: other players' clothes online (the same drawing code), an RTX-less or old card.
 
 THREE TESTS THAT FAILED NOW AND THEN, AND A HANG WHEN A VIDEO ENDS (2026-12-29, branch `flaky-tests` on CE main 5fc0db2e, worktree
