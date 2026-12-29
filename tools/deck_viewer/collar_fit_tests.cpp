@@ -159,15 +159,16 @@ int main(int argc, char** argv) try {
                 if (jobs[j].model->attribute("ArmModelRequired") == "wrist") { // ==== sleeves ====
                     const auto theirs = forearms(arms[0]), ours = forearms(arms[1]);
                     const auto off = [](const assets::SkaterModel& m, std::size_t at, std::size_t n, const std::array<Bone, 2>& bones) { return forearm(m, at, n, bones, 0.6f).off; };
-                    jobs[j].is[4] = (off(worn, first, made.indices.size(), ours) - off(arms[1], 0, arms[1].indices.size(), ours)) - (off(made, 0, made.indices.size(), theirs) - off(arms[0], 0, arms[0].indices.size(), theirs));
+                    jobs[j].is[4] = std::abs((off(worn, first, made.indices.size(), ours) - off(arms[1], 0, arms[1].indices.size(), ours)) - (off(made, 0, made.indices.size(), theirs) - off(arms[0], 0, arms[0].indices.size(), theirs)));
                     jobs[j].is[5] = forearm(worn, first, made.indices.size(), ours, 0.8f).hand;
                 }
             } catch (const std::exception& e) { jobs[j].error = e.what(); }
         });
     for (auto& w : workers) w.join();
     constexpr std::array<float, 6> most{2.f, 6.f, 25.f, 12.f, 2.5f, 4.f};
-    constexpr std::array<const char*, 6> says{" cm2 of its collar and chest folded over", " mm its hem is wider", " cm2 of ledges on a heavy skater", " % of its back hem goes with the thighs", " mm its sleeves stand further off the forearm than made", " % of its forearm goes with the hand"};
-    int failures = 0;
+    constexpr std::array<const char*, 6> says{" cm2 of its collar and chest folded over", " mm its hem is wider", " cm2 of ledges on a heavy skater", " % of its back hem goes with the thighs", " mm its sleeves stand further off the forearm than made, or nearer", " % of its forearm goes with the hand"};
+    const auto long_sleeves = std::count_if(jobs.begin(), jobs.end(), [](const Job& j) { return j.model->attribute("ArmModelRequired") == "wrist"; });
+    int failures = long_sleeves < 11; // (Skate 1 has 11: with none found the last two would pass unmeasured)
     std::array<float, 6> worst{};
     const auto numbers = [&](const std::array<float, 6>& is) {
         std::string out;
@@ -176,10 +177,10 @@ int main(int argc, char** argv) try {
     };
     for (const auto& j : jobs) {
         bool bad = !j.error.empty();
-        for (std::size_t k = 0; k < worst.size(); ++k) worst[k] = std::max(worst[k], j.is[k]), bad = bad || j.is[k] >= most[k];
+        for (std::size_t k = 0; k < worst.size(); ++k) worst[k] = std::max(worst[k], j.is[k]), bad = bad || !(j.is[k] < most[k]);
         failures += bad;
         if (bad || argc > 3) say((bad ? "FAIL " : "     ") + j.model->name + ": " + (j.error.empty() ? numbers(j.is) : j.error));
     }
-    say(std::to_string(jobs.size()) + " tops, the worst " + numbers(worst) + ": " + (failures ? "FAILED" : "PASSED"));
+    say(std::to_string(jobs.size()) + " tops, " + std::to_string(long_sleeves) + " with long sleeves, the worst " + numbers(worst) + ": " + (failures ? "FAILED" : "PASSED"));
     return failures ? 1 : 0;
 } catch (const std::exception& e) { std::cerr << "FAIL " << e.what() << '\n'; return 1; }
