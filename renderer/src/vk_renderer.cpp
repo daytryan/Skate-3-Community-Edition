@@ -8568,11 +8568,14 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     std::vector<RayPart> ray_board_parts, ray_actor_parts;
     std::uint64_t ray_model_serial = 1, ray_actor_serial = 0; // (update_visual_model counts the first)
     std::uint64_t ray_prop_serial = 1, ray_decor_serial = 1;  // the uploads
+    // What moves, one of each for every frame in flight: a frame's builds wait for the rays of the one before (the same queue).
+    RayStructure ray_actors, ray_props, ray_decor, ray_top;
+    std::vector<RayPart> ray_prop_parts, ray_decor_parts;
+    std::uint64_t ray_props_built = 0, ray_decor_built = 0; // the serials they were built from
+    Buffer ray_scratch;
+    std::array<std::vector<RayStructure>, frames_in_flight> ray_retired; // outgrown: as `retired`
     struct RayFrame {
-        RayStructure actors, props, decor, top;
-        std::vector<RayPart> prop_parts, decor_parts;
-        std::uint64_t prop_serial = 0, decor_serial = 0;
-        Buffer scratch, instances, table;
+        Buffer instances, table;
         void* instances_mapped = nullptr;
         void* table_mapped = nullptr;
         std::array<VkDescriptorSet, 6> sets{}; // the light, the blur across, the blur down, the paths, their smoothing from ray_images[3] and from [4]
@@ -8634,8 +8637,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // A structure with room for `size` bytes: the one there is while it has it.
     void ensure_ray_structure(RayStructure& s, VkAccelerationStructureTypeKHR type, VkDeviceSize size) {
         if (s.handle && s.buffer.size >= size) return;
-        const VkDeviceSize room = s.handle ? size + size / 2 : size; // (it grew once: it may again)
-        destroy(s);
+        const VkDeviceSize room = s.handle ? size + size / 4 : size; // (it grew once: it may again)
+        if (s.handle) ray_retired[(frame + frames_in_flight - 1) % frames_in_flight].push_back(std::exchange(s, {})); // (a frame in flight may read it)
         s.buffer = make_buffer(room, VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
         VkAccelerationStructureCreateInfoKHR info{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR};
         info.buffer = s.buffer.buffer;
@@ -8778,7 +8781,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             }
             ray_barrier(cb, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, ray_wrote, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, ray_reads);
         });
-        for (std::size_t j = 0; j < jobs.size(); ++j) destroy(*jobs[j].into), *jobs[j].into = small[j];
+        for (std::size_t j = 0; j < jobs.size(); ++j) destroy(*jobs[j].into), *jobs[j].into = small[j]; // (the device is idle)
         std::cout << "RAY_TRACING world: " << jobs.size() << " structures of " << ray_sets.size() << " sets, " << triangles << " triangles (" << cut << " cut out), " << (after >> 20) << " MB (" << (before >> 20) << " before compaction) + "
                   << (all.size() * 4 >> 20) << " MB indices, " << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() << " ms\n";
     }
@@ -8816,9 +8819,13 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         destroy(ray_actor_indices);
         ray_board_parts.clear(), ray_actor_parts.clear();
         ray_actor_serial = 0;
+        for (RayStructure* s : {&ray_actors, &ray_props, &ray_decor, &ray_top}) destroy(*s);
+        for (auto& list : ray_retired) { for (RayStructure& s : list) destroy(s); list.clear(); }
+        destroy(ray_scratch);
+        ray_prop_parts.clear(), ray_decor_parts.clear();
+        ray_props_built = ray_decor_built = 0;
         for (RayFrame& f : ray_frames) {
-            destroy(f.actors), destroy(f.props), destroy(f.decor), destroy(f.top);
-            destroy(f.scratch), destroy(f.instances), destroy(f.table);
+            destroy(f.instances), destroy(f.table);
             const auto sets = f.sets;
             f = {};
             f.sets = sets;
@@ -8992,7 +8999,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             if (p.board_stream_includes_actor && p.actor_ranges) parts.insert(parts.end(), ray_actor_parts.begin(), ray_actor_parts.end());
             const VkDeviceAddress indices = address_of(ray_actor_indices), vertices = address_of(board_vertices[frame]);
             for (RayPart& part : parts) part.indices = indices, part.vertices = vertices;
-            if (!parts.empty()) add(f.actors, parts), place(f.actors, parts, 2u);
+            if (!parts.empty()) add(ray_actors, parts), place(ray_actors, parts, 2u);
         }
         const auto kept = [&](RayStructure& s, std::vector<RayPart>& parts, std::uint64_t& serial, std::uint64_t now, const Buffer& vertices, const Buffer& indices, const auto& make) {
             if (!vertices.count || !indices.count) return;
@@ -9005,7 +9012,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             }
             if (!parts.empty()) place(s, parts, 2u);
         };
-        kept(f.props, f.prop_parts, f.prop_serial, ray_prop_serial, prop_vertices, prop_indices, [&](std::vector<RayPart>& parts) {
+        kept(ray_props, ray_prop_parts, ray_props_built, ray_prop_serial, prop_vertices, prop_indices, [&](std::vector<RayPart>& parts) {
             // the runs the cascades take (record_shadow_passes), solid or cut out; past 256 of them the rest as one, cut out
             for (const CullRun& run : prop_shadow_runs) {
                 if (run.first >= prop_caster_indices) break;
@@ -9014,7 +9021,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 else parts.push_back({0, 0, run.first, count, 0, run.cull_back});
             }
         });
-        kept(f.decor, f.decor_parts, f.decor_serial, ray_decor_serial, decor_vertices, decor_indices, [&](std::vector<RayPart>& parts) {
+        kept(ray_decor, ray_decor_parts, ray_decor_built, ray_decor_serial, decor_vertices, decor_indices, [&](std::vector<RayPart>& parts) {
             for (const auto& [first, count] : decor_casters) if (parts.size() < 1024) parts.push_back({0, 0, first, count, 0, false});
         });
         std::memcpy(f.instances_mapped, instances.data(), instances.size() * sizeof instances[0]);
@@ -9026,22 +9033,25 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         all.geometry.instances.data.deviceAddress = address_of(f.instances);
         const auto count = static_cast<std::uint32_t>(instances.size());
         const auto sizes = ray_sizes(top, VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR, {&all, 1}, {&count, 1});
-        const VkAccelerationStructureKHR old = f.top.handle;
-        ensure_ray_structure(f.top, top, sizes.accelerationStructureSize);
+        ensure_ray_structure(ray_top, top, sizes.accelerationStructureSize);
         const VkDeviceSize top_at = scratch_size, need = scratch_size + sizes.buildScratchSize;
-        if (f.scratch.size < need + ray_scratch_alignment) { destroy(f.scratch); f.scratch = make_ray_scratch(need + need / 2); }
-        const VkDeviceAddress scratch = ray_aligned(address_of(f.scratch));
-        // what the builds read: this frame's uploads, copied at its start
+        if (ray_scratch.size < need + ray_scratch_alignment) {
+            if (ray_scratch.buffer) retired[(frame + frames_in_flight - 1) % frames_in_flight].push_back(ray_scratch);
+            ray_scratch = make_ray_scratch(need + need / 8);
+        }
+        const VkDeviceAddress scratch = ray_aligned(address_of(ray_scratch));
+        // the frame before is done with them; and what the builds read: this frame's uploads, copied at its start
+        ray_barrier(cb, ray_builds | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, ray_wrote, ray_builds, ray_reads);
         ray_barrier(cb, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, ray_builds | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT);
         for (const Job& job : jobs) ray_build(cb, *job.into, bottom, fast, job.geometries, job.ranges, scratch + job.at);
         ray_barrier(cb, ray_builds, ray_wrote, ray_builds, ray_reads);
         const VkAccelerationStructureBuildRangeInfoKHR range{count, 0, 0, 0};
-        ray_build(cb, f.top, top, VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR, {&all, 1}, {&range, 1}, scratch + top_at);
+        ray_build(cb, ray_top, top, VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR, {&all, 1}, {&range, 1}, scratch + top_at);
         ray_barrier(cb, ray_builds, ray_wrote, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR);
 
         // this slot's sets (its last use has completed)
         const VkImageView depth = samples != VK_SAMPLE_COUNT_1_BIT ? park_depth_view : depth_view;
-        const VkWriteDescriptorSetAccelerationStructureKHR world{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR, nullptr, 1, &f.top.handle};
+        const VkWriteDescriptorSetAccelerationStructureKHR world{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR, nullptr, 1, &ray_top.handle};
         const VkDescriptorImageInfo depth_info{park_point_sampler, depth, VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL};
         const VkDescriptorBufferInfo table_info{f.table.buffer, 0, VK_WHOLE_SIZE};
         for (std::size_t s = 0; s < f.sets.size(); ++s) {
@@ -9057,8 +9067,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         static bool said = false;
         if (!said) {
             said = true;
-            std::cout << "RAY_TRACING frame: " << instances.size() << " instances, " << table.size() << " geometries, top " << (f.top.buffer.size >> 10) << " KB, actors " << (f.actors.buffer.size >> 10)
-                      << " KB, scratch " << (f.scratch.size >> 10) << " KB" << (old ? "" : " (first)") << '\n';
+            std::cout << "RAY_TRACING frame: " << instances.size() << " instances, " << table.size() << " geometries, top " << (ray_top.buffer.size >> 10) << " KB, actors " << (ray_actors.buffer.size >> 10)
+                      << " KB, scratch " << (ray_scratch.size >> 10) << " KB\n";
         }
     }
     // Between the depth pre-pass and the world pass, outside both: the depth is read, then given back as an attachment.
@@ -14175,6 +14185,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         const auto fence_complete = timing_now();
         for (auto& b : retired[frame]) destroy(b); // their last readers / copies were in this slot's previous frame or earlier
         retired[frame].clear();
+        for (RayStructure& s : ray_retired[frame]) destroy(s); // ==== ray tracing ====
+        ray_retired[frame].clear();
         if (map_sets[frame]) map_set = map_sets[frame]; // this frame's set: its last use has completed
         stream_frame_begin();
         const auto stream_complete = timing_now();

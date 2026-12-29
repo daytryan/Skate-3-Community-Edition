@@ -82,11 +82,16 @@ RayHit ray_find(vec3 from, vec3 direction, float farthest, uint mask, float spre
     hit.colour = texel * texel; // (the game's pictures are square roots of light)
     return hit;
 }
-// How open to the sky the baked lightmap has it (map.frag host_dynamic_light's occlusion); a surface without one, another game's: half.
-float ray_baked_open(RayHit hit) {
-    if (hit.lightmap == 0u || (hit.flags & (8192u | 33554432u)) != 0u) return 0.6;
+// The baked lightmap there, as light; below 0: it has none, or another game's (which this does not decode).
+vec3 ray_baked(RayHit hit) {
+    if (hit.lightmap == 0u || (hit.flags & (8192u | 33554432u)) != 0u) return vec3(-1.0);
     const vec3 lit = textureLod(sampler2D(textures[nonuniformEXT(hit.lightmap)], samplers[1]), hit.lightmap_uv, 0.0).rgb;
-    return clamp(dot(lit * lit, vec3(0.2126, 0.7152, 0.0722)) / 0.12, 0.15, 1.0);
+    return lit * lit;
+}
+// How open to the sky the lightmap has it (map.frag host_dynamic_light's occlusion); without one: a bit over half.
+float ray_baked_open(RayHit hit) {
+    const vec3 lit = ray_baked(hit);
+    return lit.x < 0.0 ? 0.6 : clamp(dot(lit, vec3(0.2126, 0.7152, 0.0722)) / 0.12, 0.15, 1.0);
 }
 // The street lamps' light at p, unshadowed (map.frag host_lamp_light)
 vec3 ray_lamp_light(vec3 p, vec3 n) {

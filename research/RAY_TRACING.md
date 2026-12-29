@@ -38,3 +38,23 @@ Sources: [Vulkan: acceleration structures](https://docs.vulkan.org/spec/latest/c
 [NVIDIA: best practices for RTX ray tracing](https://developer.nvidia.com/blog/best-practices-for-using-nvidia-rtx-ray-tracing-updated/) (fast trace + compaction for what stands
 still, solid and cut-out triangles apart, the top level rebuilt), [NVIDIA: compaction](https://developer.nvidia.com/blog/tips-acceleration-structure-compaction),
 [AMD: RRA on build and trace cost](https://gpuopen.com/learn/improving-rt-perf-with-rra).
+
+## 2. What was built
+
+Code: `renderer/src/vk_renderer.cpp` "==== ray tracing ====" (the block before "depth of field"), `renderer/shaders/ray_*.{frag,glsl}`, `map.frag` `s3_rays` / `s3_read_rays`.
+Settings: Game Settings > Mods > Graphics Overhaul > Ray Tracing (`modding/src/builtin_mods.cpp`), the replay's Graphics tab (`replay/studio`).
+
+| Row | `host_rays.x` | Pass | In map.frag |
+|---|---|---|---|
+| Sun Shadows | 1 | ray_light.frag r | the shadow of `host_dynamic_light`; without Dynamic Lighting the cascades' answer (`s3_environment_csm`, `s3_world_csm_*`) |
+| Lamp Shadows | 2 | ray_light.frag g | the share of `host_lamp_light` that arrives |
+| Ambient Occlusion | 4 | ray_light.frag b | the sky's light (Dynamic Lighting), else the whole of the lightmap's |
+| Path Tracing | 8 (with 1 and 2) | ray_bounce.frag, ray_smooth.frag | the sky's light of `host_dynamic_light`: needs Dynamic Lighting |
+| Reflections | 16 | ray_mirror.frag | every reflection look-up (`s3_host_cube`), the wet ground's |
+
+- A frame: `prepare_rays` (what is missing is made; anything that fails switches rays off for the run and says so in the log), `record_ray_scene` (what moves, then the top
+  level), the scene pass up to its depth pre-pass, `record_rays`, the rest of the scene pass.
+- `build_ray_world` reads the map back from the card once, sorts its triangles by cell set and kind (`ray_kind`: solid, cut out, glass; not there: skies, glow cards, water, painted
+  decals) and builds them compacted. Switching every row off frees all of it.
+- Not with a bent map, Performance Mode, the photo and the menus' own pictures: those are drawn as before.
+- Test aids: `SKATE3_RAYS=<bits>` (these rays whatever the settings say), `SKATE3_RAY_TRACING=0` (the device without any of it), GPU_PASSES marks 32 .. 37.
