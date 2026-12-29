@@ -8277,12 +8277,12 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 allocate.pSetLayouts = layouts.data();
                 check(vkAllocateDescriptorSets(device, &allocate, b.sets.data()), "vkAllocateDescriptorSets(picture bloom)");
                 const VkPushConstantRange push{VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(float) * 4};
-                VkPipelineLayoutCreateInfo layout{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
-                layout.setLayoutCount = 1;
-                layout.pSetLayouts = &bloom_set_layout;
-                layout.pushConstantRangeCount = 1;
-                layout.pPushConstantRanges = &push;
-                check(vkCreatePipelineLayout(device, &layout, nullptr, &b.layout), "vkCreatePipelineLayout(picture bloom)");
+                VkPipelineLayoutCreateInfo layout_info{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+                layout_info.setLayoutCount = 1;
+                layout_info.pSetLayouts = &bloom_set_layout;
+                layout_info.pushConstantRangeCount = 1;
+                layout_info.pPushConstantRanges = &push;
+                check(vkCreatePipelineLayout(device, &layout_info, nullptr, &b.layout), "vkCreatePipelineLayout(picture bloom)");
                 b.down = make_shadow_fullscreen(picture_bloom_frag_spv, b.layout, VK_FORMAT_R16G16B16A16_SFLOAT);
                 b.up = make_shadow_fullscreen(picture_bloom_frag_spv, b.layout, VK_FORMAT_R16G16B16A16_SFLOAT, true);
                 b.composite = make_shadow_fullscreen(picture_bloom_frag_spv, b.layout, render_format);
