@@ -31,11 +31,12 @@ carry over.
 
 With a mod off, the part of the game it touches is as the original.
 
-**Debug Camera** is not a mod (it was the Graphics Overhaul's until 2026-12-03): Game Settings > Control Settings > Debug
-Camera, with every mod on or off. When On, F2 or D-pad Left + right stick click (pressed together) flies the free camera: left
-stick flies, hold RT to go faster, right stick looks, D-pad Up / Down rises and sinks, D-pad Left / Right zooms; B or Esc puts
-you on your board there, F2 again goes back without moving you. It is `debug_camera` in `config.ini`. An On saved by the
-Graphics Overhaul's old row carries over the first time the mod starts.
+**Debug Camera** is not a mod (it was the Graphics Overhaul's until 2026-12-03): Game Settings > Control Settings >
+Debug Camera, with every mod on or off. When On, F2 or D-pad Left + right stick click (pressed together; both can be
+changed in the launcher's Settings > Game > Hotkeys) flies the free camera: left stick flies, hold RT to go faster,
+right stick looks, D-pad Up / Down rises and sinks, D-pad Left / Right zooms; B or Esc puts you on your board there, F2
+again goes back without moving you. It is `debug_camera` in `config.ini`. An On saved by the Graphics Overhaul's old row
+carries over the first time the mod starts.
 
 ## Switching a mod on or off
 
