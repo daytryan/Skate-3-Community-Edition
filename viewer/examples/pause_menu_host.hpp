@@ -4045,6 +4045,7 @@ private:
                 st.links.edits_dir=o.replay_edits_dir.empty()?std::filesystem::path("local")/"replay-edits":o.replay_edits_dir;
                 st.links.videos_dir=std::filesystem::absolute(st.links.edits_dir.parent_path()/"videos"); // beside the edits (the playtest: gamedata\videos, as Render Video)
                 st.links.skies_dir=std::filesystem::absolute(std::filesystem::path("local")/"mod-data"/"graphics-overhaul"/"skies"); // the Graphics tab's skies (the Graphics Overhaul's folder: ModManager's data dir "local")
+                st.links.ray_tracing_missing=render::host_ray_tracing_missing(); // ==== ray tracing ====
                 wchar_t module[MAX_PATH]{};
                 const std::filesystem::path exe_dir=GetModuleFileNameW(nullptr,module,MAX_PATH)?std::filesystem::path(module).parent_path():std::filesystem::path();
                 st.links.fx_roots=replay::studio_play::fx_roots(o.replay_fx_dirs,exe_dir);

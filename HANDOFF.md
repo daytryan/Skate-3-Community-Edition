@@ -22,13 +22,25 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
-THE PROS OF SKATE 1 AND SKATE 2 AS WHOLE SKATERS (2026-12-28, branch `claude/s1-s2-pros-68dcf9`, side session; user: "Can u port the marquee and
-  pros from skate 1 and 2"). research/SKATE1_SKATE2_PROS.md.
+THE PROS OF SKATE 1 AND SKATE 2 AS WHOLE SKATERS (2026-12-29, branch `claude/s1-s2-pros-68dcf9`, side session; user: "Can u port the marquee and
+  pros from skate 1 and 2", "can u port there marquee cosmetics too"). research/SKATE1_SKATE2_PROS.md.
 - 36 of Skate 2's and 28 of Skate 1's in Free Play, Call Skater and Party Play, after Skate 3's, built at run time from the player's own discs.
-- NOT COMPILED, NO TEST RUN, NOT SEEN IN THE GAME: all builds and tests were stopped ("yo stop all tests"). Only the disc files were measured
-  and drawn by script. Next: build, `ctest -R "foreign_pro|marquee|freeskate|foreign_cosmetics|cas_"`, then the full tests, then look at them.
-- Touches Edit Skater: Skate 1 hair reads its cut-out at its first UV pair now (it was the wrong one); look at its Skate 1 cuts too.
-- State: committed on its branch, not merged, NOT pushed.
+- Checked on 6f1cfe74: full build, 309 of 309 tests, all 64 looked at in the picker (front, back, side, face), ten ridden, day and night, Party Play, a
+  demo, online with and without the files. The one fault seen, white streaks in Skate 1 hair, is fixed in 40270c38.
+- State: committed on its branch, NOT pushed by this session; goes up in the hub's bundle.
+
+RAY TRACING IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/ray-tracing-7eb622`, worktree `.claude\worktrees\ray-tracing-7eb622`, side session of Core: S3CE; user: "i want
+  you to work on ray tracing in the graphics overhaul", then path tracing, everything made to glow gives light, the weather, "allow low med high for raycount ect", "re work all the current
+  presets ... make it a toggle in the presets", more presets; after playing it: "its good", "just push it to main"). Design, passes, numbers, test aids: research/RAY_TRACING.md.
+- Game Settings > Mods > Graphics Overhaul > Ray Tracing: Sun Shadows, Lamp Shadows, Ambient Occlusion, Reflections, Emissive Lights, Path Tracing, Ray Quality; all off by default. The
+  replay's Graphics tab has them too. Grey with the reason on a card without ray tracing and in the Vulkan 1.2 mode. Presets page: Ray Tracing switches all of it, and a preset may have
+  `rt_<key>` lines for that look. Twenty-five presets, ten of them new; Blue Night and Green Night skies.
+- Checked: full build; every test passes (`mods_builtin` again after the last menu fix); hidden runs with the Vulkan validation layers and every ray on, by day, in rain, snow and storm: no
+  messages; University, DownTown, San Vanelona by day and night; the user's own runs on an RTX 3070. Cost there at 2560 x 1440, all rays: + 9 ms Low, + 11 to 13 Medium, + 18 to 22 High,
+  measured before the last speed-up.
+- NOT checked: AMD and Intel cards, Skate 1 maps, custom maps, HDR, Party Play, videos rendered with rays, the Vulkan 1.2 mode by hand; the picture and speed with every ray off against
+  the build before, side by side.
+- Next, on the branch, not built yet: the presets after a second round of judging, softer sun shadows under a closed cloudy sky, docs/MODDING.md.
 
 PLAYTEST 951463 (2026-12-28, CE main b8a11eb8; user: "make sure everything is main, and all upstream is pulled once online is done were gonna make a playtest").
   Replaces 373976, which is release V.0.5.3.
