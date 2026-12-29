@@ -25,7 +25,8 @@ ENTRIES, NEWEST FIRST
 BLOOM IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/overhaul-bloom-5d340b`, worktree `.claude\worktrees\overhaul-bloom-5d340b`, side session of Core: S3CE; user:
   "also pls add a bloom effect to the graphics overhaul", then "push"). Design, the numbers and how they were found: research/OVERHAUL_BLOOM.md.
 - Game Settings > Mods > Graphics Overhaul > Bloom: Bloom (off by default) and Bloom Strength 1 to 10; the Replay Editor's Graphics tab has it too. Everything bright in the picture
-  glows softly; it takes the place of the game's own small bloom while it is on. Presets without the setting leave it as the player has it. The old "Light Bloom" row (the lamps'
+  glows softly; it takes the place of the game's own small bloom while it is on. No preset holds it, turns it on or off (user, later that day: "dont make it auto on
+  btw make it like the dof"; NOT built yet: builtin_mods.cpp, mods_check.cpp). The old "Light Bloom" row (the lamps'
   halos) is called Light Halos now, same setting.
 - Pushed at the user's word BEFORE it was built with ray tracing's main in it and with the last strength. Built and run before that (ea9c76c1): University, DownTown, Industrial and the
   Skate 1 and 2 maps with Bloom on, three of them with the Vulkan validation layers and no message; `mods_builtin` and `picture_bloom` passed.
