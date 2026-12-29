@@ -303,6 +303,80 @@ layout(location = 13) in vec2 decal2_uv; // decal2environment_defaultVS o5.zw's 
 layout(location = 0) out vec4 out_colour;
 
 #define s3_lit_view (s3_slim != 0u || pc.mode.x == VIEW_LIT)
+// ==== ray tracing ==== (HOST; research/RAY_TRACING.md, ray_light.frag, vk_renderer.cpp record_rays) the frame's rays, worked out between the
+// depth pre-pass and this pass. A constant: without them the driver gets none of this. s3_ray, this pixel's: x how much of the sun reaches
+// it 0..1, y the share of the street lamps' light that does, z how open it is; below 0: not traced (s3_read_rays).
+layout(constant_id = 13) const bool s3_rays = false;
+layout(set = 0, binding = 29) uniform texture2D host_ray_light;
+layout(set = 0, binding = 30) uniform texture2D host_ray_bounce;
+layout(set = 0, binding = 31) uniform texture2D host_ray_mirror;
+layout(set = 0, binding = 32) uniform texture2D host_ray_glow;
+vec4 s3_ray_glow = vec4(0.0); // the light of what glows round here (signs, Christmas lights, the arrows: host_neon_light's too), a 1: known here
+vec4 s3_ray_mirror = vec4(0.0); // what this surface reflects (display values), a 1: known here
+vec3 s3_ray = vec3(-1.0);
+float s3_ray_flash = 1.0; // ==== weather ==== how much of the lightning's light reaches this pixel
+vec4 s3_ray_bounce = vec4(0.0); // the light from everywhere but the sun and the lamps (Path Tracing), a 1: known here
+bool s3_ray_sun() { return s3_rays && s3_ray.x >= 0.0; }
+bool s3_ray_sun_whole() { return s3_ray_sun() && (s3_frame.host_rays.x & 128u) == 0u; } // (not what moves alone, beside the lightmap's own shadows)
+bool s3_ray_lamps() { return s3_rays && s3_ray.y >= 0.0; }
+float s3_ray_open() { return s3_ray.z >= 0.0 ? s3_ray.z : 1.0; }
+// The rays' picture holds the pre-pass's distance: a pixel of something else (glass, a moved object, an edge's other side) looks at the four beside
+// it, then does without. Only the scene's own pass reads it (camera_position.w: the reflections' own passes).
+void s3_read_rays() {
+    if (!s3_rays || s3_frame.host_rays.x == 0u || pc.camera_position.w != 0.0) return;
+    const float here = 1.0 / gl_FragCoord.w, slack = 0.02 * here + 0.02 + min(fwidth(here), 0.25 * here); // (4x: the depth is the pixel's first sample's)
+    const ivec2 last = textureSize(sampler2D(host_ray_light, samplers[0]), 0) - 1; // (the neighbours of a border pixel)
+#ifdef SKATE3_NATIVE_CHARACTER
+    if (s3_on(OFF_WEATHER) && s3_on(OFF_WEATHER_SNOW)) return; // (nobody is in the pre-pass while snow lies: vk_renderer.cpp perf_actor_depth)
+#else
+    if ((s3_frame.host_rays.x & 16u) != 0u) {
+        // (one ray a pixel: leaves and wire in it are single specks, so the mean of the pixels round this one)
+        vec4 sum = vec4(0.0);
+        for (int k = 0; k < 9; ++k) {
+            const vec4 mirror = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(ivec2(gl_FragCoord.xy) + ivec2(k % 3, k / 3) - 1, ivec2(0), last), 0);
+            if (k == 4 && (mirror.a <= 0.0 || abs(mirror.a - here) > slack)) { sum = vec4(0.0); break; }
+            if (mirror.a > 0.0 && abs(mirror.a - here) <= 2.0 * slack) sum += vec4(mirror.rgb, 1.0) * (k == 4 ? 4.0 : (k & 1) == 1 ? 2.0 : 1.0);
+        }
+        if (sum.a > 3.5) s3_ray_mirror = vec4(sum.rgb / sum.a, 1.0);
+    }
+#endif
+    const ivec2 beside[5] = ivec2[5](ivec2(0), ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+    for (int k = 0; k < 5; ++k) {
+        const ivec2 at = clamp(ivec2(gl_FragCoord.xy) + beside[k], ivec2(0), last);
+        const vec4 ray = texelFetch(sampler2D(host_ray_light, samplers[0]), at, 0);
+        if (abs(ray.w - here) > slack) continue;
+        if ((s3_frame.host_rays.x & 32u) != 0u) s3_ray_glow = texelFetch(sampler2D(host_ray_glow, samplers[0]), at, 0);
+#ifdef SKATE3_NATIVE_CHARACTER
+        return; // (the skater keeps the game's own shadows; what glows lights him too)
+#endif
+        s3_ray = mix(vec3(-1.0), ray.xyz, notEqual(s3_frame.host_rays.xxx & uvec3(1u, 2u, 4u), uvec3(0u)));
+        if ((s3_frame.host_rays.x & 64u) != 0u) s3_ray_flash = ray.x;
+        if ((s3_frame.host_rays.x & 8u) != 0u) s3_ray_bounce = texelFetch(sampler2D(host_ray_bounce, samplers[0]), at, 0);
+        return;
+    }
+}
+// What is not in the pre-pass as it is drawn (the skater's hair, props) takes the mean of the paths round it, of what is no farther than `near` (m) from it
+void s3_ray_bounce_round(float near) {
+    if (!s3_rays || (s3_frame.host_rays.x & 8u) == 0u || pc.camera_position.w != 0.0) return;
+    const float here = 1.0 / gl_FragCoord.w;
+    const ivec2 size = textureSize(sampler2D(host_ray_light, samplers[0]), 0);
+    const float reach = 0.09 * float(size.y) / max(here, 0.3);
+    vec4 sum = vec4(0.0);
+    for (int k = 0; k < 13; ++k) {
+        const float r = reach * sqrt(float(k) / 12.0) * 1.6, a = float(k) * 2.3999632;
+        const ivec2 at = clamp(ivec2(gl_FragCoord.xy + r * vec2(cos(a), sin(a))), ivec2(0), size - 1);
+        if (abs(texelFetch(sampler2D(host_ray_light, samplers[0]), at, 0).w - here) > near) continue;
+        const vec4 t = texelFetch(sampler2D(host_ray_bounce, samplers[0]), at, 0);
+        sum += vec4(t.rgb, 1.0) * t.a;
+    }
+    s3_ray_bounce = sum.a > 0.0 ? vec4(sum.rgb / sum.a, 1.0) : vec4(0.0);
+}
+// How much of the open sky's light comes to a thing that is not the world's (the skater, props), 0.18..1: only a closed place darkens it (its own
+// program has the sun and its shadows).
+float s3_ray_share(float sky_light) {
+    if (!s3_rays || s3_ray_bounce.a <= 0.0) return 1.0;
+    return clamp(2.4 * dot(s3_ray_bounce.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(sky_light, 1e-4), 0.18, 1.0);
+}
 const uint VIEW_LIT = 0u, VIEW_ALBEDO = 1u, VIEW_LIGHTMAP = 2u, VIEW_MATERIAL = 3u, VIEW_DECAL = 4u,
            VIEW_DISTANCE = 5u, // ==== baked reflections ==== the bake's own view (render/reflection_probes.hpp)
            VIEW_BLACK = 6u, VIEW_WHITE = 7u; // ==== render layers ==== one flat colour, the surface's own cut-out and alpha
@@ -516,9 +590,11 @@ vec4 s3_host_cube(vec4 game, vec3 r, float live_weight);
 // Dynamic Lighting supplies the lightmap and the near cascade's attenuation through exposure.
 // The translated program reads a white lightmap (bank word 33) and zero coverage in the blurred cascade.
 bool s3_host_dynamic_lighting = false;
-#define s3_world_csm_grad(image,p,dx,dy) (s3_host_dynamic_lighting ? vec4(0.0) : s3_world_atlas_grad(image,p,dx,dy))
-#define s3_world_csm_lod(image,p,lod) (s3_host_dynamic_lighting ? vec4(0.0) : s3_world_atlas_lod(image,p,lod))
-#define s3_world_csm_tex(image,p,dx,dy) (s3_host_dynamic_lighting ? vec4(0.0) : s3_world_atlas_tex(image,p,dx,dy))
+// (the cascades' answer in the atlas's own terms, as s3_world_s2csm_grad below)
+#define s3_world_ray_csm(taken) (s3_ray_sun() ? vec4(-1e30, 1.0 - s3_ray.x, 0.0, 0.0) : taken)
+#define s3_world_csm_grad(image,p,dx,dy) (s3_host_dynamic_lighting ? vec4(0.0) : s3_world_ray_csm(s3_world_atlas_grad(image,p,dx,dy)))
+#define s3_world_csm_lod(image,p,lod) (s3_host_dynamic_lighting ? vec4(0.0) : s3_world_ray_csm(s3_world_atlas_lod(image,p,lod)))
+#define s3_world_csm_tex(image,p,dx,dy) (s3_host_dynamic_lighting ? vec4(0.0) : s3_world_ray_csm(s3_world_atlas_tex(image,p,dx,dy)))
 uint s3_world_word(uint profile,uint material,int word){if(word==33&&s3_host_dynamic_lighting)return 0u;return world_bank[(material-1u)*96u+uint(word)];} // (profile: the bank texture, whose rows the buffer holds)
 vec4 s3_world_four(uint profile,uint material,int word){return uintBitsToFloat(uvec4(s3_world_word(profile,material,word),s3_world_word(profile,material,word+1),s3_world_word(profile,material,word+2),s3_world_word(profile,material,word+3)));}
 // i_params of dynamicobject_ghostPS: the DMO presentation entity's +0x210 vector, (1, 0, 0, 0) from the ctor 827C0FD0 with x = the
@@ -617,6 +693,7 @@ float s3_world_diffuse_alpha(uint profile, uint material, vec2 xy) {
 // (finest covering cascade by max(|x|,|y|) < 0.99), 28-33 and 51-54
 // (s = saturate(1 - coverage + [blurred depth >= saturate(d - g_CSMBlurBias.x)])).
 float s3_environment_csm(vec3 p) {
+    if (s3_ray_sun()) return s3_ray.x; // ==== ray tracing ====
     const vec4 P = vec4(p, 1.0);
     const float x0 = dot(s3_frame.csm_row0[0], P), y0 = dot(s3_frame.csm_row1, P), d = dot(s3_frame.csm_row2, P);
     const vec2 c1 = vec2(x0, y0) * s3_frame.csm_row0[1].xy + s3_frame.csm_row0[1].zw;
@@ -942,6 +1019,7 @@ vec3 host_lamp_light(vec3 n, vec3 p, float strength, bool world_receiver, out ve
             shadow += host_lamp_colour(i, lamp_base) * (facing * reach * occlusion);
         }
     const float exposure = 15.0 * strength * s3_frame.host_lamp_params.z;
+    if (world_receiver && s3_ray_lamps()) sum *= s3_ray.y, shadow = vec3(0.0); // ==== ray tracing ==== (the skater's shadow is in it)
     blocked = shadow * shadow_range * exposure;
     return sum * exposure;
 }
@@ -1778,7 +1856,8 @@ vec3 host_dynamic_light(vec3 n, vec3 p, float baked) {
     const float crease = host_sun_lit_material ? smoothstep(0.0, 0.35, baked / 0.12) : 1.0;
     // the HDRI's sun points elsewhere than the baked one: its shadow is the world-shadow map's (1), or none with dynamic shadows off (2)
     const float rule = host_sun_lit_material && s3_frame.host_light.y == 0.0 ? s3_frame.host_light.w : s3_frame.host_light.y;
-    const float shadow = rule == 1.0 ? (ndl > 0.0 ? host_world_shadow(p, n) : 0.0)
+    const float shadow = s3_ray_sun_whole() ? s3_ray.x // ==== ray tracing ====
+                       : rule == 1.0 ? (ndl > 0.0 ? host_world_shadow(p, n) : 0.0)
                        : rule == 2.0 ? 1.0
                        : clamp((baked - 0.12) / max(0.33 * ndl, 0.02), 0.0, 1.0);
     if (s3_frame.host_sky.x != 0.0 && s3_frame.host_sky.w > 0.0) {
@@ -1793,14 +1872,21 @@ vec3 host_dynamic_light(vec3 n, vec3 p, float baked) {
         vec3 direct = host_source_colour(sun, s3_frame.host_sun_temperature) * (ndl * shadow * crease);
         const vec3 sky_fill = host_scene_refinements() ? vec3(0.005, 0.007, 0.010) * host_night() : vec3(0.0);
         vec3 indirect = (sky + sky_fill) * occlusion;
+        if (s3_rays) indirect *= s3_ray_open(); // ==== ray tracing ====
         host_weather_overcast(direct, indirect);
+        if (s3_rays && s3_ray_bounce.a > 0.0) { // ==== ray tracing ==== (the night's own fill in the colour of the light there is: a tunnel's, not the sky's)
+            const float found = dot(s3_ray_bounce.rgb, vec3(0.2126, 0.7152, 0.0722));
+            indirect = s3_ray_bounce.rgb + occlusion * mix(sky_fill, dot(sky_fill, vec3(0.2126, 0.7152, 0.0722)) * s3_ray_bounce.rgb / max(found, 1e-5), 0.7 * clamp(found * 400.0, 0.0, 1.0));
+        }
         host_sun_share = dot(direct, vec3(0.2126, 0.7152, 0.0722)) / max(dot(direct + indirect, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
         return direct + indirect;
     }
     const vec3 ambient = mix(vec3(0.62, 0.56, 0.48), vec3(0.95, 1.0, 1.1), n.y * 0.5 + 0.5);
     vec3 direct = host_source_colour(vec3(1.0, 0.95, 0.86), s3_frame.host_sun_temperature) * (0.45 * ndl * shadow * crease);
     vec3 indirect = ambient * (0.16 * occlusion);
+    if (s3_rays) indirect *= s3_ray_open(); // ==== ray tracing ====
     host_weather_overcast(direct, indirect);
+    if (s3_rays && s3_ray_bounce.a > 0.0) indirect = s3_ray_bounce.rgb; // ==== ray tracing ====
     host_sun_share = dot(direct, vec3(0.2126, 0.7152, 0.0722)) / max(dot(direct + indirect, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
     return direct + indirect;
 }
@@ -1864,7 +1950,11 @@ vec3 host_probe_lit(vec3 hit, vec3 from_probe, float layer, float lod) {
     vec3 light;
     if (s3_on(OFF_DYNAMIC) && s3_frame.host_light.x != 0.0) {
         const float keep = host_sun_share; // (host_dynamic_light sets it for the pixel being drawn)
+        const vec3 own_ray = s3_ray; // ==== ray tracing ==== (that pixel's, not the point's it reflects)
+        const vec4 own_bounce = s3_ray_bounce;
+        if (s3_rays) s3_ray = vec3(-1.0), s3_ray_bounce = vec4(0.0);
         light = host_dynamic_light(facing, hit, baked) / max(baked, 0.02);
+        if (s3_rays) s3_ray = own_ray, s3_ray_bounce = own_bounce;
         host_sun_share = keep;
     } else {
         const float occlusion = clamp(baked / 0.12, 0.15, 1.0);
@@ -1895,6 +1985,7 @@ float host_probe_reach(vec3 p) { return 1.0 - smoothstep(45.0, 70.0, distance(p,
 vec3 s3_probe_kept_r = vec3(0.0), s3_probe_kept_hit, s3_probe_kept_from;
 float s3_probe_kept_layer, s3_probe_kept_cover = -1.0;
 vec4 s3_host_cube(vec4 game, vec3 r, float live_weight) {
+    if (s3_rays && s3_ray_mirror.a > 0.0) return vec4(s3_ray_mirror.rgb, 1.0) * (s3_host_live_reflect ? live_weight : 1.0); // ==== ray tracing ====
     if (!s3_host_live_reflect && !s3_host_baked_reflect) return game;
     r = normalize(r);
     const bool probes = s3_on(OFF_PROBES) && s3_frame.host_probe_grid.w != 0.0;
@@ -2288,6 +2379,7 @@ void main() {
     // Industrial harbour) and show twice in the reflection.
     if (m3.x == 32u && s3_frame.host_reflect.w > 0.0 && (s3_frame.host_water.x & 1u) != 0u && s3_lit_view) discard;
 #endif
+    s3_read_rays(); // ==== ray tracing ====
     const bool sky_pixel = s3_class_has(S3_CLASS_NO_SKY) && (m2.w & 128u) != 0u;
     vec3 sky_view = vec3(0.0);
     if (sky_pixel && s3_lit_view) {
@@ -2663,7 +2755,8 @@ void main() {
     // Any lamp's light here: 1 while lamps are sent (vk_renderer.cpp sends the street lamps while they are lit, a custom map's day
     // lights always); each lamp's own level is in host_lamp_reach (host_lamp_level), so the lamp loops below take 1 as their strength.
     const float host_lamps_lit = s3_on(OFF_LAMPS) && s3_lit_view && s3_frame.host_lamp_params.x > 0.0 ? 1.0 : 0.0;
-    const bool host_neon_on = s3_on(OFF_LAMPS) && s3_lit_view && s3_frame.host_neon_params.x > 0.0; // Neon Indicators' light
+    const bool host_glow_on = s3_rays && s3_ray_glow.a > 0.0 && s3_lit_view; // ==== ray tracing ==== (it has the arrows' light in it)
+    const bool host_neon_on = s3_on(OFF_LAMPS) && s3_lit_view && s3_frame.host_neon_params.x > 0.0 && !host_glow_on; // Neon Indicators' light
     float weather_light = -1.0; // ==== weather ==== the live light level (snow's light), set by the block below
     if (host_dynamic) {
         vec3 hn = dot(world_normal, world_normal) > 1e-8 ? normalize(world_normal) : vec3(0.0, 1.0, 0.0);
@@ -2725,10 +2818,12 @@ void main() {
         if (host_lamps_lit > 0.0)
             light += host_lamp_light(hn, world_position, host_lamps_lit, true, blocked_lamps);
         if (host_neon_on) light += host_neon_light(hn, world_position);
+        if (host_glow_on) light += s3_ray_glow.rgb; // ==== ray tracing ====
         const float level = max(dot(light, luma), 1e-4);
         host_light_tint = sqrt(clamp(light / level, vec3(0.5), vec3(1.6)));
         // Each shadow only blocks its own light. Apply both in linear luminance so the shadow cannot add a colour cast.
-        const float s = s3_frame.flags.x == 0u ? 1.0 : city_piece > 0.0 ? s3_piece_csm(world_position, hn) : s3_environment_csm(world_position);
+        const float s = s3_frame.flags.x == 0u || s3_ray_sun_whole() ? 1.0 // (the rays' shadow, everybody's, is in the light)
+                      : city_piece > 0.0 ? s3_piece_csm(world_position, hn) : s3_environment_csm(world_position);
         host_detail_spec *= s;
         // ==== skate 1 / skate 2 worlds ==== the live light comes back in the game's own scale (/ host_foreign_baked_scale): these worlds
         // draw at world exposure 1 (debug_viewer.cpp WORLD_EXPOSURE) with lightmaps 1.5..3 x as bright as Skate 3's, where Skate 3's own
@@ -3476,6 +3571,10 @@ void main() {
             host_lamp_highlight *= exposure * uintBitsToFloat(pc.extra.z);
         }
     }
+    if (host_glow_on && !host_dynamic && !host_emissive_material && (m2.w & 128u) == 0u && dot(world_normal, world_normal) > 1e-8) // ==== ray tracing ====
+        host_lamp_share += s3_ray_glow.rgb / host_full_light(gl_FrontFacing ? normalize(world_normal) : -normalize(world_normal), dynamic_sun, world_receiver);
+    // ==== ray tracing ==== where the light is the lightmap's, the share the rays find open (Dynamic Lighting: the sky's light alone, above)
+    if (s3_rays && world_receiver && !host_dynamic && !host_emissive_material && s3_lit_view) colour *= sqrt(s3_ray_open());
     const vec3 deck_base = colour;
     // The existing board-space frame follows flips and carried poses. Treat only
     // the grip-facing surface as matte tape, independent of its world orientation.
@@ -3496,6 +3595,18 @@ void main() {
         matte_grip = smoothstep(0.30, 0.65, facing) * (1.0 - smoothstep(0.10, 0.25, pigment));
     }
     bool host_lamp_done = false; // the Street Lamps' light went in with the sky tint
+    float ray_share = 1.0; // ==== ray tracing ==== (in host_dynamic_light's units: its sky light on level ground)
+    if (s3_rays && !world_receiver && !host_emissive_material && s3_lit_view) {
+#ifdef SKATE3_NATIVE_CHARACTER
+        if (!(s3_on(OFF_WEATHER) && s3_on(OFF_WEATHER_SNOW))) s3_ray_bounce_round(0.5); // (nobody is in the pre-pass while snow lies)
+#else
+        s3_ray_bounce_round(1.5); // (props are never in it: by what stands round them)
+#endif
+        vec3 open = vec3(0.16), none = vec3(0.0);
+        if (s3_frame.host_sky.x != 0.0 && s3_frame.host_sky.w > 0.0) open = host_sky_irradiance(vec3(0.0, 1.0, 0.0)) / s3_frame.host_sky_sh[0].w * s3_frame.host_sky_sun.w * (0.16 / (3.14159265 * 0.35));
+        host_weather_overcast(none, open);
+        ray_share = s3_ray_share(dot(open, vec3(0.2126, 0.7152, 0.0722)));
+    }
     if (s3_on(OFF_SKY) && s3_frame.host_sky.x != 0.0 && s3_lit_view) { // HOST mod: the custom HDRI sky (render/host_sky.hpp)
         if (sky_pixel) {
             // Below the horizon the HDRI is not shown (many skies, the "puresky" ones, have a flat dark band there that read as a hard
@@ -3525,16 +3636,16 @@ void main() {
                 const float neutral = dot(sky_energy, vec3(0.2126, 0.7152, 0.0722));
                 // the deck takes the lamps' warm light like the rest of the skater (it was left out, so under a warm lamp the
                 // board kept only the night sky's blue)
-                colour = tone_out(host_tone_in(colour) * (mix(sky_energy, vec3(neutral), matte_grip) + host_lamp_share));
+                colour = tone_out(host_tone_in(colour) * (mix(sky_energy, vec3(neutral), matte_grip) * ray_share + host_lamp_share));
             }
-            else colour = tone_out(host_tone_in(colour) * (t * t * mix(1.0, 2.5, host_night()) + host_lamp_share));
+            else colour = tone_out(host_tone_in(colour) * (t * t * (mix(1.0, 2.5, host_night()) * ray_share) + host_lamp_share));
             host_lamp_done = true;
         }
     }
     // Street Lamps where the sky tint above did not run (no custom sky, or Sky Lighting off), outside Dynamic Lighting
-    if ((host_lamps_lit > 0.0 || host_neon_on) && !host_lamp_done) {
+    if ((host_lamps_lit > 0.0 || host_neon_on || host_glow_on || ray_share < 1.0) && !host_lamp_done) {
         if (world_receiver) colour *= sqrt(1.0 + host_lamp_share);
-        else colour = tone_out(host_tone_in(colour) * (1.0 + host_lamp_share));
+        else colour = tone_out(host_tone_in(colour) * (ray_share + host_lamp_share));
     }
     // PROVISIONAL CE: lift the printed wood with a uniform diffuse gain.
     // Per-channel boosts through the tone curve push saturated ink towards white.
@@ -3579,7 +3690,7 @@ void main() {
     }
     if (s3_on(OFF_GLOW) && s3_lit_view && s3_frame.host_glow_params.x > 0.0 && !host_emissive_material) // custom maps: the emissive objects' glow
         colour += host_emissive_halo(world_position, host_lamps_on);
-    if (s3_on(OFF_GLOW) && s3_lit_view && s3_frame.host_glow_params.y > 0.0 && (m2.w & 128u) == 0u &&
+    if (s3_on(OFF_GLOW) && s3_lit_view && s3_frame.host_glow_params.y > 0.0 && (m2.w & 128u) == 0u && !host_glow_on && // (==== ray tracing ==== the rays' has the signs)
         dot(world_normal,world_normal) > 1e-8) {
         const vec3 normal = normalize(gl_FrontFacing ? world_normal : -world_normal);
         const vec3 light = host_sign_light(world_position,normal,world_receiver);
@@ -3761,7 +3872,10 @@ void main() {
                     const float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(rn, to_camera), 0.0, 1.0), 5.0);
                     // (shinier than water's own Fresnel alone at a skater's viewing angles: the user's wet floor is to read as shiny, a
                     // little less so since 2026-12-05: "make the rain a little less shiny")
-                    const float strength = film * mix(0.12 + 0.45 * fresnel, mix(0.32, 0.85, fresnel), puddle);
+                    float strength = film * mix(0.12 + 0.45 * fresnel, mix(0.32, 0.85, fresnel), puddle);
+                    // ==== ray tracing ==== all of the street stands in the water then, not what the screen has of it: nearer to water's own strength
+                    // (user, 2026-12-29: "the reflections are too strong")
+                    if (s3_rays && (s3_frame.host_rays.x & 16u) != 0u) strength = film * mix(0.07 + 0.42 * fresnel, 0.16 + 0.7 * fresnel, puddle);
                     if (strength > 0.03) {
                         float found = 0.0;
                         vec3 seen = vec3(0.0);
@@ -3798,6 +3912,20 @@ void main() {
                                 away = s3_host_live_reflect ? textureLod(samplerCube(host_reflect_map, samplers[2]), r, 1.0 + 3.0 * (1.0 - puddle)).rgb
                                                             : host_weather_clouds(s3_frame.host_weather_fog.rgb, r);
                             if (baked) away = mix(away, probe.rgb, probe.a);
+                            // ==== ray tracing ==== what the rays found there instead (the picture itself first, it has everything in it): moved with the water's
+                            // rings, softer on damp ground than in a puddle
+                            if (s3_rays && (s3_frame.host_rays.x & 16u) != 0u && pc.camera_position.w == 0.0) {
+                                const ivec2 size = textureSize(sampler2D(host_ray_mirror, samplers[0]), 0);
+                                const float here = 1.0 / gl_FragCoord.w, soft = 5.0 * (1.0 - puddle);
+                                const vec2 moved = gl_FragCoord.xy + clamp((rn.xz - wn.xz) * float(size.y) * 0.4, vec2(-40.0), vec2(40.0));
+                                vec4 mirror = vec4(0.0);
+                                for (int k = 0; k < 4; ++k) {
+                                    const vec2 at = moved + soft * vec2(k == 0 ? 1.0 : k == 1 ? -1.0 : 0.3, k == 2 ? 1.0 : k == 3 ? -1.0 : 0.3);
+                                    const vec4 t = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(ivec2(at), ivec2(0), size - 1), 0);
+                                    if (t.a > 0.0 && abs(t.a - here) < 0.15 * here + 0.3) mirror += vec4(t.rgb, 1.0);
+                                }
+                                if (mirror.a > 0.0) away = mix(away, mirror.rgb / mirror.a, mirror.a * 0.25);
+                            }
                         }
                         lin = mix(lin, host_tone_in(mix(away, seen, found)), clamp(strength, 0.0, 1.0));
                     }
@@ -3852,6 +3980,7 @@ void main() {
                     // still shows; the frame and user exposures as the world takes them. A baked pixel also takes the custom sky's tint
                     // and the street lamps as the world receivers do above (colour *= sqrt(t^2 + lamps)); a live one its light's tint.
                     float light = level >= 0.0 ? level : 0.3;
+                    if (s3_rays && !host_dynamic) light *= s3_ray_open(); // ==== ray tracing ==== (the live light has it)
                     if (depth > 0.004) { // the layer's own relief: a groove's walls lit by their facing, its floor in their shade
                         vec3 sun = s3_frame.host_sun.xyz;
                         if (sun.y < 0.0) sun = -sun;
@@ -3896,7 +4025,8 @@ void main() {
             const bool own_light = !world_receiver || (m.y == 0u && !host_dynamic && !host_emissive_material && city_piece == 0.0); // (==== city layer ==== has it in its light)
             const float character_light = own_light ? mix(1.0, s3_frame.host_weather_light.z, s3_frame.host_weather.y) : 1.0;
             if (flash > 0.0 || character_light != 1.0) {
-                const float facing = 0.3 + 0.7 * max(dot(wn, s3_frame.host_weather_flash.xyz), 0.0);
+                float facing = 0.3 + 0.7 * max(dot(wn, s3_frame.host_weather_flash.xyz), 0.0);
+                if (s3_rays) facing = 0.3 + (facing - 0.3) * s3_ray_flash; // ==== ray tracing ==== (the clouds' share has no shadow)
                 const float lit = flash * 3.2 * facing * (ground ? mix(0.4, 1.0, open) : 1.0);
                 colour = tone_out(host_tone_in(colour) * (character_light + lit) + vec3(0.8, 0.85, 1.0) * (0.012 * lit));
             }
@@ -3922,6 +4052,7 @@ void main() {
         colour = card_light;
         alpha = 0.0;
     }
+    if (s3_rays && (s3_frame.host_rays.x & 256u) != 0u && s3_ray_mirror.a > 0.0) { out_colour = vec4(s3_ray_mirror.rgb, 1.0); return; } // ==== ray tracing ==== (SKATE3_RAYS 256: ray_mirror.frag)
     if (s3_on(OFF_ATMOSPHERE) && s3_lit_view) { // HOST mod Atmosphere: light bloom, then fog (the fog veils it)
         const vec3 view = sky_pixel ? sky_view : world_position - s3_eye;
         if (s3_frame.host_atmos.z > 0.0 && host_lamps_on > 0.0 && !glow_card) // (a card is added: the halo is behind it already)

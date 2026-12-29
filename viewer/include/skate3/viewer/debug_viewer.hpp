@@ -504,6 +504,7 @@ public:
     void set_static_pieces(std::vector<assets::SkateVertex> vertices, std::vector<std::uint32_t> indices, std::vector<render::DecorationPart> parts);
     // ==== christmas ==== this frame's bulb cards: world-space triangles with UI textures, drawn with the ribbons (after them). Swapped:
     // the caller gets the previous frame's buffers back to fill again (thousands of cards a frame, no new allocation).
+    void set_decoration_lights(std::span<const render::DecorationLight> lights); // ==== ray tracing ==== (render::VulkanRenderer's)
     void set_decoration_cards(std::vector<render::RibbonVertex>& vertices, std::vector<render::RibbonBatch>& batches);
     // skate.Park palette (DebugViewerOptions::park_palette): a model's geometry (model space, its own material ids) and the visual
     // map material id its first material got (a vertex's material = base + its own material id). nullptr / nullopt when absent.

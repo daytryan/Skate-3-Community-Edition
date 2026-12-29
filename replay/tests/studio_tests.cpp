@@ -426,7 +426,7 @@ void graphics() {
     // once it is saved again; an edit that has them keeps every one
     CHECK(!back.graphics.settings.more && json::write(project_json(p)).find("\"more\"") == std::string::npos);
     {
-        OverhaulExtras x{true, .6f, .5f, .4f, 1.5f, 20.f, .3f, 3, .4f, 1.8f, true, 1, 25.f, .9f, 8.f, true, false, false, 1, false, false, false, false, false, false};
+        OverhaulExtras x{true, .6f, .5f, .4f, 1.5f, 20.f, .3f, 3, .4f, 1.8f, true, false, true, false, true, false, 2, true, 1, 25.f, .9f, 8.f, true, false, false, 1, false, false, false, false, false, false};
         auto newer = p;
         newer.graphics.settings.more = x;
         CHECK(project_from_json(json::parse(json::write(project_json(newer)))).graphics == newer.graphics);

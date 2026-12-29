@@ -7460,11 +7460,30 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             christmas_card_groups.clear();
             const auto base = viewer.decoration_material_base();
             if (!christmas_decor || !base) return;
-            if (!world) { viewer.set_decorations({}, {}, {}); std::cout << "CHRISTMAS decorations: none in this world\n"; return; }
+            if (!world) { viewer.set_decorations({}, {}, {}); viewer.set_decoration_lights({}); std::cout << "CHRISTMAS decorations: none in this world\n"; return; }
             const auto began = std::chrono::steady_clock::now();
             auto g = viewer::christmas_pack::geometry(*christmas_decor, *world, *base, viewer.decoration_tree_material());
             viewer.set_decorations(g.vertices, g.indices, g.parts);
             christmas_cards = std::move(g.cards);
+            { // ==== ray tracing ==== the fairy lights' own light, six neighbours on a wire (or a tree) as one. HOST: how much a bulb gives.
+                constexpr float kBulbLight = .010f;
+                std::vector<skate3::render::DecorationLight> lights;
+                std::size_t together = 0;
+                for (std::size_t k = 0; k < christmas_cards.size(); ++k) {
+                    const auto& c = christmas_cards[k];
+                    const auto far_from = [&](const skate3::render::DecorationLight& l) {
+                        const float n = 1.f / static_cast<float>(together);
+                        return std::hypot(c.at[0] - l.at[0] * n, c.at[1] - l.at[1] * n, c.at[2] - l.at[2] * n) > 1.5f;
+                    };
+                    if (!together || together == 6 || far_from(lights.back())) { lights.push_back({}); together = 0; }
+                    auto& l = lights.back();
+                    for (std::size_t a = 0; a < 3; ++a) l.at[a] += c.at[a], l.colour[a] += c.colour[a] * c.colour[a]; // (sums until the last)
+                    l.light += kBulbLight;
+                    ++together;
+                }
+                for (auto& l : lights) for (std::size_t a = 0; a < 3; ++a) l.at[a] *= kBulbLight / l.light;
+                viewer.set_decoration_lights(lights);
+            }
             constexpr std::size_t kCardGroup = 64;
             for (std::size_t first = 0; first < christmas_cards.size(); first += kCardGroup) {
                 ChristmasCardGroup group;
