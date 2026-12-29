@@ -84,7 +84,8 @@ std::vector<CullRun> cull_runs(const VisualMapData& data, std::uint32_t first, s
 
 // HOST (user 2026-12-29: "make clothing not do backface culling"): what a skater wears is drawn from both sides, so a hem, a cuff or a skirt
 // shows its inside; the game culls it (research/CULLING.md). `slot`: a CAS slot's name, or an extra one's ("Belt_1"). Not the body, the skin a
-// shaped top leaves bare ("OuterTorsoSkin"), the board, nor the glasses: blended unsorted, their lenses would be laid over themselves.
+// shaped top leaves bare ("OuterTorsoSkin"), the board, nor the glasses: blended unsorted, their lenses would be laid over themselves. Nor a cloth
+// with an inside of its own (closed_shell): its layers cross where it is simulated, and the inner one's back showed on the outside.
 static bool both_sides(std::string_view slot) {
     static constexpr std::string_view worn[] = {"OuterTorso", "InnerTorso", "Pants", "Underwear", "Feet", "Sock", "Hat", "Belt", "WristItem",
                                                 "Equipment", "Accessory", "Jewellery"};
@@ -129,7 +130,7 @@ void append_skater(VisualMapData& out, const assets::SkaterModel& skater, std::u
         // ("Retail_<slot>": living-world pedestrians and vehicles) stay unculled: their recipe material -> collection mapping is
         // not recovered (the pedestrians' livingworld_stamp effect is unculled in TU3). What he wears: both_sides() above.
         if (!source.hair_passes && source.name.starts_with("Retail_") && source.name.find("Hair") == std::string::npos &&
-            !both_sides(std::string_view(source.name).substr(7)))
+            (source.closed_shell || !both_sides(std::string_view(source.name).substr(7))))
             material.flags |= visual_material_flags::culls_back;
         out.materials[material_base + static_cast<std::uint32_t>(i) + 1] = material;
     }

@@ -28,6 +28,7 @@ struct SkaterMaterial {
     // PBR strip (its emissive map, relative to its own id). Set by attach_material_maps from map kinds 11..15.
     bool host_pbr = false;
     bool mirrored_frame = false; // ==== mirrored world ==== mirror_model turned the part over: its N is -cross(T, B)
+    bool closed_shell = false; // HOST: its cloth has an inside of its own, close behind the outside (attach_material_maps): drawn one-sided
 };
 
 // Local renderer bundle produced from owned assets/GLB. It preserves geometry,

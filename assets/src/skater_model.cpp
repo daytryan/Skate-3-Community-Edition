@@ -278,7 +278,39 @@ bool patch_material_map_words(SkateTexture& t, const std::vector<std::pair<std::
 template <class Maps> static void attach_maps(SkaterModel& model, Maps& maps);
 void attach_material_maps(SkaterModel& model, const std::vector<MaterialMap>& maps) { attach_maps(model, maps); }
 void take_material_maps(SkaterModel& model, std::vector<MaterialMap>& maps) { attach_maps(model, maps); }
+// SkaterMaterial::closed_shell of each material: of up to 32 of its triangles, spread over it, two thirds have one turned the other way within 5 mm.
+static void find_closed_shells(SkaterModel& model) {
+    using V3 = std::array<float, 3>;
+    struct Face { V3 middle, normal; };
+    std::vector<std::vector<Face>> faces(model.materials.size());
+    for (std::size_t t = 0; t + 2 < model.indices.size(); t += 3) {
+        const auto &a = model.vertices[model.indices[t]], &b = model.vertices[model.indices[t + 1]], &c = model.vertices[model.indices[t + 2]];
+        if (!a.material || a.material > faces.size()) continue;
+        V3 e, f;
+        Face face;
+        for (std::size_t k = 0; k < 3; ++k) {
+            e[k] = b.position[k] - a.position[k];
+            f[k] = c.position[k] - a.position[k];
+            face.middle[k] = (a.position[k] + b.position[k] + c.position[k]) / 3.f;
+        }
+        face.normal = {e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]};
+        const float length = std::hypot(face.normal[0], face.normal[1], face.normal[2]);
+        if (!(length > 0.f)) continue;
+        for (auto& n : face.normal) n /= length;
+        faces[a.material - 1].push_back(face);
+    }
+    const auto apart = [](const V3& a, const V3& b) { const float x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return x * x + y * y + z * z; };
+    const auto dot = [](const V3& a, const V3& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+    for (std::size_t m = 0; m < faces.size(); ++m) {
+        const auto& own = faces[m];
+        std::size_t tried = 0, turned = 0;
+        for (std::size_t i = 0; i < own.size(); i += own.size() / 32 + 1, ++tried)
+            turned += std::any_of(own.begin(), own.end(), [&](const Face& o) { return apart(o.middle, own[i].middle) < .005f * .005f && dot(o.normal, own[i].normal) < -.8f; });
+        model.materials[m].closed_shell = 3 * turned > 2 * tried;
+    }
+}
 template <class Maps> static void attach_maps(SkaterModel& model, Maps& maps) { // Maps: const (copies) or not (moves) std::vector<MaterialMap>
+    find_closed_shells(model);
     for (auto& material : model.materials) {
         material.dynamic_lit = true;
         std::array<std::uint32_t,6> native_textures{material.albedo,0,0,0,0,0};

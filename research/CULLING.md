@@ -119,6 +119,8 @@ is TU3's sort-key draw order, which is not reproduced (open).
   top leaves bare (`OuterTorsoSkin`), the board, beard and piercings, glasses (blended unsorted: their lenses would be laid over
   themselves) and full custom characters. An inside face is lit with its normal, tangent and bitangent turned round (map.frag, the
   native programs' inputs); the other character paths turned theirs already. The shadow maps are as before.
+  A cloth with an inside of its own (`closed_shell`, assets/src/skater_model.cpp: two thirds of its faces have one turned the other way
+  within 5 mm) stays one-sided: its layers cross where it is simulated, and the inner one's back showed on the outside (a pack's skirt).
   An inside closer than 35 cm to the camera is left out (map.frag): there the camera is in the cap or the shirt itself (the Advanced
   Editor's Head Cam sits in the head, and nothing hides the skater near a camera) and has to look out of it. The characters' depth
   pre-pass has outsides only for that.

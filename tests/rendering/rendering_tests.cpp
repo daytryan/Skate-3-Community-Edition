@@ -1555,6 +1555,20 @@ void test_tu3_cull_state() {
     require(culls(1) && !culls(2) && culls(3), "Map materials take TU3's cull state");
     require(culls(4) && !culls(5) && !culls(6) && culls(7), "CAS and board materials cull; hair and living-world bundles do not");
     require(!culls(8) && !culls(9) && culls(10) && culls(11), "What a skater wears is drawn from both sides; bare skin and glasses are not");
+    assets::SkaterModel shells; // a single sheet, then one with an inside of its own 1 mm behind
+    for (const char* name : {"Retail_OuterTorso", "Retail_Pants"}) shells.materials.push_back({name, 0, 0, .5f});
+    for (const auto& [material, z] : {std::pair{1u, 0.f}, std::pair{2u, 0.f}, std::pair{2u, -.001f}})
+        for (const auto& [x, y] : {std::pair{0.f, 0.f}, std::pair{.02f, 0.f}, std::pair{0.f, .02f}}) {
+            assets::SkateVertex vertex{};
+            vertex.position[0] = x; vertex.position[1] = y; vertex.position[2] = z;
+            vertex.material = material;
+            shells.vertices.push_back(vertex);
+        }
+    shells.indices = {0, 1, 2, 3, 4, 5, 6, 8, 7};
+    assets::attach_material_maps(shells, {});
+    const auto layers = build_visual_map(map, &shells);
+    require(!(layers.materials[4].flags & visual_material_flags::culls_back) && (layers.materials[5].flags & visual_material_flags::culls_back),
+            "A cloth with an inside of its own is drawn from its outside alone");
     require(std::vector<std::uint32_t>(data.opaque_indices.begin(), data.opaque_indices.begin() + data.map_opaque_count) ==
                 std::vector<std::uint32_t>{0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14, 6, 7, 8},
             "Map opaque triangles: culled first, then two-sided, each in source order");
