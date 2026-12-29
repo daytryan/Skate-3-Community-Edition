@@ -132,6 +132,44 @@ void test_help_mods() {
     require(model.num_options(0) == 1, "a column that has On Screen Help keeps one");
 }
 
+// ==== close game ==== Options > Close Game: right under Check for Updates (TU3's SignIn row) in every mode that has it, and what it asks
+void test_close_game_row() {
+    CrossbarTables tables;
+    tables.categories = {{"Multiplayer", "##Online", "multiplayer"}, {"Options", "##Options", "options"}, {"SinglePlayer", "##Main", "singleplayer"}};
+    for (const char* name : {"GameSettings", "MusicPlayer", "Extras", "SignIn", "RestartChallenge", "PlayerList", "QuitSession"})
+        tables.items.push_back({name, std::string("##") + name, "settings", "##", -1});
+    tables.items.push_back({"ExitPartyPlay", "##Exit Party Play", "quit", "##", -1});
+    const CrossbarTab options{"Options", {"GameSettings", "MusicPlayer", "Extras", "SignIn"}};
+    tables.modes.push_back({"Career", "##Career", 8, {options}});
+    tables.modes.push_back({"#Party Play", "##Party Play", 3, {{"SinglePlayer", {"RestartChallenge", "ExitPartyPlay"}}, {"Options", {"GameSettings", "SignIn"}}}});
+    tables.modes.push_back({"ONLINE_FREESKATE", "##Online Freeskate", 8, {{"Multiplayer", {"PlayerList", "QuitSession"}}, options}, 0, {{"PlayerList", "QuitSession"}}});
+    tables.modes.push_back({"SKATE_CHALLENGE", "##Skate Challenge", 3, {{"Options", {"GameSettings", "MusicPlayer"}}}});
+    for (const bool mods : {false, true})
+        for (const auto& mode : tables.modes) {
+            CrossbarMenuModel model(tables, nullptr, mode.key);
+            model.facts.mods_available = mods;
+            int found = 0;
+            for (int tab = 0; tab < model.num_menus(); ++tab)
+                for (int row = 0; row < model.num_options(tab); ++row) {
+                    if (model.option_item(row, tab)->name != "CloseGame") continue;
+                    ++found;
+                    require(row > 0 && model.option_item(row - 1, tab)->name == "SignIn" && model.option_name(row - 1, tab) == u"Check for Updates",
+                            "Close Game is right under Check for Updates");
+                    require(row == model.num_options(tab) - 1 && row < 8, "Close Game is the column's last row, within the eight the movie draws");
+                    require(model.option_name(row, tab) == u"Close Game" && model.option_item(row, tab)->icon == "quit" && model.item_enabled(row, tab),
+                            "the row reads Close Game, has the quit icon and can be picked");
+                }
+            require(found == (mode.key == "SKATE_CHALLENGE" ? 0 : 1), "one Close Game row where there is a Check for Updates row, none elsewhere");
+        }
+    CrossbarMenuModel model(tables, nullptr, "Career");
+    model.move_option(-1);
+    require(model.current_item()->name == "CloseGame" && model.sub_option_kind() < 0 && model.option_helper_description() == u"Save your progress and close the game",
+            "up from the first row is Close Game, and its line says that it saves");
+    require(model.close_game_question() == "#Are you sure you want to close the game?", "in free skate the question is the question alone");
+    require(CrossbarMenuModel(tables, nullptr, "#Party Play").close_game_question().ends_with(" The Party Play game ends."), "in Party Play too");
+    require(CrossbarMenuModel(tables, nullptr, "ONLINE_FREESKATE").close_game_question().ends_with(" You will leave the online session."), "and online");
+}
+
 void test_retail_flow() {
     const std::filesystem::path ui = SKATE3_RETAIL_UI_DIR, image = SKATE3_TU3_IMAGE;
     const auto authored = ui / "authored";
@@ -333,6 +371,14 @@ void test_retail_flow() {
             require(party==rows.end()?t==0&&rows.back()=="PBs":party+1!=rows.end()&&*(party+1)=="PBs","offline: PBs under Party Play (else last in the first column)");
             require(rows.size()<=8,"offline: the PBs column fits the movie's eight rows");
             std::cout<<"crossbar "<<key<<": PBs in column "<<t<<" of "<<rows.size()<<" rows\n";
+        }
+        // ==== close game ==== every pause menu the port opens: Check for Updates, then Close Game as the last of at most eight rows
+        for(const char* key:{"Career","CareerPark","FreePlay","FreePlayPark","#Party Play","ONLINE_FREESKATE","ONLINE_CHALLENGE"})if(tables.mode(key)){
+            CrossbarMenuModel m(tables,loc.get(),key);m.facts.mods_available=true;
+            const int t=tab_with(m,"CloseGame");
+            require(t>=0,"every pause menu has a Close Game row");
+            const auto rows=rows_of(m,t);
+            require(rows.size()>=2&&rows.size()<=8&&rows.back()=="CloseGame"&&rows[rows.size()-2]=="SignIn","Close Game is the last row, right under Check for Updates");
         }
     }
     CrossbarScreen park_screen({core,nullptr},park_model);PauseFrontEnd park_fe(park_screen,nullptr);
@@ -602,6 +648,16 @@ void test_challenge_map_flow() {
     fe.toggle();
     require(!map_model.sub_listing&&map_model.items.size()==1&&map_model.items[0].text==u"District"&&map_model.selected==0&&map_model.stuff_title.empty(),
             "Start inside a list leaves the model on its top list");
+    // ==== close game ==== left from Main is Options, up from its first row Close Game: A asks first, so the crossbar stays up under the host's popup
+    run(2.0);
+    fe.toggle();
+    run(2.0);
+    fe.input(FeInput::left);
+    fe.input(FeInput::up);
+    run(1.0);
+    require(crossbar.selected_item() && crossbar.selected_item()->name == "CloseGame", "Options > Close Game");
+    fe.input(FeInput::select);
+    require(fe.online_action() == "CloseGame" && fe.in_crossbar() && !crossbar.closing(), "A on Close Game leaves the crossbar up and gives the host the action");
 }
 } // namespace
 
@@ -619,6 +675,7 @@ unsigned run_crossbar_tests() {
     test_colour_and_format();
     test_fe_blur();
     test_help_mods();
+    test_close_game_row();
     test_retail_flow();
     test_save_icon();
     test_challenge_map_flow();
