@@ -32,6 +32,7 @@ struct OverhaulExtras {
     bool water_shader = true, water_ocean = true;
     int water_reflection_detail = 2; // 0 low .. 3 ultra
     bool water_fine_waves = true, water_shore_foam = true, water_caustics = true, water_glitter = true, water_whitecaps = true, water_crest_light = true;
+    float picture_bloom = 0.f;       // ==== picture bloom ==== the Bloom of the whole picture: 0 off .. 2 (light_bloom below: the lamps' halos)
     bool operator==(const OverhaulExtras&) const = default;
 };
 

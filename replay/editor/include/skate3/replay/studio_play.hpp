@@ -43,6 +43,7 @@ inline assets::HostGraphics host_graphics_for(const studio::Graphics& g, assets:
         h.surface_detail = retail.surface_detail; h.ambient_occlusion = retail.ambient_occlusion;
         h.fog = retail.fog; h.light_bloom = retail.light_bloom; h.fog_look = retail.fog_look; h.dof = retail.dof; h.sun_rays = retail.sun_rays; h.god_rays = retail.god_rays;
         h.scene_refinements = retail.scene_refinements; h.foliage_season = retail.foliage_season;
+        h.picture_bloom = retail.picture_bloom; // ==== picture bloom ====
         h.weather = retail.weather; h.weather_intensity = retail.weather_intensity; h.weather_wetness = retail.weather_wetness; // ==== weather ==== (research/modding/WEATHER.md)
         h.weather_off = true;
         return h;
@@ -75,6 +76,7 @@ inline assets::HostGraphics host_graphics_for(const studio::Graphics& g, assets:
         h.water_shader = x->water_shader; h.water_ocean = x->water_ocean; h.water_reflection_detail = x->water_reflection_detail;
         h.water_fine_waves = x->water_fine_waves; h.water_shore_foam = x->water_shore_foam; h.water_caustics = x->water_caustics;
         h.water_glitter = x->water_glitter; h.water_whitecaps = x->water_whitecaps; h.water_crest_light = x->water_crest_light;
+        h.picture_bloom = x->picture_bloom; // ==== picture bloom ====
         h.weather_off = false; // the overhaul is on: the Weather mod draws (as the mod's own apply)
     }
     return h;
@@ -100,6 +102,7 @@ inline studio::OverhaulSettings overhaul_settings_of(const assets::HostGraphics&
     x.water_shader = h.water_shader; x.water_ocean = h.water_ocean; x.water_reflection_detail = h.water_reflection_detail;
     x.water_fine_waves = h.water_fine_waves; x.water_shore_foam = h.water_shore_foam; x.water_caustics = h.water_caustics;
     x.water_glitter = h.water_glitter; x.water_whitecaps = h.water_whitecaps; x.water_crest_light = h.water_crest_light;
+    x.picture_bloom = h.picture_bloom; // ==== picture bloom ====
     return s;
 }
 // The game's own as an edit's (the Graphics tab's "On" starts from them); with the overhaul off in the game: the mod's defaults.

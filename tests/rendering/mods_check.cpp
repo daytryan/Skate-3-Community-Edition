@@ -959,7 +959,7 @@ int main() {
         pump();
         check(!modding::realistic_request().on && !modding::realistic_control().running(),
               "the Realistic Mod switched off from the check again: stock asked, the window sees it off");
-        enum class GraphicsSection { presets, lighting, rays, lamps, sky, fog, water, dof, enhancements, tools }; // the page's order
+        enum class GraphicsSection { presets, lighting, rays, lamps, sky, fog, water, bloom, dof, enhancements, tools }; // the page's order
         auto open_graphics_section = [&](GraphicsSection section) {
             open_mod("Graphics Overhaul");
             for (int k = 0; k < kOwnRows + static_cast<int>(section); ++k) press(assets::FeInput::down);
@@ -1007,7 +1007,7 @@ int main() {
                   warm_light.sun_temperature[0] > warm_light.sun_temperature[2] && warm_light.lamp_temperature[3] == 0.f,
               "Sun Temperature warms sunlight independently of the lamps");
         open_graphics_section(GraphicsSection::lamps); // the cursor starts on Street Lamps
-        check(has(u"Lamp Brightness") && has(u"Lamp Temperature") && has(u"Light Bloom") && graphics_panel_fits(),
+        check(has(u"Lamp Brightness") && has(u"Lamp Temperature") && has(u"Light Halos") && graphics_panel_fits(),
               "Street Lamps groups the lamp controls within the viewport");
         check(has(u"Auto") && assets::host_graphics().street_lamps == 1, "Street Lamps starts on Auto");
         press(assets::FeInput::right);
@@ -1087,6 +1087,20 @@ int main() {
         check(render::host_lighting().god_rays == 1.f, "Right on God Rays turns them on at the default strength");
         press(assets::FeInput::left);
         check(render::host_lighting().god_rays == 0.f, "Left turns God Rays off again");
+
+        // ==== picture bloom ==== off by default, a page of its own; a preset that says nothing of it leaves it (below, with the presets)
+        check(render::host_lighting().picture_bloom == 0.f, "Bloom starts off");
+        open_graphics_section(GraphicsSection::bloom); // (the cursor starts on Bloom)
+        check(has(u"Bloom") && has(u"Bloom Strength") && !has(u"Light Halos") && graphics_panel_fits(), "Bloom lists its rows within the viewport");
+        press(assets::FeInput::right);
+        check(render::host_lighting().picture_bloom == 1.f, "Right on Bloom turns it on at the default strength");
+        press(assets::FeInput::down);
+        press(assets::FeInput::right);
+        check(std::abs(render::host_lighting().picture_bloom - 1.2f) < 1e-4f, "Right on Bloom Strength: 6 of 10");
+        press(assets::FeInput::left);
+        press(assets::FeInput::up);
+        press(assets::FeInput::left);
+        check(render::host_lighting().picture_bloom == 0.f, "Left turns Bloom off again");
 
         // Depth of Field (user 2026-12-11: "could u add dof settings"): off by default; its page turns it on in the renderer
         check(!render::host_lighting().dof.on, "Depth of Field starts off");
@@ -2533,6 +2547,17 @@ int main() {
             assets::HostGraphics untouched;
             check(!modding::graphics_preset("No Such Look", untouched, priv).empty() && untouched == assets::HostGraphics{}, "an unknown preset changes nothing");
         }
+        // ==== picture bloom ==== a preset that says nothing of Bloom (the shipped ones, any older one) leaves it as the player has it
+        open_graphics_section(GraphicsSection::bloom);
+        press(assets::FeInput::right);
+        open_graphics_section(GraphicsSection::presets);
+        press(assets::FeInput::down); // Saved Preset
+        pick_preset(u"Overcast");
+        press(assets::FeInput::down); // Load Preset
+        press(assets::FeInput::select);
+        assets::host_graphics_settle();
+        check(assets::host_graphics().sky.ends_with("Overcast.exr") && assets::host_graphics().picture_bloom == 1.f, "a shipped look loads with the player's Bloom still on");
+        press(assets::FeInput::up); // Saved Preset
         pick_preset(u"Campus Night"); // back to it for the checks below
         press(assets::FeInput::down); // Load Preset
         press(assets::FeInput::select);

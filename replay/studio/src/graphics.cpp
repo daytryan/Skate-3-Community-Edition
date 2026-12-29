@@ -48,6 +48,7 @@ void each_extra(Extras& x, F&& f) {
     f("water_glitter", x.water_glitter, 0.0, 1.0);
     f("water_whitecaps", x.water_whitecaps, 0.0, 1.0);
     f("water_crest_light", x.water_crest_light, 0.0, 1.0);
+    f("picture_bloom", x.picture_bloom, 0.0, 2.0); // ==== picture bloom ====
 }
 
 // sRGB <-> linear for 8-bit values (the video's frames are sRGB)

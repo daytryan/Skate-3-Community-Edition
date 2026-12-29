@@ -7,6 +7,7 @@
 #include <intrin.h> // __cpuid (==== shader log ==== the system line)
 #include "skate3/render/game_closing.hpp" // ==== closing ====
 #include "skate3/render/host_glow_paint.hpp"
+#include "skate3/render/picture_bloom.hpp" // ==== picture bloom ====
 #include "skate3/render/weather.hpp" // ==== weather ====
 #include "skate3/render/reflection_probes.hpp" // ==== baked reflections ====
 #include "skate3/render/shader_cache_files.hpp" // ==== shader caches ====
@@ -136,6 +137,9 @@ const std::uint32_t blur_vert_spv[] =
     ;
 const std::uint32_t bloom_frag_spv[] =
 #include "bloom.frag.spv.inc"
+    ;
+const std::uint32_t picture_bloom_frag_spv[] = // ==== picture bloom ==== HOST: the Graphics Overhaul's Bloom
+#include "picture_bloom.frag.spv.inc"
     ;
 const std::uint32_t hdr_output_frag_spv[] = // ==== hdr ====
 #include "hdr_output.frag.spv.inc"
@@ -1260,6 +1264,18 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         std::array<VkDescriptorSet,2> sets{}; // the ordinary chain's sets it lacks: {[1], [1]} and {[0], [2]}, the cube at 2
         bool written = false, failed = false; // written: cleared with the render targets
     } skate2_passes;
+    // ==== picture bloom ==== (HOST, picture_bloom.frag; research/OVERHAUL_BLOOM.md) the Graphics Overhaul's Bloom: made on the first frame that wants
+    // it, so with it off nothing is made, bound or drawn. The images go with the render targets. `failed`: one log line, then the game's own bloom.
+    struct PictureBloom {
+        VkDescriptorPool pool{}; VkPipelineLayout layout{}; VkPipeline down{}, up{}, composite{}; // up: added to its target
+        std::array<VkImage, PictureBloomLevels::most> images{};
+        std::array<VkDeviceMemory, PictureBloomLevels::most> memory{};
+        std::array<VkImageView, PictureBloomLevels::most> views{};
+        std::array<VkDescriptorSet, PictureBloomLevels::most + 2> sets{}; // the scene; the scene and level 0; then each level
+        PictureBloomLevels levels;
+        bool failed = false;
+    } picture_bloom;
+    float own_bloom = 1.f; // what the game's own bloom (an old game's under Classic Look too) counts for in this frame: 0 under the overhaul's
     VkImage paint_emission_image{};
     VkDeviceMemory paint_emission_memory{};
     VkImageView paint_emission_view{};
@@ -3706,6 +3722,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         park_prev_valid = false;
         skate2_passes.written = false; // ==== Classic Look ====
         destroy_skate1_targets();
+        destroy_picture_bloom_targets(); // ==== picture bloom ====
         render_size = {};
     }
 
@@ -7886,20 +7903,21 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         if(composite&&!hdr_now&&host_performance_mode()&&scale_in_place_pipeline&&!p.bloom.colour_grade&&!(p.killed_it_mix>0.f)){record_scale_in_place(cb);return;}
         image_barrier(cb,colour_image,aspect,colour,VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,fs,VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         auto pass=[&](VkDescriptorSet source,VkImage target,VkImageView view,Extent size,float stage,float multiply){
-            std::array<float,20> data{float(size.width),float(size.height),stage,multiply,p.bloom.threshold,p.bloom.saturation,p.bloom.medium,p.bloom.fine};
+            std::array<float,20> data{float(size.width),float(size.height),stage,multiply,p.bloom.threshold,p.bloom.saturation,p.bloom.medium,p.bloom.fine*own_bloom};
             for(int r=0;r<3;++r)for(int k=0;k<4;++k){const float id=(r==k)?1.f:0.f;data[8+4*r+k]=id+(p.killed_it_rows[static_cast<std::size_t>(r)][static_cast<std::size_t>(k)]-id)*p.killed_it_mix;}
             bloom_pass(cb,source,target,view,size,data);
         };
         // ==== performance mode ==== no bloom. The composite (stage 5) reads the chain only with bloom on (flags & 2, bloom.frag), so
         // without bloom the six chain passes are left out (the same picture: the colour grade alone); set 286 reads them itself.
         const bool bloom=p.bloom.enabled&&!host_performance_mode();
-        if(bloom||!composite){
+        // ==== picture bloom ==== nor under the Graphics Overhaul's Bloom (own_bloom 0), but for Skate 2's light meter, which reads its bright pass
+        if(own_bloom>0.f?bloom||!composite:bloom&&composite&&meter_from_bloom){
         // ==== Classic Look ==== Skate 2's own chain in place of the six passes (not for a park's set 286 or a photo)
         if(!(composite&&p.classic.skate2&&!offscreen_swapped&&record_skate2_bloom(cb,p))){
         pass(bloom_sets[0],bloom_images[0],bloom_views[0],bloom_sizes[0],0,1);
         pass(bloom_sets[1],bloom_images[2],bloom_views[2],bloom_sizes[2],1,1);
         pass(bloom_sets[1],bloom_images[1],bloom_views[1],bloom_sizes[1],2,1);
-        pass(bloom_sets[2],bloom_images[3],bloom_views[3],bloom_sizes[3],2,p.bloom.medium);
+        pass(bloom_sets[2],bloom_images[3],bloom_views[3],bloom_sizes[3],2,p.bloom.medium*own_bloom);
         pass(bloom_sets[3],bloom_images[2],bloom_views[2],bloom_sizes[2],3,1);
         pass(bloom_sets[4],bloom_images[0],bloom_views[0],bloom_sizes[0],4,1);
         }
@@ -7907,7 +7925,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             image_barrier(cb,bloom_images[0],aspect,VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,VK_ACCESS_2_MEMORY_READ_BIT|VK_ACCESS_2_MEMORY_WRITE_BIT,
                           VK_IMAGE_LAYOUT_UNDEFINED,fs,VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         if(!composite)return;
-        const std::uint32_t steps=(p.bloom.colour_grade&&colour_grade_enabled?1u:0u)|(bloom?2u:0u)|(p.killed_it_mix>0.f?4u:0u);
+        const std::uint32_t steps=(p.bloom.colour_grade&&colour_grade_enabled?1u:0u)|(bloom&&own_bloom>0.f?2u:0u)|(p.killed_it_mix>0.f?4u:0u);
         if(hdr_now){ // ==== hdr ==== straight into the HDR picture, nothing cut off; the passes after it run on that
             swap_hdr();
             pass(bloom_sets[5],colour_image,colour_view,render_size,5,float(steps|8u|(p.classic.skate2&&(steps&1u)?16u:0u)));
@@ -7930,16 +7948,18 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // One full-screen pass of an old game's shader into `target`, which is left to be sampled (bloom_pass with another pipeline,
     // layout and push block). `offset`: the set's dynamic uniform offset, or null.
     void classic_pass(VkCommandBuffer cb, VkPipeline pipeline, VkPipelineLayout pass_layout, VkDescriptorSet set, VkImage target, VkImageView view,
-                      Extent size, const void* push, std::uint32_t bytes, const std::uint32_t* offset = nullptr) {
+                      Extent size, const void* push, std::uint32_t bytes, const std::uint32_t* offset = nullptr,
+                      bool add = false) { // (add: onto what the target holds; it is ready to be sampled)
         constexpr auto colour = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
         constexpr auto fs = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
         constexpr auto aspect = VK_IMAGE_ASPECT_COLOR_BIT;
         image_barrier(cb, target, aspect, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
-                      VK_IMAGE_LAYOUT_UNDEFINED, colour, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+                      add ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED, colour,
+                      VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | (add ? VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT : 0u), VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
         VkRenderingAttachmentInfo attachment{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
         attachment.imageView = view;
         attachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-        attachment.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        attachment.loadOp = add ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
         VkRenderingInfo info{VK_STRUCTURE_TYPE_RENDERING_INFO};
         info.renderArea = {{0, 0}, {size.width, size.height}};
@@ -8198,7 +8218,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             classic_pass(cb, to_hdr ? s.hdr_pipeline : s.pipeline, s.layout, s.sets[set], target, view, size, push, sizeof push, &offset);
         };
         const auto own = [&](std::size_t set, std::size_t target, float stage) { pass(set, s.images[target], s.views[target], s.sizes[target], stage); };
-        if (k.blooms()) {
+        if (k.blooms() || meter_from_bloom) { // (==== picture bloom ==== under the overhaul's its weights are 0, the meter still reads the bright pass)
             own(0, 0, 0.f); // bright
             if (meter_from_bloom) {
                 const float push[4] = {32.f, 16.f, 11.f, 0.f};
@@ -8224,6 +8244,105 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                       colour, VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
     }
 
+    // ==== picture bloom ==== (HOST; picture_bloom.frag, render/picture_bloom.hpp, research/OVERHAUL_BLOOM.md) the Graphics Overhaul's Bloom: drawn into
+    // the scene before the game's last colour step, so every way that step is done (the fast uber, a park's, Skate 1's and 2's, HDR) has it alike.
+    void destroy_picture_bloom_targets() {
+        auto& b = picture_bloom;
+        for (std::size_t i = 0; i < b.images.size(); ++i) destroy_image(b.images[i], b.memory[i], b.views[i]);
+    }
+    void destroy_picture_bloom() { // (its images went with the render targets)
+        auto& b = picture_bloom;
+        for (const VkPipeline p : {b.down, b.up, b.composite}) if (p) vkDestroyPipeline(device, p, nullptr);
+        if (b.layout) vkDestroyPipelineLayout(device, b.layout, nullptr);
+        if (b.pool) vkDestroyDescriptorPool(device, b.pool, nullptr);
+    }
+    // Before the frame is recorded, never with a photo's or the HDR targets in: the sets hold the SDR scene.
+    bool ensure_picture_bloom() {
+        auto& b = picture_bloom;
+        if (b.failed) return false;
+        try {
+            if (!b.composite) {
+                const auto sets = static_cast<std::uint32_t>(b.sets.size());
+                const VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, sets * 3};
+                VkDescriptorPoolCreateInfo pool{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+                pool.maxSets = sets;
+                pool.poolSizeCount = 1;
+                pool.pPoolSizes = &size;
+                check(vkCreateDescriptorPool(device, &pool, nullptr, &b.pool), "vkCreateDescriptorPool(picture bloom)");
+                std::array<VkDescriptorSetLayout, PictureBloomLevels::most + 2> layouts;
+                layouts.fill(bloom_set_layout);
+                VkDescriptorSetAllocateInfo allocate{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+                allocate.descriptorPool = b.pool;
+                allocate.descriptorSetCount = sets;
+                allocate.pSetLayouts = layouts.data();
+                check(vkAllocateDescriptorSets(device, &allocate, b.sets.data()), "vkAllocateDescriptorSets(picture bloom)");
+                const VkPushConstantRange push{VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(float) * 4};
+                VkPipelineLayoutCreateInfo layout{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+                layout.setLayoutCount = 1;
+                layout.pSetLayouts = &bloom_set_layout;
+                layout.pushConstantRangeCount = 1;
+                layout.pPushConstantRanges = &push;
+                check(vkCreatePipelineLayout(device, &layout, nullptr, &b.layout), "vkCreatePipelineLayout(picture bloom)");
+                b.down = make_shadow_fullscreen(picture_bloom_frag_spv, b.layout, VK_FORMAT_R16G16B16A16_SFLOAT);
+                b.up = make_shadow_fullscreen(picture_bloom_frag_spv, b.layout, VK_FORMAT_R16G16B16A16_SFLOAT, true);
+                b.composite = make_shadow_fullscreen(picture_bloom_frag_spv, b.layout, render_format);
+            }
+            if (b.images[0]) return true;
+            b.levels = picture_bloom_levels(render_size.width, render_size.height);
+            for (std::size_t i = 0; i < b.levels.count; ++i)
+                make_image({b.levels.level[i].width, b.levels.level[i].height}, VK_FORMAT_R16G16B16A16_SFLOAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                           VK_IMAGE_ASPECT_COLOR_BIT, b.images[i], b.memory[i], b.views[i]);
+            for (std::size_t s = 0; s < b.levels.count + 2; ++s)
+                for (std::uint32_t k = 0; k < 2; ++k) { // (the layout's third, a colour cube, is not in this shader)
+                    const VkImageView view = s >= 2 ? b.views[s - 2] : s == 1 && k == 1 ? b.views[0] : colour_view;
+                    const VkDescriptorImageInfo image{blur_sampler, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+                    const VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, b.sets[s], k, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &image, nullptr, nullptr};
+                    vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
+                }
+            std::cout << "PICTURE_BLOOM " << b.levels.count << " levels under " << render_size.width << 'x' << render_size.height << '\n';
+        } catch (const std::exception& e) {
+            b.failed = true;
+            destroy_picture_bloom_targets(); // (none is in a frame yet)
+            std::cout << "PICTURE_BLOOM could not be made, the game's own bloom is drawn: " << e.what() << '\n' << std::flush;
+            return false;
+        }
+        return true;
+    }
+    // This frame's strength, 0 = none (no pass, no image): not in a picture taken off screen, a debug view, a menu's scene without the map, or a frame
+    // without the last colour step.
+    static float picture_bloom_strength(const FrameParams& p, bool offscreen) {
+        if (offscreen || !p.show_map || p.map_view != MapView::lit || !(p.bloom.enabled || p.bloom.native_output)) return 0.f;
+        return host_lighting().picture_bloom * p.bloom.look;
+    }
+    // colour_image in COLOR_ATTACHMENT_OPTIMAL in and out; blur_images[0] is free here (the last colour step draws into it next).
+    void record_picture_bloom(VkCommandBuffer cb, float strength) {
+        auto& b = picture_bloom;
+        constexpr auto colour = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, fs = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, transfer = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
+        constexpr auto aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+        const auto& level = b.levels.level;
+        const auto draw_level = [&](VkPipeline pipeline, std::size_t set, std::size_t i, float stage, float factor, bool add) {
+            const float push[4] = {float(level[i].width), float(level[i].height), stage, factor};
+            classic_pass(cb, pipeline, b.layout, b.sets[set], b.images[i], b.views[i], {level[i].width, level[i].height}, push, sizeof push, nullptr, add);
+        };
+        image_barrier(cb, colour_image, aspect, colour, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                      fs, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        draw_level(b.down, 0, 0, 0.f, 0.f, false);
+        for (std::size_t i = 1; i < b.levels.count; ++i) draw_level(b.down, i + 1, i, 1.f, 0.f, false); // (set i + 1: level i - 1)
+        // level i + (their weights' ratio) x level i + 1, from the smallest up: level 0 x its own weight is then the sum of them all
+        for (std::size_t i = b.levels.count - 1; i-- > 0;) draw_level(b.up, i + 3, i, 2.f, level[i + 1].weight / level[i].weight, true);
+        const float push[4] = {float(render_size.width), float(render_size.height), 3.f, strength * level[0].weight};
+        classic_pass(cb, b.composite, b.layout, b.sets[1], blur_images[0], blur_views[0], render_size, push, sizeof push);
+        image_barrier(cb, blur_images[0], aspect, fs, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                      transfer, VK_ACCESS_2_TRANSFER_READ_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+        image_barrier(cb, colour_image, aspect, fs, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                      transfer, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        VkImageCopy copy{};
+        copy.srcSubresource = copy.dstSubresource = {aspect, 0, 0, 1};
+        copy.extent = {render_size.width, render_size.height, 1};
+        vkCmdCopyImage(cb, blur_images[0], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, colour_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+        image_barrier(cb, colour_image, aspect, transfer, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                      colour, VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+    }
     void record_paint_bloom(VkCommandBuffer cb) {
         const Extent size = bloom_sizes[0];
         const float w = static_cast<float>(size.width), h = static_cast<float>(size.height);
@@ -9573,7 +9692,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         const float texel[4] = {1.f / float(render_size.width), 1.f / float(render_size.height),
                                 1.f / float(park_post_half.width), 1.f / float(park_post_half.height)};
         std::memcpy(u.texel, texel, sizeof texel);
-        u.misc[0] = p.bloom.enabled ? 1.f : 0.f; // HOST: --no-bloom comparison
+        u.misc[0] = p.bloom.enabled && own_bloom > 0.f ? 1.f : 0.f; // HOST: --no-bloom comparison (==== picture bloom ==== and under the overhaul's)
         std::memcpy(static_cast<char*>(park_post_mapped) + frame * park_postfx_uniform_stride, &u, sizeof u);
     }
     // Effect 0x100, effect 8, the edge pass (on the offscreen target) and the full uber, after record_bloom(composite = false);
@@ -13519,6 +13638,10 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         const bool skate1_post = p.classic.skate1 && !offscreen && p.map_view == MapView::lit && !park_post_on(p) && ensure_skate1_post(p.classic.skate1);
         // Skate 1's own maps alone: another game's things carry no such weight, so there the colour stands in for it (skate1_post.frag)
         scene_weight = skate1_post && p.classic.skate1_frame.bloom && !p.classic.skate1_frame.tone_curve && !host_performance_mode();
+        // ==== picture bloom ==== in place of the game's own, but for a cut's or a replay's white flash, which is made with that one (BloomParams::flash)
+        float overhaul_bloom = picture_bloom_strength(p, offscreen != nullptr);
+        if (!(overhaul_bloom > 0.f) || !ensure_picture_bloom()) overhaul_bloom = 0.f;
+        own_bloom = overhaul_bloom > 0.f ? p.bloom.flash : 1.f;
         const std::uint64_t sweep_tag_now = sweep_begin(interval_ms); // ==== squeeze ==== `perf`: this frame's speed-ups
         if (!p.capture_only) read_scene_meter(); // ==== skate 2 exposure ====
         const bool dynamic_board = p.show_board && !p.board_vertices.empty();
@@ -15194,6 +15317,10 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 else record_scene_meter(cb);
             }
         }
+        if (overhaul_bloom > 0.f) { // ==== picture bloom ====
+            record_picture_bloom(cb, overhaul_bloom);
+            if (skate1_k) skate1_k->bloom[1] *= own_bloom, skate1_k->bloom[2] *= own_bloom;
+        }
         if (park_post) { // set 286 (park worlds): bloom, effect 0x100, effect 8, the edge pass, the full uber
             record_bloom(cb, p, false);
             if (hdr_now) swap_hdr(); // ==== hdr ====
@@ -15813,6 +15940,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             if(skate2_passes.layout)vkDestroyPipelineLayout(device,skate2_passes.layout,nullptr);
             if(skate2_passes.pool)vkDestroyDescriptorPool(device,skate2_passes.pool,nullptr);
             destroy_skate1_post();
+            destroy_picture_bloom(); // ==== picture bloom ====
             if(bloom_layout)vkDestroyPipelineLayout(device,bloom_layout,nullptr);
             if(bloom_pool)vkDestroyDescriptorPool(device,bloom_pool,nullptr);
             if(bloom_set_layout)vkDestroyDescriptorSetLayout(device,bloom_set_layout,nullptr);

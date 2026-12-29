@@ -44,6 +44,7 @@ struct HostGraphics {
     bool baked_reflections = false;
     int fog = 0;                   // 0 off, 1 light, 2 medium, 3 heavy
     float light_bloom = 0.f;       // halos around lit lights: 0 off, 1 default, up to 2
+    float picture_bloom = 0.f;     // ==== picture bloom ==== everything bright in the picture glows: 0 off, 1 default, up to 2 (HostLighting::picture_bloom)
     // Fog's look and depth of field (render/host_sky.hpp HostLighting::FogLook / DepthOfField; the defaults = the fog as before, no DOF)
     render::HostLighting::FogLook fog_look;
     render::HostLighting::DepthOfField dof;

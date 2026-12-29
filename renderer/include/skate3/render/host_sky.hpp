@@ -99,6 +99,9 @@ struct HostLighting {
     // gaps in trees and past buildings; at night under the street lamps instead (lamp_rays.frag). 0 off (no pass, no shadow map), 1 the
     // default strength, up to 2.
     float god_rays = 0.f;
+    // ==== picture bloom ==== Bloom (its own page; vk_renderer.cpp record_picture_bloom, research/OVERHAUL_BLOOM.md): everything bright in the picture
+    // glows, in place of the game's own small bloom. 0 off (no pass, no image), 1 the default strength, up to 2. Not light_bloom above, the lamps' halos.
+    float picture_bloom = 0.f;
     // Subsurface Skin: the skater's skin (the character_skin / cac_face / cacstamp_skin programs) takes a cheap stand-in for
     // subsurface scattering on top of the game's own skin shading: light carried a little way round the terminator, red furthest,
     // and a red glow through thin edges lit from behind, from the sun and the street lamps (map.frag host_skin_scatter). 0 off,
