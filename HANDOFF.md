@@ -116,16 +116,20 @@ CLOTHES ARE DRAWN FROM BOTH SIDES (2026-12-29, branches `clothes-both-sides` (me
 - As before: the body, the skin a shaped top leaves bare, hair, beard, piercings, board, glasses, full custom characters.
 - An inside face is lit with its normal turned round. One closer than 35 cm to the camera is left out: the Advanced Editor's Head Cam sits in the head.
 - `clothes-own-inside`: the insides a garment brings itself stay one-sided as in the game (`find_insides`, same file; how they are told apart: research/CULLING.md):
-  the strip behind a hem, a jacket's lining, a closed shell. The merged version draws their backs: a white band hangs out under Ryan Gallant's shirt from
-  behind, and the women's pack's pleated skirt gets a pale hem where its two layers cross. Each such sheet moves to a one-sided copy of its material, at most
+  the strip behind a hem, a jacket's lining, a closed shell. The merged version draws their backs: the women's pack's pleated skirt gets a pale hem where
+  its two layers cross, and a white line hangs under Mark Appleyard's tee from behind. Each such sheet moves to a one-sided copy of its material, at most
   one per item, and is drawn first: two draws an item, not one a sheet (a pack's studded belt would have made 1,076).
 - Skate 1 and 2 clothes and loose hems gain the most; many of Skate 3's own have modelled edges and look the same.
 - docs/MODDING.md and the Blender cosmetics kit say it too: a single sheet will do.
 - Checked for the merged version: before / after pictures of 199 clothes (gaps filled, nothing lost); from inside a cap and a Head Cam ride (as before); three
   recorded rides frame by frame (no flicker); the user's skater and three men in the sun at University (at most 600 px of 2560x1440, nothing glows); insides
-  coloured on 458 of the game's clothes, 800 pictures: at openings, and the linings above. Speed, the skater filling a 2560x1440 picture: 0.575 -> 0.589 ms
-  of graphics time, less than the runs differ (0.567 to 0.654).
-- Checked for `clothes-own-inside`: the rule run over all 1,244 clothes of the game and 1,128 pack items. Build, tests and pictures: being done.
+  coloured on 458 of the game's clothes, 800 pictures: at openings, and the linings above.
+- Checked for `clothes-own-inside` with main 4ec3f10b: full build 0 warnings, ctest 292 of 292; the rule run over all 1,244 clothes of the game and 1,128 pack
+  items; 24 pictures against the original: skirt, belts and linings as before, the openings (unzipped hoodie, shorts, a tucked polo) still filled.
+- Known, left: the strip under Ryan Gallant's hoodie that stands in for a tee shows its inside from below and behind, a white band (the original: a gap).
+- Speed: NOT measured. Six runs at 17:16 fell into the time the PC was hot and pinned to its small cores, so they do not count; `speed.sh` again when the user
+  says so (it needs a quiet PC).
+- Waits for the user's game to be closed: one run in University with the pros around (the pictures are from the item camera).
 - Not checked: other players' clothes online (the same drawing code), an RTX-less or old card.
 
 THREE TESTS THAT FAILED NOW AND THEN, AND A HANG WHEN A VIDEO ENDS (2026-12-29, branch `flaky-tests` on CE main 5fc0db2e, worktree

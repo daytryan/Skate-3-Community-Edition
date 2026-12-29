@@ -286,8 +286,8 @@ bool worn_material(std::string_view name) {
            std::any_of(std::begin(worn), std::end(worn), [&](std::string_view w) { return name.substr(7).starts_with(w); });
 }
 // SkaterMaterial::one_sided. A sheet (triangles that share corners) of worn cloth that is an inside itself, a jacket's lining or the strip behind a
-// hem, or has one of its own, a closed shell, was not made to be seen from behind: its back hung out under the hem (Ryan Gallant's shirt) or came
-// through the outside where the cloth moves (a pack's skirt). Such a sheet moves to a copy of its material. Told by how far it faces away from the
+// hem, or has one of its own, a closed shell, was not made to be seen from behind: its back came through the outside where the cloth moves (a pack's
+// skirt) or out under the hem (a white line, Mark Appleyard's tee). Such a sheet moves to a copy of its material. Told by how far it faces away from the
 // joints it hangs on, over its area: outer cloth by a limb's radius, 2 cm and more; these not even 1 cm.
 static void find_insides(SkaterModel& model) {
     if (!model.skin || model.skin->inverse_bind.size() != model.skin->joint_names.size() || model.skin->joints.size() != model.vertices.size()) return;
