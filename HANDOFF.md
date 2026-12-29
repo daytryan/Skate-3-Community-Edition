@@ -24,7 +24,7 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 ENTRIES, NEWEST FIRST
 PACK ITEMS' NORMAL MAPS: GONE CLOSE UP, BUMPS LIT AS DENTS, OWN LIGHT LEVEL (2026-12-29, branch `pbr-normals` on CE main 43e1782f, worktree
   `.CLAUDE WORKSPACES\skate3-ce-pbr-normals`, session "Cosmetics"; user: "if you get too close it smooths and its normal map strenth is way too
-  high and the lighting shading is off, work on that first"; NOT merged, waits for the user)
+  high and the lighting shading is off, work on that first", "Merge it"; merged into CE main 2026-12-29)
 - Only the host PBR branch of renderer/shaders/map.frag (pack items with their own mesh or roughness / metal maps); the game's own clothes do not
   go through it. Causes, fix and how to check them: research/modding/CUSTOM_COSMETICS.md 1b "Shader".
 - Checked in hidden runs, 1080p and 4K: panels tilted by the map match panels really tilted (2 / 255; swapped before), grey trousers as bright as
