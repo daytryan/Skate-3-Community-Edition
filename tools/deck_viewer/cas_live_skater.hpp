@@ -14,6 +14,7 @@
 #include "skate3/assets/custom_cosmetics.hpp"
 #include "skate3/assets/full_character.hpp"
 #include "skate3/assets/foreign_cosmetics.hpp"
+#include "skate3/assets/foreign_pros.hpp"
 #include "skate3/assets/griptape.hpp"
 #include "skate3/assets/item_texture.hpp"
 #include "skate3/assets/ropa.hpp"
@@ -648,6 +649,7 @@ private:
         // Skater's preview never finished). Skate 3's own hair keeps the check (every retail cut has the stream).
         // (a marquee item may be one mesh of its file, or one piece of a Skate 1 outfit: assets::read_model_geometry)
         auto g = std::make_shared<assets::CasPartGeometry>(assets::read_model_geometry(bytes, model->second, p.slot, source == assets::CosmeticSource::skate3));
+        if (!g->hair_blend.empty()) g->hair_tints = assets::skate1_hair_tints(bytes); // ==== marquee items ==== a Skate 1 pro's own cut
         const bool skate1_body = p.body == assets::CosmeticSource::skate1;
         // ==== body base ==== (HOST) a Skate 1 part is bound with Skate 3's joints (its own inverse binds orient the arm and forearm twist
         // joints up to 180 degrees apart, the spine and neck 0.1 - 0.2: foreign_cosmetics_tests "INFO BIND"). Each part keeps its bind-pose
@@ -1541,6 +1543,10 @@ private:
         // specular, a flat normal, an opaque alpha) keeps the part on its native bank, lit and shadowed like the rest
         if (assets::foreign_model_source(p.asset) == assets::CosmeticSource::skate1) // (its maps in Skate 3's terms: foreign_cosmetics.hpp)
             assets::skate1_maps_to_skate3(in.textures, p.slot == "Hair" ? assets::Skate1Maps::hair : assets::Skate1Maps::cloth, marquee);
+        // ==== marquee items ==== a Skate 1 pro's own cut: its fringe without shine, in his colours (the one picked for it: greyed, tinted later)
+        if (marquee && p.slot == "Hair" && !g.hair_blend.empty())
+            for (auto& [channel, t] : in.textures)
+                if (channel == "diffuse") assets::paint_skate1_hair(t, g, greyed ? assets::CasPartGeometry{}.hair_tints : g.hair_tints);
         // ==== marquee items ==== a marquee deck's atlas (deck, trucks and wheels of one mesh) laid out as Skate 3's deck map for the board
         // the skater rides (Skate 3's deck mesh; assets::marquee_deck_texture), its normal map Skate 3's deck's (the atlas's is laid out for
         // the marquee mesh). The board's own trucks and wheels stay the ones picked.

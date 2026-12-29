@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <iterator>
@@ -127,10 +128,10 @@ bool foreign_pro_available(const ForeignPro& pro) {
     return big && big->find("data/content/recipe/marquee/" + std::string(pro.source_recipe()) + ".xml");
 }
 
-std::array<float, 3> skate1_hair_tint(std::span<const std::uint8_t> rx2) {
-    // material class (its key: most names are hashed in the database) -> the middle of its two tints, read once
+std::array<std::array<float, 3>, 2> skate1_hair_tints(std::span<const std::uint8_t> rx2) {
+    // material class (its key: most names are hashed in the database) -> its two tints, read once
     static const auto tints = [] {
-        std::unordered_map<std::uint64_t, std::array<float, 3>> out;
+        std::unordered_map<std::uint64_t, std::array<std::array<float, 3>, 2>> out;
         const auto data = find_skate1_data();
         if (!data) return out;
         try {
@@ -156,9 +157,7 @@ std::array<float, 3> skate1_hair_tint(std::span<const std::uint8_t> rx2) {
                 if (c.class_key != attrib_hash64("material_model")) continue;
                 const auto tip = tint(c, "diffuse_tint");
                 if (!tip) continue;
-                const auto root = tint(c, "diffuse_tint0").value_or(*tip);
-                auto& rgb = out[c.key];
-                for (std::size_t k = 0; k < 3; ++k) rgb[k] = 0.5f * ((*tip)[k] + root[k]);
+                out[c.key] = {tint(c, "diffuse_tint0").value_or(*tip), *tip};
             }
         } catch (const std::exception& e) { std::cout << "FOREIGN_PROS Skate 1's hair colours left out: " << e.what() << '\n'; }
         return out;
@@ -171,7 +170,44 @@ std::array<float, 3> skate1_hair_tint(std::span<const std::uint8_t> rx2) {
         if (name.find("hair") == std::string_view::npos) continue;
         if (const auto found = tints.find(attrib_hash64(name)); found != tints.end()) return found->second;
     }
-    return {1.f, 1.f, 1.f};
+    return {{{1.f, 1.f, 1.f}, {1.f, 1.f, 1.f}}};
+}
+
+void paint_skate1_hair(SkateTexture& diffuse, const CasPartGeometry& hair, const std::array<std::array<float, 3>, 2>& tints) {
+    const int w = static_cast<int>(diffuse.width), h = static_cast<int>(diffuse.height);
+    if (w <= 0 || h <= 0 || diffuse.rgba.size() < std::size_t(w) * h * 4) return;
+    std::vector<float> blend(std::size_t(w) * h, 1.f); // (hair without the pair is drawn by hairnormalspec.psh: diffuse_tint alone)
+    const auto& index = hair.model.indices;
+    if (hair.hair_blend.size() == hair.model.vertices.size())
+        for (std::size_t t = 0; t + 2 < index.size(); t += 3) {
+            std::array<double, 3> x{}, y{}, b{};
+            for (std::size_t k = 0; k < 3; ++k) {
+                const auto& v = hair.model.vertices[index[t + k]];
+                x[k] = v.uv[0] * w - 0.5, y[k] = v.uv[1] * h - 0.5, b[k] = std::clamp(hair.hair_blend[index[t + k]], 0.f, 1.f);
+            }
+            const double area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+            const auto [x0, x1] = std::minmax_element(x.begin(), x.end());
+            const auto [y0, y1] = std::minmax_element(y.begin(), y.end());
+            if (std::abs(area) < 1e-6 || *x1 - *x0 > 2. * w || *y1 - *y0 > 2. * h) continue; // (no surface; more than the map twice over)
+            for (int py = static_cast<int>(std::floor(*y0)) - 1; py <= static_cast<int>(std::ceil(*y1)) + 1; ++py)
+                for (int px = static_cast<int>(std::floor(*x0)) - 1; px <= static_cast<int>(std::ceil(*x1)) + 1; ++px) {
+                    double sum = 0., total = 0.;
+                    bool in = true;
+                    for (std::size_t k = 0; k < 3 && in; ++k) {
+                        const auto i = (k + 1) % 3, j = (k + 2) % 3;
+                        const double part = ((x[i] - px) * (y[j] - py) - (x[j] - px) * (y[i] - py)) / area;
+                        in = part * std::abs(area) >= -std::hypot(x[j] - x[i], y[j] - y[i]); // a texel past each edge: its filtering reads it
+                        const double share = std::max(part, 0.);
+                        sum += share * b[k], total += share;
+                    }
+                    if (in && total > 0.) blend[std::size_t((py % h + h) % h) * w + std::size_t((px % w + w) % w)] = static_cast<float>(sum / total);
+                }
+        }
+    for (std::size_t i = 0; i < blend.size(); ++i) {
+        for (std::size_t k = 0; k < 3; ++k) diffuse.rgba[i * 4 + k] = static_cast<std::uint8_t>(diffuse.rgba[i * 4 + k] * std::lerp(tints[0][k], tints[1][k], blend[i]) + 0.5f);
+        // the shine: Skate 1's mask runs to 255, the alpha Skate 3's hair reads it from to 111 (its own hair maps)
+        diffuse.rgba[i * 4 + 3] = static_cast<std::uint8_t>(diffuse.rgba[i * 4 + 3] * blend[i] * (111.f / 255.f) + 0.5f);
+    }
 }
 
 } // namespace skate3::assets

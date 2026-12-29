@@ -503,9 +503,24 @@ std::size_t cut_marquee_piece(CasPartGeometry& g, std::string_view piece) {
     return g.model.indices.size() / 3;
 }
 
+namespace {
+// A Skate 1 outfit that is two meshes only because one draw holds too few bones (Eric's, Mike's: a leg each, one picture): both as one.
+CasPartGeometry read_both_halves(std::span<const std::uint8_t> bytes, std::string_view slot) {
+    auto g = read_cas_part_geometry(bytes, slot, false, 0);
+    const auto other = read_cas_part_geometry(bytes, slot, false, 1);
+    if (!g.model.skin || !other.model.skin || g.model.skin->joint_names != other.model.skin->joint_names) throw std::runtime_error("the outfit's two meshes have other joints");
+    const auto first = static_cast<std::uint32_t>(g.model.vertices.size());
+    const auto add = [](auto& to, const auto& from) { to.insert(to.end(), from.begin(), from.end()); };
+    add(g.model.vertices, other.model.vertices), add(g.model.skin->joints, other.model.skin->joints), add(g.model.skin->weights, other.model.skin->weights);
+    add(g.coord_index, other.coord_index), add(g.authored_normal, other.authored_normal);
+    for (const auto i : other.model.indices) g.model.indices.push_back(first + i);
+    return g;
+}
+} // namespace
+
 CasPartGeometry read_model_geometry(std::span<const std::uint8_t> bytes, const CasDbModel& model, std::string_view slot, bool hair_uv2) {
     const auto mesh = model.attribute("MarqueeMesh");
-    auto g = read_cas_part_geometry(bytes, slot, hair_uv2, mesh.empty() ? std::optional<std::size_t>{} : std::optional<std::size_t>{static_cast<std::size_t>(std::atoi(mesh.c_str()))});
+    auto g = mesh == "both" ? read_both_halves(bytes, slot) : read_cas_part_geometry(bytes, slot, hair_uv2, mesh.empty() ? std::optional<std::size_t>{} : std::optional<std::size_t>{static_cast<std::size_t>(std::atoi(mesh.c_str()))});
     if (const auto piece = model.attribute("MarqueePiece"); !piece.empty() && !cut_marquee_piece(g, piece)) throw std::runtime_error("no " + piece + " in the mesh");
     if (const auto source = foreign_model_source(model.asset_id);
         (source == CosmeticSource::skate2 || source == CosmeticSource::skate1) && !g.coord_index.empty())
@@ -673,7 +688,7 @@ std::optional<ForeignCas> open_marquee_cas(CasDb& into, const std::filesystem::p
             // `materials` what it wears, `mesh` / `piece`: one mesh of the file, one piece of a Skate 1 outfit (cut_marquee_piece)
             const auto offer = [&](const CasDbModel& from, const std::string& comp, std::string slot, const std::string& word,
                                    const std::vector<std::pair<std::uint64_t, std::string>>& materials, const std::string& top_type,
-                                   const std::string& top_arms, const std::string& leg_type, int mesh, const char* piece) {
+                                   const std::string& top_arms, const std::string& leg_type, int mesh, const char* piece, bool both = false) {
                 const std::uint64_t first = materials.front().first;
                 if (std::any_of(materials.begin(), materials.end(),
                                 [&](const auto& v) { return into.materials.contains(v.first) && !seen.contains("material " + std::to_string(v.first)); })) {
@@ -703,7 +718,7 @@ std::optional<ForeignCas> open_marquee_cas(CasDb& into, const std::filesystem::p
                 auto& a = m.attributes;
                 a["Marquee"] = name;
                 a["MarqueeGender"] = gender;
-                if (mesh >= 0) a["MarqueeMesh"] = std::to_string(mesh);
+                if (mesh >= 0) a["MarqueeMesh"] = both ? "both" : std::to_string(mesh);
                 if (piece) a["MarqueePiece"] = piece;
                 const bool mask = slot == "Equipment" && comp == "Hair";
                 if ((slot == "Hat" || slot == "Hair" || mask) && !head_file.empty()) a["MarqueeHead"] = skate3 ? head_file : f.prefix + head_file.substr(std::string_view("data/content/marquee/").size());
@@ -838,14 +853,24 @@ std::optional<ForeignCas> open_marquee_cas(CasDb& into, const std::filesystem::p
                                 if (const auto n = cut_marquee_piece(g, piece); n > most) best = k, most = n, cut = std::move(g);
                             }
                             if (most < 100) continue;
-                            float left = 9.f, right = 9.f; // each side's lowest point
                             bool shin = false;
-                            for (const auto& v : cut.model.vertices) {
-                                auto& side = v.position[0] < 0.f ? left : right;
-                                side = std::min(side, v.position[1]);
-                                shin = shin || (v.position[1] > 0.30f && v.position[1] < 0.40f);
+                            const auto one_side = [&] {
+                                float left = 9.f, right = 9.f; // each side's lowest point
+                                for (const auto& v : cut.model.vertices) {
+                                    auto& side = v.position[0] < 0.f ? left : right;
+                                    side = std::min(side, v.position[1]);
+                                    shin = shin || (v.position[1] > 0.30f && v.position[1] < 0.40f);
+                                }
+                                return piece != std::string_view("hat") && (left > 8.f || right > 8.f || std::abs(left - right) > 0.1f);
+                            };
+                            bool both = false; // (a leg in each of two meshes)
+                            if (one_side() && meshes.size() == 2) {
+                                try {
+                                    cut = read_both_halves(big.read(*file), slot);
+                                    both = cut_marquee_piece(cut, piece) != 0;
+                                } catch (const std::exception&) {} // (left out below)
                             }
-                            if (piece != std::string_view("hat") && (left > 8.f || right > 8.f || std::abs(left - right) > 0.1f)) {
+                            if (one_side()) {
                                 std::cout << "MARQUEE_CAS " << name << " " << piece << " left out: one side only\n";
                                 ++broken;
                                 continue;
@@ -858,7 +883,7 @@ std::optional<ForeignCas> open_marquee_cas(CasDb& into, const std::filesystem::p
                                 if (piece == std::string_view("pants")) std::cout << "MARQUEE_CAS " << name << " outfit: its colour " << own[1].second << " left out, a shoe's picture only\n";
                                 own.resize(1);
                             }
-                            offer(m, comp, slot, piece, own, {}, {}, slot == std::string_view("Pants") && !shin ? "knee" : "", static_cast<int>(best), piece);
+                            offer(m, comp, slot, piece, own, {}, {}, slot == std::string_view("Pants") && !shin ? "knee" : "", static_cast<int>(best), piece, both);
                         }
                     }
                     continue;

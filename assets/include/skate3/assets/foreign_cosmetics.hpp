@@ -134,7 +134,7 @@ std::optional<ForeignCas> open_marquee_cas(CasDb& into, const std::filesystem::p
 // undershirts) taken out, the vertices packed. Told apart by where they sit: shoes end below 16 cm, hats start above 1.5 m, pants reach
 // within 25 cm of the middle and end at the waist (a shorts piece sewn to a top is cut at 1.1 m). Returns the triangles kept.
 std::size_t cut_marquee_piece(CasPartGeometry& geometry, std::string_view piece);
-// A part of `model` from its file (`bytes`): the one mesh of it the model names ("MarqueeMesh"), cut to its piece ("MarqueePiece").
+// A part of `model` from its file (`bytes`): the one mesh of it the model names ("MarqueeMesh"; "both": its two halves as one), cut to its piece ("MarqueePiece").
 // Throws as read_cas_part_geometry does.
 // A Skate 2 / Skate 1 marquee part of `f` with cloth: its model_key made its effect's id there (f.cloth_keys). Skate 2's key is the
 // model header's id, as Skate 3's; a Skate 1 part file has no such header: its key is the first 8-aligned value in its first 4 KB

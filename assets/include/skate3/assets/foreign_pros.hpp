@@ -6,6 +6,7 @@
 // a prefix ("s2_mike_carroll", "s1_ip_eric"), so it goes wherever a Skate 3 recipe goes: the lists, the caches, a party's saved
 // players, the online look. Who is listed and why, and where each stance is from: research/SKATE1_SKATE2_PROS.md.
 #include "skate3/assets/big_archive.hpp"
+#include "skate3/assets/cas_parts.hpp"
 #include "skate3/assets/cosmetic_source.hpp"
 
 #include <array>
@@ -35,8 +36,11 @@ std::shared_ptr<const BigArchive> foreign_marquee(CosmeticSource game);
 // Whether his game is set up here and holds his recipe.
 bool foreign_pro_available(const ForeignPro& pro);
 
-// The colour Skate 1 gives the hair of a part model (its material class's diffuse_tint, mixed with diffuse_tint0 along each strand:
-// hair2uv.vsh / hairspec.psh; here the middle of the two), white for any other part or without Skate 1's database.
-std::array<float, 3> skate1_hair_tint(std::span<const std::uint8_t> rx2);
+// The two colours Skate 1 gives the hair of a part model (its material class's diffuse_tint0 for the fringe strands, diffuse_tint for the
+// hair), white for any other part or without Skate 1's database.
+std::array<std::array<float, 3>, 2> skate1_hair_tints(std::span<const std::uint8_t> rx2);
+// Skate 1's hair colour and shine put into its map (after skate1_maps_to_skate3), as its hairspec.psh mixes them by the second UV pair
+// (CasPartGeometry::hair_blend, laid out over the map by the triangles): 0 the first tint and no shine, 1 the second and all of it.
+void paint_skate1_hair(SkateTexture& diffuse, const CasPartGeometry& hair, const std::array<std::array<float, 3>, 2>& tints);
 
 } // namespace skate3::assets

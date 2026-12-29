@@ -296,7 +296,7 @@ inline MarqueeSkater build_marquee_skater(const assets::BigArchive& marquee, std
                 else if (skin && g.shader_variant == "default_skin") assets::skate2_skin_to_skate3(in.textures);
                 if (hair) {
                     masked.push_back("Retail_" + m.slot);
-                    for (auto& [channel, texture] : in.textures) if (channel == "diffuse") assets::tint_cas_albedo(texture, assets::skate1_hair_tint(rx2));
+                    for (auto& [channel, texture] : in.textures) if (channel == "diffuse") assets::paint_skate1_hair(texture, g, assets::skate1_hair_tints(rx2));
                 }
                 assets::fill_missing_maps(in, banks);
             }
@@ -379,7 +379,7 @@ std::optional<std::filesystem::path> marquee_skater_cached(const std::string& re
         << skate3::io::last_write_time(marquee_big, ec).time_since_epoch().count() << '\n' << (board_settings ? "board\n" : "no board\n");
     if (category != "marquee") key << category << " typed\n"; // (a marquee build's key is unchanged: its caches stay valid; typed: material names carry the recipe type)
     const auto* pro = category == "marquee" ? assets::find_foreign_pro(recipe) : nullptr;
-    if (pro) key << "foreign pro 1\n";
+    if (pro) key << "foreign pro 2\n";
     {
         skate3::io::ifstream in(base + ".key", std::ios::binary);
         std::stringstream had;

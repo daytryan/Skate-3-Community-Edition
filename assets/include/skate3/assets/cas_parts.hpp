@@ -82,6 +82,8 @@ struct CasPartGeometry {
     std::uint64_t model_key = 0;
     std::vector<std::int16_t> coord_index;
     std::vector<std::array<float, 3>> authored_normal;
+    std::vector<float> hair_blend; // ==== Skate 1 / 2 pros ==== Skate 1 hair, per vertex: 0 its fringe strands, 1 the hair (paint_skate1_hair); empty: no such pair
+    std::array<std::array<float, 3>, 2> hair_tints{{{1.f, 1.f, 1.f}, {1.f, 1.f, 1.f}}}; // and its two colours (skate1_hair_tints), where asked for
     bool ropa() const { return shader_variant.size() > 5 && shader_variant.ends_with("_ropa"); } // a *_ropa material_character
 };
 // hair_uv2: a Hair part must carry TEXCOORD_1 (the CAS hair's secondary UVs, glb_to_skater); a marquee character's "Hair" slot may

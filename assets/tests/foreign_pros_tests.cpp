@@ -62,6 +62,23 @@ int main() {
         std::vector<std::pair<std::string, SkateTexture>> hair{{"transparency", flat({90, 60, 30, 200})}, {"specular", flat({100, 100, 100, 255})}};
         skate1_maps_to_skate3(hair, Skate1Maps::hair, true);
         require(map_of(hair, "diffuse").rgba[0] == 90 && map_of(hair, "diffuse").rgba[2] == 30 && map_of(hair, "alpha").rgba[0] == 255, "hair keeps its colour and gets a cut-out");
+        // the fringe (left half of the map) takes the first tint and no shine, the hair the second and Skate 3's strength of it
+        CasPartGeometry cut;
+        cut.model.vertices.resize(8);
+        for (std::size_t i = 0; i < 8; ++i) cut.model.vertices[i].uv[0] = (i < 4 ? 0.f : .5f) + (i % 2 ? .5f : 0.f), cut.model.vertices[i].uv[1] = i % 4 < 2 ? 0.f : 1.f;
+        cut.hair_blend = {0, 0, 0, 0, 1, 1, 1, 1};
+        cut.model.indices = {0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6};
+        SkateTexture strands;
+        strands.width = strands.height = 16;
+        for (std::size_t i = 0; i < 256; ++i) strands.rgba.insert(strands.rgba.end(), {200, 200, 200, 255});
+        auto plain = strands;
+        const std::array<std::array<float, 3>, 2> tints{{{.5f, .5f, .5f}, {1.f, .25f, 1.f}}};
+        paint_skate1_hair(strands, cut, tints);
+        const auto at = [&](std::size_t x) { return &strands.rgba[(8 * 16 + x) * 4]; };
+        require(at(3)[0] == 100 && at(3)[3] == 0 && at(12)[0] == 200 && at(12)[1] == 50 && at(12)[3] == 111, "Skate 1's fringe and hair take their own tint and shine");
+        cut.hair_blend.clear();
+        paint_skate1_hair(plain, cut, tints);
+        require(plain.rgba[12] == 200 && plain.rgba[13] == 50 && plain.rgba[15] == 111, "hair without the pair is all hair");
         std::vector<std::pair<std::string, SkateTexture>> cloth{{"diffuse", flat({9, 9, 9, 255})}, {"specular", flat({40, 40, 40, 255})}, {"normal", flat({10, 20, 255, 255})}};
         auto skin = cloth;
         skate1_maps_to_skate3(cloth, Skate1Maps::cloth);
@@ -97,11 +114,13 @@ int main() {
                 for (const auto& e : big->entries()) {
                     auto path = e.path; // (some of its folders are in capitals)
                     for (auto& c : path) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-                    if (path.find("marquee/model/" + who + "/hair/") != std::string::npos) return skate1_hair_tint(big->read(e))[0];
+                    if (path.find("marquee/model/" + who + "/hair/") != std::string::npos) return skate1_hair_tints(big->read(e));
                 }
                 throw std::runtime_error(who + " has no hair in Skate 1's marquee.big");
             };
-            require(tint("mark_gonzales") < 0.6f && tint("jerry_hsu") == 1.f, "Skate 1's own hair colours");
+            const auto gonzales = tint("mark_gonzales"), hsu = tint("jerry_hsu");
+            std::cout << "Mark Gonzales' hair " << gonzales[0][0] << " and " << gonzales[1][0] << '\n';
+            require(gonzales[0] != gonzales[1] && std::min(gonzales[0][0], gonzales[1][0]) < 0.6f && hsu[1][0] == 1.f, "Skate 1's own hair colours");
         }
 
         // without the files: none of them, nothing thrown
