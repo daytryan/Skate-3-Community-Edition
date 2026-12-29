@@ -3,10 +3,14 @@
 User, 2026-12-29: "ray reconstruction would be cool also anything to improve prof would be good". Read at the sources on 2026-12-29 (links below); nothing of it was
 downloaded, built or measured here yet. HOST throughout: off by default, off = the game as it was.
 
-**Decided (user, 2026-12-29): "i dont rlly want dlss".** No DLSS, and so no Ray Reconstruction, which exists only inside NVIDIA's DLSS files: nothing of NVIDIA's is downloaded or built in.
-The section on it below is kept only so that nobody has to look it up again. FSR was asked about at the same time and is not answered: nothing of AMD's is downloaded before a yes to it.
+**Decided (user, 2026-12-29): "i dont rlly want dlss", then "i dont want frame gen or upscale but im good with ray recon".** So: no upscaler of anybody's (nothing of AMD's or Intel's is
+downloaded or built in), no frame generation, no DLSS Super Resolution. Ray Reconstruction alone, at the picture's own size (NVIDIA calls that DLAA), as a choice for the picture, off by default: it
+costs time, it wins none.
 
-## Which one for every card
+Fetched for it on that word, to `.deps/nvidia-ngx-310.9.16` (ignored by git, on this PC alone, never committed): headers, `nvsdk_ngx_d.lib`, `nvngx_dlssd.dll` (48.3 MB), the licence and the guide;
+each file's hash is the repository's (github.com/NVIDIA/DLSS, tag v310.9.16).
+
+## Not wanted: an upscaler for every card
 
 | | Vulkan | What comes with it | Licence | Cards |
 |---|---|---|---|---|
@@ -25,7 +29,7 @@ Inputs: colour before the tone curve and before bloom / depth of field, linear (
 the jitter), jitter Halton(2, 3) - 0.5 with 8 x (output / render)^2 steps, a reactive mask for what blends, exposure or its own, mip bias log2(render / output) - 1.
 Steps: 1.0 (native), 1.5 Quality, 1.7 Balanced, 2.0 Performance, 3.0.
 
-## Not wanted: DLSS and DLSS Ray Reconstruction (SDK 310.9.16, 2026-10-16)
+## Ray Reconstruction (and DLSS, not wanted) (SDK 310.9.16, 2026-10-16)
 
 - **Cards**: any RTX card, 20 and 30 series included. DLSS from driver 512.15, Ray Reconstruction from 580; the user's 621.40 does both.
 - **Cost on an RTX 3070** (NVIDIA's tables, Performance mode = half the width and height):
