@@ -64,6 +64,7 @@ struct DecorationPart {
     bool caster = false; // casts into the shadow cascades (the trees)
     // the indices it casts with (a lighter copy of the part: christmas_pack.hpp Decor::tree_shadow_indices); 0 = casts with first / count
     std::uint32_t shadow_first = 0, shadow_count = 0;
+    bool culls_back = false; // ==== city layer ==== its shadow pass: FRONT culled (else two-sided, alpha-tested); upload_static_pieces sets it from the material
 };
 
 // Full-screen FE blur applied to the 3D scene before the UI (retail render manager
@@ -468,6 +469,9 @@ public:
     // its bulbs) is drawn only when its bounds are in the view, and a caster part (a tree) casts only into the near shadow tiles its
     // bounds touch (as the living-world instances: frame culling on).
     void upload_decorations(std::span<const assets::SkateVertex>, std::span<const std::uint32_t> indices, std::span<const DecorationPart> parts);
+    // ==== city layer ==== HOST: the pieces the player built on a map that is no skate.Park, in a second such buffer: the street objects' uploads
+    // (every census, every prop that moves) never copy them, and only those in view are drawn. One part a piece; it casts by its materials.
+    void upload_static_pieces(std::span<const assets::SkateVertex>, std::span<const std::uint32_t> indices, std::span<const DecorationPart> parts);
     // Uploads visual map geometry, materials and RGBA8 mip-0 textures; mips are
     // generated on the GPU with a box filter (approximation: original mips are
     // not in the .skate intermediate). Texture ids are one-based; slot 0 = white.

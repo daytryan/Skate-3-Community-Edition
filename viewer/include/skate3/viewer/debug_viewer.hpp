@@ -466,6 +466,7 @@ public:
     // The same with a tree built away from the frame (CollisionWorld::build_dynamic_tree: the park editor's fuser job), taken when it
     // matches the tree triangles (object-dropper 2026-12-04).
     void set_dynamic_collision(std::vector<Triangle> triangles, std::vector<std::pair<std::uint32_t, std::uint32_t>> bodies, const CollisionWorld::PrebuiltTree* prebuilt);
+    bool set_dynamic_collision_tail(std::uint32_t keep, std::span<const Triangle> tail, std::vector<std::pair<std::uint32_t, std::uint32_t>> bodies); // ==== city layer ==== CollisionWorld::set_dynamic_tail
     bool move_dynamic_collision(std::uint32_t first, std::span<const Triangle> triangles); // CollisionWorld::move_dynamic
     std::optional<std::uint32_t> dropper_material_base(const std::string& object_name) const;
     // ==== career story ==== a challenge hull read with the world (DebugViewerOptions::mission_hulls): its geometry in world
@@ -494,6 +495,9 @@ public:
     std::optional<std::uint32_t> decoration_tree_material() const;
     void set_decorations(std::span<const assets::SkateVertex> vertices, std::span<const std::uint32_t> indices,
                          std::span<const render::DecorationPart> parts);
+    // ==== city layer ==== HOST: the pieces the player built on a map that is no skate.Park (render::VulkanRenderer::upload_static_pieces), all of
+    // them each call, until the next one or another map. Kept here: a new character that needs the whole map uploaded again must not lose them.
+    void set_static_pieces(std::vector<assets::SkateVertex> vertices, std::vector<std::uint32_t> indices, std::vector<render::DecorationPart> parts);
     // ==== christmas ==== this frame's bulb cards: world-space triangles with UI textures, drawn with the ribbons (after them). Swapped:
     // the caller gets the previous frame's buffers back to fill again (thousands of cards a frame, no new allocation).
     void set_decoration_cards(std::vector<render::RibbonVertex>& vertices, std::vector<render::RibbonBatch>& batches);

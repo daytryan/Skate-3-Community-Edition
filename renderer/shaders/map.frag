@@ -2267,6 +2267,7 @@ void main() {
     // the frame's variant the other 46 programs are compiled out.
     // (not const: a material whose program the bound set lacks is shaded as Performance Mode shades it, below)
     bool performance_world = s3_slim == 0u && (!s3_on(OFF_PROGRAMS) || (s3_frame.host_water.w & 1u) != 0u);
+    float city_piece = 0.0; // ==== city layer ==== > 0: a skate.Park piece in a world without a park's lightmap; its light's scale there
 #ifdef SKATE3_NATIVE_WORLD
     native_world=s3_slim!=0u||((m2.w&64u)!=0u&&m3.w!=0u);
     // A DMO (dynamicobject / alphatestdynamicobject, bank word 26 = 1): its state-0 technique by RenderMan+0x34786 (0x827C1188; the
@@ -2282,6 +2283,9 @@ void main() {
     // stays, INFERRED), which adds the park far set (shadowAtlasExponential) and g_DynamicShadowColour to the `default` program.
     else if(s3_slim==0u&&native_world&&s3_frame.park_flags.x!=0u&&s3_world_word(m3.w,material,26)==2u)
         dmo_program=s3_world_word(m3.w,material,27);
+    // ==== city layer ==== (word 26 = 3, viewer/src/retail_world.cpp): lit below, on its own program or on the plain path. Not the item held over
+    // the catalogue: its `foreground` programs read no lightmap (techniques 3 / 4), it looks as it does in a park
+    else if(s3_slim==0u&&native_world&&park_technique<3u&&s3_world_word(m3.w,material,26)==3u)city_piece=uintBitsToFloat(s3_world_word(m3.w,material,20));
     // ==== performance mode ==== (render/host_sky.hpp): the world is shaded by the plain path below (its colour, the baked lightmap,
     // the game's tone), not by its translated TU3 programs; in the frame's variant the whole program switch is compiled out.
     if(performance_world&&(dmo_program!=0u||!s3_performance_keeps(s3_world_word(m3.w,material,24)))){native_world=false;dmo_program=0u;}
@@ -2555,7 +2559,8 @@ void main() {
 #else
     const uint host_lightmap = m.y;
 #endif
-    host_sun_lit_material = (m2.w & FLAG_HOST_SUN_LIT) != 0u;
+    host_sun_lit_material = (m2.w & FLAG_HOST_SUN_LIT) != 0u ||
+                            (city_piece > 0.0 && s3_frame.host_light.x != 0.0); // ==== city layer ==== Dynamic Lighting on: no baked shadow either, the shadow map's
     // ==== glow cards ==== the families drawn ONE / ONE (visual_map.cpp build_blend_triangles: 41 glare, 42 godray, 43 Skate 2's flares and
     // added signs) and Skate 1's flares, blended by their alpha (46). A card is light, not a surface: nothing that covers, wets, shades
     // or relights a surface may touch it (added, its black must stay black), and fog only takes its light away.
@@ -2615,7 +2620,7 @@ void main() {
         const vec3 host_baked_lightmap = foreign_lightmap ? (native_world ? host_foreign_lightmap(m.y, m3.z, lightmap_uv) : lightmap)
                                        : s3_plain_world || m.y != 0u ? textureLod(sampler2D(textures[nonuniformEXT(m.y)], samplers[1]), lightmap_uv, 0.0).rgb : vec3(0.0);
         // a custom map's baked image is occlusion only (1 = open): scaled so host_dynamic_light's occlusion is the image's own value
-        const float baked_scale_live = foreign_lightmap ? host_foreign_baked_scale((m3.z & SKATE1_RAMP_BIT) != 0u) : 1.0;
+        const float baked_scale_live = foreign_lightmap ? host_foreign_baked_scale((m3.z & SKATE1_RAMP_BIT) != 0u) : city_piece > 0.0 ? 1.0 / city_piece : 1.0;
         const float baked_scale = host_sun_lit_material ? 0.12 : baked_scale_live;
         const float baked = s3_plain_world || m.y != 0u ? dot(host_baked_lightmap * host_baked_lightmap, vec3(0.2126, 0.7152, 0.0722)) * baked_scale : 0.45;
         const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
@@ -2667,6 +2672,21 @@ void main() {
         s3_host_pc.extra.z = floatBitsToUint(uintBitsToFloat(pc.extra.z) * (skate1_program ? pow(shadowed, 0.66) : shadowed));
 #endif
     }
+#ifdef SKATE3_NATIVE_WORLD
+    // ==== city layer ==== HOST (TU3 has these pieces in a skate.Park only, lit by its projected lightmap): the light a lightmap of this world would
+    // hold here, 0.12 in open shade and 0.33 N.L more in the sun (host_sun_share above), in the shadow of the map (28.8 m round the
+    // camera, as the DMOs'). The program's own lightmap is white, so it goes in through the exposure as Dynamic Lighting's does.
+    if (city_piece > 0.0 && !host_dynamic && s3_lit_view) {
+        vec3 hn = dot(world_normal, world_normal) > 1e-8 ? normalize(world_normal) : vec3(0.0, 1.0, 0.0);
+        if (!gl_FrontFacing) hn = -hn;
+        const float ndl = max(dot(hn, s3_frame.host_sun.y < 0.0 ? -s3_frame.host_sun.xyz : s3_frame.host_sun.xyz), 0.0);
+        vec3 direct = vec3(ndl > 0.0 ? 0.33 * ndl * host_world_shadow(world_position, hn) : 0.0), indirect = vec3(0.12);
+        host_weather_overcast(direct, indirect);
+        weather_light = direct.r + indirect.r;
+        lightmap = vec3(sqrt(weather_light * city_piece));
+        s3_host_pc.extra.z = floatBitsToUint(uintBitsToFloat(pc.extra.z) * weather_light * city_piece);
+    }
+#endif
     // defaultenvironment_defaultPS ucode 62-64: lightmap^2 = min(lightmap^2, s + (0.05, 0.09, 0.13)).
     if (stand_in_inputs && world_receiver && m.y != 0u && s3_frame.flags.x != 0u && !host_dynamic)
         lightmap = sqrt(min(lightmap * lightmap, vec3(s3_environment_csm(world_position)) + vec3(0.05, 0.09, 0.13)));
