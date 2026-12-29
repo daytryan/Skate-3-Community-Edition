@@ -303,6 +303,28 @@ layout(location = 13) in vec2 decal2_uv; // decal2environment_defaultVS o5.zw's 
 layout(location = 0) out vec4 out_colour;
 
 #define s3_lit_view (s3_slim != 0u || pc.mode.x == VIEW_LIT)
+// ==== ray tracing ==== (HOST; research/RAY_TRACING.md, ray_light.frag, vk_renderer.cpp record_rays) the frame's rays, worked out between the
+// depth pre-pass and this pass. A constant: without them the driver gets none of this. s3_ray, this pixel's: x how much of the sun reaches
+// it 0..1, y the share of the street lamps' light that does, z how open it is; below 0: not traced (s3_read_rays).
+layout(constant_id = 13) const bool s3_rays = false;
+layout(set = 0, binding = 29) uniform texture2D host_ray_light;
+vec3 s3_ray = vec3(-1.0);
+bool s3_ray_sun() { return s3_rays && s3_ray.x >= 0.0; }
+bool s3_ray_lamps() { return s3_rays && s3_ray.y >= 0.0; }
+float s3_ray_open() { return s3_ray.z >= 0.0 ? s3_ray.z : 1.0; }
+// The rays' picture holds the pre-pass's distance: a pixel of something else (glass, a moved object, an edge's other side) looks at the four beside
+// it, then does without. Only the scene's own pass reads it (camera_position.w: the reflections' own passes).
+void s3_read_rays() {
+    if (!s3_rays || s3_frame.host_rays.x == 0u || pc.camera_position.w != 0.0) return;
+    const float here = 1.0 / gl_FragCoord.w;
+    const ivec2 beside[5] = ivec2[5](ivec2(0), ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+    for (int k = 0; k < 5; ++k) {
+        const vec4 ray = texelFetch(sampler2D(host_ray_light, samplers[0]), ivec2(gl_FragCoord.xy) + beside[k], 0);
+        if (abs(ray.w - here) > 0.02 * here + 0.02) continue;
+        s3_ray = mix(vec3(-1.0), ray.xyz, notEqual(s3_frame.host_rays.xxx & uvec3(1u, 2u, 4u), uvec3(0u)));
+        return;
+    }
+}
 const uint VIEW_LIT = 0u, VIEW_ALBEDO = 1u, VIEW_LIGHTMAP = 2u, VIEW_MATERIAL = 3u, VIEW_DECAL = 4u,
            VIEW_DISTANCE = 5u, // ==== baked reflections ==== the bake's own view (render/reflection_probes.hpp)
            VIEW_BLACK = 6u, VIEW_WHITE = 7u; // ==== render layers ==== one flat colour, the surface's own cut-out and alpha
@@ -516,9 +538,11 @@ vec4 s3_host_cube(vec4 game, vec3 r, float live_weight);
 // Dynamic Lighting supplies the lightmap and the near cascade's attenuation through exposure.
 // The translated program reads a white lightmap (bank word 33) and zero coverage in the blurred cascade.
 bool s3_host_dynamic_lighting = false;
-#define s3_world_csm_grad(image,p,dx,dy) (s3_host_dynamic_lighting ? vec4(0.0) : s3_world_atlas_grad(image,p,dx,dy))
-#define s3_world_csm_lod(image,p,lod) (s3_host_dynamic_lighting ? vec4(0.0) : s3_world_atlas_lod(image,p,lod))
-#define s3_world_csm_tex(image,p,dx,dy) (s3_host_dynamic_lighting ? vec4(0.0) : s3_world_atlas_tex(image,p,dx,dy))
+// (the cascades' answer in the atlas's own terms, as s3_world_s2csm_grad below)
+#define s3_world_ray_csm(taken) (s3_ray_sun() ? vec4(-1e30, 1.0 - s3_ray.x, 0.0, 0.0) : taken)
+#define s3_world_csm_grad(image,p,dx,dy) (s3_host_dynamic_lighting ? vec4(0.0) : s3_world_ray_csm(s3_world_atlas_grad(image,p,dx,dy)))
+#define s3_world_csm_lod(image,p,lod) (s3_host_dynamic_lighting ? vec4(0.0) : s3_world_ray_csm(s3_world_atlas_lod(image,p,lod)))
+#define s3_world_csm_tex(image,p,dx,dy) (s3_host_dynamic_lighting ? vec4(0.0) : s3_world_ray_csm(s3_world_atlas_tex(image,p,dx,dy)))
 uint s3_world_word(uint profile,uint material,int word){if(word==33&&s3_host_dynamic_lighting)return 0u;return world_bank[(material-1u)*96u+uint(word)];} // (profile: the bank texture, whose rows the buffer holds)
 vec4 s3_world_four(uint profile,uint material,int word){return uintBitsToFloat(uvec4(s3_world_word(profile,material,word),s3_world_word(profile,material,word+1),s3_world_word(profile,material,word+2),s3_world_word(profile,material,word+3)));}
 // i_params of dynamicobject_ghostPS: the DMO presentation entity's +0x210 vector, (1, 0, 0, 0) from the ctor 827C0FD0 with x = the
@@ -617,6 +641,7 @@ float s3_world_diffuse_alpha(uint profile, uint material, vec2 xy) {
 // (finest covering cascade by max(|x|,|y|) < 0.99), 28-33 and 51-54
 // (s = saturate(1 - coverage + [blurred depth >= saturate(d - g_CSMBlurBias.x)])).
 float s3_environment_csm(vec3 p) {
+    if (s3_ray_sun()) return s3_ray.x; // ==== ray tracing ====
     const vec4 P = vec4(p, 1.0);
     const float x0 = dot(s3_frame.csm_row0[0], P), y0 = dot(s3_frame.csm_row1, P), d = dot(s3_frame.csm_row2, P);
     const vec2 c1 = vec2(x0, y0) * s3_frame.csm_row0[1].xy + s3_frame.csm_row0[1].zw;
@@ -931,6 +956,7 @@ vec3 host_lamp_light(vec3 n, vec3 p, float strength, bool world_receiver, out ve
             shadow += host_lamp_colour(i, lamp_base) * (facing * reach * occlusion);
         }
     const float exposure = 15.0 * strength * s3_frame.host_lamp_params.z;
+    if (world_receiver && s3_ray_lamps()) sum *= s3_ray.y, shadow = vec3(0.0); // ==== ray tracing ==== (the skater's shadow is in it)
     blocked = shadow * shadow_range * exposure;
     return sum * exposure;
 }
@@ -1767,7 +1793,8 @@ vec3 host_dynamic_light(vec3 n, vec3 p, float baked) {
     const float crease = host_sun_lit_material ? smoothstep(0.0, 0.35, baked / 0.12) : 1.0;
     // the HDRI's sun points elsewhere than the baked one: its shadow is the world-shadow map's (1), or none with dynamic shadows off (2)
     const float rule = host_sun_lit_material && s3_frame.host_light.y == 0.0 ? s3_frame.host_light.w : s3_frame.host_light.y;
-    const float shadow = rule == 1.0 ? (ndl > 0.0 ? host_world_shadow(p, n) : 0.0)
+    const float shadow = s3_ray_sun() ? s3_ray.x // ==== ray tracing ====
+                       : rule == 1.0 ? (ndl > 0.0 ? host_world_shadow(p, n) : 0.0)
                        : rule == 2.0 ? 1.0
                        : clamp((baked - 0.12) / max(0.33 * ndl, 0.02), 0.0, 1.0);
     if (s3_frame.host_sky.x != 0.0 && s3_frame.host_sky.w > 0.0) {
@@ -1782,6 +1809,7 @@ vec3 host_dynamic_light(vec3 n, vec3 p, float baked) {
         vec3 direct = host_source_colour(sun, s3_frame.host_sun_temperature) * (ndl * shadow * crease);
         const vec3 sky_fill = host_scene_refinements() ? vec3(0.005, 0.007, 0.010) * host_night() : vec3(0.0);
         vec3 indirect = (sky + sky_fill) * occlusion;
+        if (s3_rays) indirect *= s3_ray_open(); // ==== ray tracing ====
         host_weather_overcast(direct, indirect);
         host_sun_share = dot(direct, vec3(0.2126, 0.7152, 0.0722)) / max(dot(direct + indirect, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
         return direct + indirect;
@@ -1789,6 +1817,7 @@ vec3 host_dynamic_light(vec3 n, vec3 p, float baked) {
     const vec3 ambient = mix(vec3(0.62, 0.56, 0.48), vec3(0.95, 1.0, 1.1), n.y * 0.5 + 0.5);
     vec3 direct = host_source_colour(vec3(1.0, 0.95, 0.86), s3_frame.host_sun_temperature) * (0.45 * ndl * shadow * crease);
     vec3 indirect = ambient * (0.16 * occlusion);
+    if (s3_rays) indirect *= s3_ray_open(); // ==== ray tracing ====
     host_weather_overcast(direct, indirect);
     host_sun_share = dot(direct, vec3(0.2126, 0.7152, 0.0722)) / max(dot(direct + indirect, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
     return direct + indirect;
@@ -1853,7 +1882,10 @@ vec3 host_probe_lit(vec3 hit, vec3 from_probe, float layer, float lod) {
     vec3 light;
     if (s3_on(OFF_DYNAMIC) && s3_frame.host_light.x != 0.0) {
         const float keep = host_sun_share; // (host_dynamic_light sets it for the pixel being drawn)
+        const vec3 own_ray = s3_ray; // ==== ray tracing ==== (that pixel's, not the point's it reflects)
+        if (s3_rays) s3_ray = vec3(-1.0);
         light = host_dynamic_light(facing, hit, baked) / max(baked, 0.02);
+        if (s3_rays) s3_ray = own_ray;
         host_sun_share = keep;
     } else {
         const float occlusion = clamp(baked / 0.12, 0.15, 1.0);
@@ -2276,6 +2308,9 @@ void main() {
     // sea. The overhaul's water draws an opaque sea with the real reflection, so they would only stick out (1.2 m above it at the
     // Industrial harbour) and show twice in the reflection.
     if (m3.x == 32u && s3_frame.host_reflect.w > 0.0 && (s3_frame.host_water.x & 1u) != 0u && s3_lit_view) discard;
+#endif
+#ifndef SKATE3_NATIVE_CHARACTER
+    s3_read_rays(); // ==== ray tracing ====
 #endif
     const bool sky_pixel = s3_class_has(S3_CLASS_NO_SKY) && (m2.w & 128u) != 0u;
     vec3 sky_view = vec3(0.0);
@@ -2712,7 +2747,7 @@ void main() {
         const float level = max(dot(light, luma), 1e-4);
         host_light_tint = sqrt(clamp(light / level, vec3(0.5), vec3(1.6)));
         // Each shadow only blocks its own light. Apply both in linear luminance so the shadow cannot add a colour cast.
-        const float s = s3_frame.flags.x != 0u ? s3_environment_csm(world_position) : 1.0;
+        const float s = s3_frame.flags.x != 0u && !s3_ray_sun() ? s3_environment_csm(world_position) : 1.0; // (the rays' shadow, everybody's, is in the light)
         host_detail_spec *= s;
         // ==== skate 1 / skate 2 worlds ==== the live light comes back in the game's own scale (/ host_foreign_baked_scale): these worlds
         // draw at world exposure 1 (debug_viewer.cpp WORLD_EXPOSURE) with lightmaps 1.5..3 x as bright as Skate 3's, where Skate 3's own
@@ -3441,6 +3476,8 @@ void main() {
             host_lamp_highlight *= exposure * uintBitsToFloat(pc.extra.z);
         }
     }
+    // ==== ray tracing ==== where the light is the lightmap's, the share the rays find open (Dynamic Lighting: the sky's light alone, above)
+    if (s3_rays && world_receiver && !host_dynamic && !host_emissive_material && s3_lit_view) colour *= sqrt(s3_ray_open());
     const vec3 deck_base = colour;
     // The existing board-space frame follows flips and carried poses. Treat only
     // the grip-facing surface as matte tape, independent of its world orientation.

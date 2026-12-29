@@ -493,6 +493,8 @@ class GraphicsOverhaul final : public Mod {
         // God Rays (HostLighting::god_rays): the same scale
         bool god_rays = false;
         double god_ray_strength = 5;
+        // ==== ray tracing ==== (HostLighting::Rays; research/RAY_TRACING.md): off by default, not in presets
+        bool ray_shadows = false, ray_lamps = false, ray_occlusion = false;
         bool dof = false, dof_near = false;
         int dof_focus = 0;
         double dof_distance = 10, dof_strength = 4, dof_range = 4;
@@ -730,6 +732,7 @@ class GraphicsOverhaul final : public Mod {
         storage.set("dof", cfg_.dof); storage.set("dof_focus", static_cast<double>(cfg_.dof_focus)); // not in presets either
         storage.set("dof_distance", cfg_.dof_distance); storage.set("dof_strength", cfg_.dof_strength);
         storage.set("dof_range", cfg_.dof_range); storage.set("dof_near", cfg_.dof_near);
+        storage.set("ray_shadows", cfg_.ray_shadows); storage.set("ray_lamp_shadows", cfg_.ray_lamps); storage.set("ray_occlusion", cfg_.ray_occlusion); // nor these
         storage.save();
     }
 
@@ -881,7 +884,7 @@ public:
         read_appearance(preset);
         if (!sky.empty()) cfg_.sky = to_utf8(sky);
         auto look = looks(g);
-        look.surface_detail = g.surface_detail; look.ambient_occlusion = g.ambient_occlusion; look.dof = g.dof; look.debug_camera = g.debug_camera;
+        look.surface_detail = g.surface_detail; look.ambient_occlusion = g.ambient_occlusion; look.dof = g.dof; look.rays = g.rays; look.debug_camera = g.debug_camera;
         g = std::move(look);
         return {};
     }
@@ -950,6 +953,7 @@ private:
         g.fog_look.tint = cfg_.fog_tint;
         g.sun_rays = cfg_.sun_rays ? static_cast<float>(cfg_.sun_ray_strength / 5.0) : 0.f;
         g.god_rays = cfg_.god_rays ? static_cast<float>(cfg_.god_ray_strength / 5.0) : 0.f;
+        g.rays = {cfg_.ray_shadows, cfg_.ray_lamps, cfg_.ray_occlusion};
         g.dof.on = cfg_.dof;
         g.dof.focus = cfg_.dof_focus;
         g.dof.distance = static_cast<float>(cfg_.dof_distance);
@@ -2045,6 +2049,9 @@ public:
         cfg_.dof_strength = std::clamp(storage.number("dof_strength", 4), 1.0, 10.0);
         cfg_.dof_range = std::clamp(storage.number("dof_range", 4), 0.0, 50.0);
         cfg_.dof_near = storage.flag("dof_near", false);
+        cfg_.ray_shadows = storage.flag("ray_shadows", false);
+        cfg_.ray_lamps = storage.flag("ray_lamp_shadows", false);
+        cfg_.ray_occlusion = storage.flag("ray_occlusion", false);
         read_presets();
         render::set_automatic_sign_glow_enabled(true);
         apply();
@@ -2058,6 +2065,7 @@ public:
             submenu_row("Presets", "presets"),
             submenu_row("Sun & Shadows", "lighting"),
             submenu_row("Light Rays", "rays"),
+            submenu_row("Ray Tracing", "ray_tracing"),
             submenu_row("Street Lamps", "lamps"),
             submenu_row("Sky", "sky"),
             submenu_row("Fog", "fog"),
@@ -2110,6 +2118,25 @@ public:
             toggle("God Rays", &Settings::god_rays),
             slider_row("God Ray Strength", 1, 10, 1, [this] { return cfg_.god_ray_strength; }, [this](double n) { cfg_.god_ray_strength = n; save(); apply(); }),
         }));
+        // ==== ray tracing ==== (user 2026-12-29: "i want you to work on ray tracing in the graphics overhaul"): grey, with the reason under
+        // them, where the card or the driver has none
+        {
+            const auto ray_row = [this](const char* title, bool Settings::*field) {
+                auto row = toggle(title, field);
+                row.enabled = [] { return render::host_ray_tracing_missing().empty(); };
+                return row;
+            };
+            assets::HostSettingRow note;
+            note.label = true;
+            note.title = "Lowers the frame rate";
+            note.title_now = [] { const auto why = render::host_ray_tracing_missing(); return why.empty() ? std::string("Lowers the frame rate") : why; };
+            screens.push_back(screen("ray_tracing", "Ray Tracing", {
+                ray_row("Sun Shadows", &Settings::ray_shadows),
+                ray_row("Lamp Shadows", &Settings::ray_lamps),
+                ray_row("Ambient Occlusion", &Settings::ray_occlusion),
+                note,
+            }));
+        }
         // Depth of Field (user 2026-12-11: "could u add dof settings"): off by default. Focus Skater follows the player (the replay camera
         // too); Focus Distance is used with Focus Distance chosen.
         screens.push_back(screen("dof", "Depth of Field", {
@@ -2180,7 +2207,7 @@ public:
         g.live_reflections = retail.live_reflections; g.subsurface_skin = retail.subsurface_skin; g.neon_indicators = retail.neon_indicators;
         g.baked_reflections = retail.baked_reflections;
         g.surface_detail = retail.surface_detail; g.ambient_occlusion = retail.ambient_occlusion;
-        g.fog = retail.fog; g.light_bloom = retail.light_bloom; g.fog_look = retail.fog_look; g.dof = retail.dof; g.sun_rays = retail.sun_rays; g.god_rays = retail.god_rays;
+        g.fog = retail.fog; g.light_bloom = retail.light_bloom; g.fog_look = retail.fog_look; g.dof = retail.dof; g.sun_rays = retail.sun_rays; g.god_rays = retail.god_rays; g.rays = retail.rays;
         g.weather_off = true; // ==== weather ==== the Weather mod draws nothing without the overhaul (none left drying or melting either)
         g.scene_refinements = retail.scene_refinements; g.foliage_season = retail.foliage_season;
         g.debug_camera = false;

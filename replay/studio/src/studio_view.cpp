@@ -493,6 +493,11 @@ void StudioScreen::inspector_graphics(ui::Rect& r) {
         kelvin("gfx-sunk", "Sun Colour", s.sun_kelvin);
         amount("gfx-sunrays", "Sun Rays", x.sun_rays, 0.f, 2.f, .2f, 0.f, x.sun_rays <= 0.f ? "Off" : "%.1f");
         amount("gfx-godrays", "God Rays", x.god_rays, 0.f, 2.f, .2f, 0.f, x.god_rays <= 0.f ? "Off" : "%.1f");
+        section(r, "RAY TRACING");
+        if (links.ray_tracing_missing.empty()) {
+            toggles("gfx-rays", "Sun Shadows", x.ray_shadows, "Lamp Shadows", &x.ray_lamps);
+            toggles("gfx-raysao", "Occlusion", x.ray_occlusion, "", nullptr);
+        } else note(links.ray_tracing_missing, theme::text_faint);
         section(r, "SKY");
         if (clock_ - skies_scanned_ > 3.0) { // the mod's skies folder (a sky dropped on the window lands there)
             skies_scanned_ = clock_;

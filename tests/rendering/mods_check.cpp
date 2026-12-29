@@ -959,7 +959,7 @@ int main() {
         pump();
         check(!modding::realistic_request().on && !modding::realistic_control().running(),
               "the Realistic Mod switched off from the check again: stock asked, the window sees it off");
-        enum class GraphicsSection { presets, lighting, rays, lamps, sky, fog, water, dof, enhancements, tools }; // the page's order
+        enum class GraphicsSection { presets, lighting, rays, ray_tracing, lamps, sky, fog, water, dof, enhancements, tools }; // the page's order
         auto open_graphics_section = [&](GraphicsSection section) {
             open_mod("Graphics Overhaul");
             for (int k = 0; k < kOwnRows + static_cast<int>(section); ++k) press(assets::FeInput::down);
@@ -1087,6 +1087,20 @@ int main() {
         check(render::host_lighting().god_rays == 1.f, "Right on God Rays turns them on at the default strength");
         press(assets::FeInput::left);
         check(render::host_lighting().god_rays == 0.f, "Left turns God Rays off again");
+        // ==== ray tracing ==== off by default; grey, with the reason, where the card has none
+        render::set_host_ray_tracing_missing("");
+        check(!render::host_lighting().rays.any(), "Ray tracing starts off");
+        open_graphics_section(GraphicsSection::ray_tracing);
+        check(has(u"Sun Shadows") && has(u"Lamp Shadows") && has(u"Ambient Occlusion") && has(u"Lowers the frame rate") && graphics_panel_fits(), "Ray Tracing lists its rows within the viewport");
+        press(assets::FeInput::right);
+        check(render::host_lighting().rays.shadows && !render::host_lighting().rays.lamps, "Right on Sun Shadows turns them on alone");
+        press(assets::FeInput::left);
+        check(!render::host_lighting().rays.any(), "Left turns them off again");
+        render::set_host_ray_tracing_missing("Not on this graphics card or driver");
+        open_graphics_section(GraphicsSection::ray_tracing);
+        press(assets::FeInput::right);
+        check(!render::host_lighting().rays.any() && has(u"Not on this graphics card or driver"), "On a card without ray tracing the rows do nothing and the page says why");
+        render::set_host_ray_tracing_missing("");
 
         // Depth of Field (user 2026-12-11: "could u add dof settings"): off by default; its page turns it on in the renderer
         check(!render::host_lighting().dof.on, "Depth of Field starts off");
