@@ -22,6 +22,30 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+BLOOM IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/overhaul-bloom-5d340b`, worktree `.claude\worktrees\overhaul-bloom-5d340b`, side session of Core: S3CE; user:
+  "also pls add a bloom effect to the graphics overhaul", then "push"). Design, the numbers and how they were found: research/OVERHAUL_BLOOM.md.
+- Game Settings > Mods > Graphics Overhaul > Bloom: Bloom (off by default) and Bloom Strength 1 to 10; the Replay Editor's Graphics tab has it too. Everything bright in the picture
+  glows softly; it takes the place of the game's own small bloom while it is on. Presets without the setting leave it as the player has it. The old "Light Bloom" row (the lamps'
+  halos) is called Light Halos now, same setting.
+- Pushed at the user's word BEFORE it was built with ray tracing's main in it and with the last strength. Built and run before that (ea9c76c1): University, DownTown, Industrial and the
+  Skate 1 and 2 maps with Bloom on, three of them with the Vulkan validation layers and no message; `mods_builtin` and `picture_bloom` passed.
+- NOT checked yet, queued on the branch: a build of this state; its tests, `replay_studio_tests` too; that the picture with Bloom off is the same as before; the new strength in the game
+  (tuned on saved pictures only); ray tracing with it; HDR, Classic Look, the Vulkan 1.2 mode, 4:3 and ultrawide; the cost at 2560 x 1440.
+- NOT checked and not queued: AMD and Intel cards, custom maps, Render Video, by hand.
+
+RAY TRACING IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/ray-tracing-7eb622`, worktree `.claude\worktrees\ray-tracing-7eb622`, side session of Core: S3CE; user: "i want
+  you to work on ray tracing in the graphics overhaul", then path tracing, everything made to glow gives light, the weather, "allow low med high for raycount ect", "re work all the current
+  presets ... make it a toggle in the presets", more presets; after playing it: "its good", "just push it to main"). Design, passes, numbers, test aids: research/RAY_TRACING.md.
+- Game Settings > Mods > Graphics Overhaul > Ray Tracing: Sun Shadows, Lamp Shadows, Ambient Occlusion, Reflections, Emissive Lights, Path Tracing, Ray Quality; all off by default. The
+  replay's Graphics tab has them too. Grey with the reason on a card without ray tracing and in the Vulkan 1.2 mode. Presets page: Ray Tracing switches all of it, and a preset may have
+  `rt_<key>` lines for that look. Twenty-five presets, ten of them new; Blue Night and Green Night skies.
+- Checked: full build; every test passes (`mods_builtin` again after the last menu fix); hidden runs with the Vulkan validation layers and every ray on, by day, in rain, snow and storm: no
+  messages; University, DownTown, San Vanelona by day and night; the user's own runs on an RTX 3070. Cost there at 2560 x 1440, all rays: + 9 ms Low, + 11 to 13 Medium, + 18 to 22 High,
+  measured before the last speed-up.
+- NOT checked: AMD and Intel cards, Skate 1 maps, custom maps, HDR, Party Play, videos rendered with rays, the Vulkan 1.2 mode by hand; the picture and speed with every ray off against
+  the build before, side by side.
+- Next, on the branch, not built yet: the presets after a second round of judging, softer sun shadows under a closed cloudy sky, docs/MODDING.md.
+
 CLOTHES ARE DRAWN FROM BOTH SIDES (2026-12-29, branch `clothes-both-sides` on CE main 671472dc, worktree `.CLAUDE WORKSPACES\skate3-ce-clothes`, session
   "performance bugs"; user: "make clothing not do backface culling ples"; merged into CE main 2026-12-29: "it looks good merge it")
 - What a skater wears (tops, trousers, shoes, socks, hats, belts, wrist items, props, rings) shows its inside at a neck hole, a sleeve end, a hem or a skirt
