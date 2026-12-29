@@ -129,18 +129,30 @@ RAY TRACING IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/ray-tr
   the build before, side by side.
 - Next, on the branch, not built yet: the presets after a second round of judging, softer sun shadows under a closed cloudy sky, docs/MODDING.md.
 
-CLOTHES ARE DRAWN FROM BOTH SIDES (2026-12-29, branch `clothes-both-sides` on CE main 671472dc, worktree `.CLAUDE WORKSPACES\skate3-ce-clothes`, session
-  "performance bugs"; user: "make clothing not do backface culling ples"; merged into CE main 2026-12-29: "it looks good merge it")
+CLOTHES ARE DRAWN FROM BOTH SIDES (2026-12-29, branches `clothes-both-sides` ("it looks good merge it") and `clothes-own-inside` (the linings
+  below; "Merge it"), both merged into CE main, worktree `.CLAUDE WORKSPACES\skate3-ce-clothes`, session "performance bugs"; user: "make clothing not do backface culling ples")
 - What a skater wears (tops, trousers, shoes, socks, hats, belts, wrist items, props, rings) shows its inside at a neck hole, a sleeve end, a hem or a skirt
-  instead of the background: `both_sides`, renderer/src/visual_map.cpp. On purpose unlike the game, which culls it all (research/CULLING.md section 5), so
+  instead of the background: `worn_material`, assets/src/skater_model.cpp. On purpose unlike the game, which culls it all (research/CULLING.md section 5), so
   this one is not a retail fix for skate 3 cpp. No switch.
 - As before: the body, the skin a shaped top leaves bare, hair, beard, piercings, board, glasses, full custom characters.
 - An inside face is lit with its normal turned round. One closer than 35 cm to the camera is left out: the Advanced Editor's Head Cam sits in the head.
+- `clothes-own-inside`: the insides a garment brings itself stay one-sided as in the game (`find_insides`, same file; how they are told apart: research/CULLING.md):
+  the strip behind a hem, a jacket's lining, a closed shell. The first merge drew their backs: the women's pack's pleated skirt got a pale hem where
+  its two layers cross, and a white line hung under Mark Appleyard's tee from behind. Each such sheet moves to a one-sided copy of its material, at most
+  one per item, and is drawn first: two draws an item, not one a sheet (a pack's studded belt would have made 1,076).
 - Skate 1 and 2 clothes and loose hems gain the most; many of Skate 3's own have modelled edges and look the same.
 - docs/MODDING.md and the Blender cosmetics kit say it too: a single sheet will do.
-- Checked at ab33ecca: full build; ctest 307 of 307 (-E world_query_candidate, SKATE1_DATA and SKATE2_DATA set); 199 clothes photographed before and
-  after: gaps filled, nothing lost.
-- NOT checked yet (waits for the graphics card): the 35 cm rule (82ee4184) in the Head Cam, the clothes in the sun and in motion, the women's pack, speed.
+- Checked for the first merge: before / after pictures of 199 clothes (gaps filled, nothing lost); from inside a cap and a Head Cam ride (as before); three
+  recorded rides frame by frame (no flicker); the user's skater and three men in the sun at University (at most 600 px of 2560x1440, nothing glows); insides
+  coloured on 458 of the game's clothes, 800 pictures: at openings, and the linings above.
+- Checked for `clothes-own-inside` with main 4ec3f10b: full build 0 warnings, ctest 292 of 292; the rule run over all 1,244 clothes of the game and 1,128 pack
+  items; 24 pictures against the original: skirt, belts and linings as before, the openings (unzipped hoodie, shorts, a tucked polo) still filled.
+  One run in University at the normal spawn with the user's skater and the pros: clean, 27 models loaded as before; the
+  skater's picture is the first merge's but for 11 pixels at the shoes.
+- Known, left: the strip under Ryan Gallant's hoodie that stands in for a tee shows its inside from below and behind, a white band (the original: a gap).
+- Speed: NOT measured. Six runs at 17:16 fell into the time the PC was hot and pinned to its small cores, so they do not count; `speed.sh` again when the user
+  says so (it needs a quiet PC).
+- Not checked: other players' clothes online (the same drawing code), an RTX-less or old card.
 
 THREE TESTS THAT FAILED NOW AND THEN, AND A HANG WHEN A VIDEO ENDS (2026-12-29, branch `flaky-tests` on CE main 5fc0db2e, worktree
   `.CLAUDE WORKSPACES\skate3-ce-flaky-tests`, side session of the CE main session; merged into CE main 2026-12-29)
