@@ -8756,6 +8756,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             }
         ray_world_generation = map_geometry_generation;
         ray_materials.assign(material, material + map_materials.count);
+        ray_world_scale = 1.f;
+        for (const VisualMaterial& m : ray_materials) if (m.flags & visual_material_flags::skate2_lightmap) { ray_world_scale = m.reserved[0] & 536870912u ? .7f : .33f; break; }
         ray_world_emitters.clear();
         {
             RayGlowParts parts;
@@ -8855,6 +8857,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     struct RayGlowPart { double area = 0.; double at[3]{}, facing[3]{}, uv[2]{}; float low[2]{1e9f, 1e9f}, high[2]{-1e9f, -1e9f}; };
     using RayGlowParts = std::map<std::array<int, 7>, RayGlowPart>; // by material, place and facing
     std::vector<VisualMaterial> ray_materials; // the map's, as build_ray_world read them
+    float ray_world_scale = 1.f; // map.frag host_foreign_baked_scale: a Skate 1 / Skate 2 map's brightness in the live light's units
     std::map<std::uint32_t, std::pair<float, std::uint32_t>> ray_sign_glow; // by material (map_world_bank)
     std::vector<RayEmitter> ray_world_emitters, ray_decor_emitters, ray_point_emitters, ray_emitters; // the last: all of them
     std::uint64_t ray_emitters_world = 0, ray_emitters_decor = 0, ray_emitters_points = 0, ray_point_serial = 1; // what ray_emitters was made from
@@ -8907,7 +8910,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             if (!(bright > 0.f)) continue;
             // (something small made to glow is a lamp, a tunnel's tubes: brighter than the picture can show it, where a big sign is not)
             const float lamp = std::clamp(1.f / std::sqrt(static_cast<float>(part.area)), 1.f, 3.f);
-            e.facing[3] = ray_glow_gain * bright * lamp * static_cast<float>(part.area) / 3.14159265f;
+            e.facing[3] = ray_glow_gain * ray_world_scale * std::min(bright, 4.f) * lamp * static_cast<float>(part.area) / 3.14159265f;
             std::memcpy(&e.colour[3], &picture, sizeof(float));
             for (int k = 0; k < 2; ++k) e.uv[k] = static_cast<float>(part.uv[k] / part.area);
             e.uv[2] = std::clamp(std::max(part.high[0] - part.low[0], part.high[1] - part.low[1]), 0.f, 1.f);
@@ -11090,6 +11093,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         ++map_geometry_generation; world_shadow_kept.valid = false; // ==== performance ==== the world shadow map's geometry
         destroy(prop_vertices); destroy(prop_indices);
         destroy(decor_vertices); destroy(decor_indices); // ==== christmas ====
+        ray_point_emitters.clear(); // ==== ray tracing ==== (their fairy lights: the next map's come with its own)
         decor_parts.clear(); decor_scene_runs.clear(); decor_casters.clear(); for (auto& t : decor_tile_runs) t.clear();
         release_pending_uploads();
         for (auto& b : board_vertices) destroy(b);
@@ -12117,9 +12121,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             }
             if (bad_numbers) std::cout << "NATIVE_WORLD texture numbers left out: " << bad_numbers << '\n';
             ray_sign_glow.clear(); // ==== ray tracing ==== the lit signs' brightness and picture (ray_shade.glsl RayHit::glow)
-            if (ray_ready) for (std::size_t r = 0; r < bank.size() / row; ++r)
-                if (const std::uint32_t program = bank[r * row + 24]; program == 1516669160u || program == 2550576316u || program == 1674854891u || program == 615299101u)
-                    ray_sign_glow[static_cast<std::uint32_t>(r + 1)] = {std::bit_cast<float>(bank[r * row + 1]), bank[r * row + 32]};
+            if (ray_ready) for (std::size_t r = 0; r < bank.size() / row && r + 1 < data.materials.size(); ++r)
+                if (const float bright = std::bit_cast<float>(bank[r * row + 1]); (data.materials[r + 1].flags & visual_material_flags::host_emissive) && bright > 0.f && bright < 64.f && bank[r * row + 32])
+                    ray_sign_glow[static_cast<std::uint32_t>(r + 1)] = {bright, bank[r * row + 32]};
             upload(map_world_bank, bank.data(), bank.size() * sizeof(std::uint32_t), static_cast<std::uint32_t>(bank.size()), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, progress);
             // ==== program census ==== ==== park census ==== the program each row runs, as map.frag picks it: outside a skate park
             // word 24 (`default`); in one a DMO (word 26 = 1) its word 27 (`skatepark`), a static material (word 26 = 2) word 27
