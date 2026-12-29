@@ -23,7 +23,7 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 
 ENTRIES, NEWEST FIRST
 CLOTHES ARE DRAWN FROM BOTH SIDES (2026-12-29, branch `clothes-both-sides` on CE main 671472dc, worktree `.CLAUDE WORKSPACES\skate3-ce-clothes`, session
-  "performance bugs"; user: "make clothing not do backface culling ples"; NOT merged: waits for the user's word)
+  "performance bugs"; user: "make clothing not do backface culling ples"; merged into CE main 2026-12-29: "it looks good merge it")
 - What a skater wears (tops, trousers, shoes, socks, hats, belts, wrist items, props, rings) shows its inside at a neck hole, a sleeve end, a hem or a skirt
   instead of the background: `both_sides`, renderer/src/visual_map.cpp. On purpose unlike the game, which culls it all (research/CULLING.md section 5), so
   this one is not a retail fix for skate 3 cpp. No switch.
