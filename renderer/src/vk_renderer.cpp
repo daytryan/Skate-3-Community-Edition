@@ -8615,6 +8615,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     std::array<VkImage, 12> ray_images{};
     std::array<VkDeviceMemory, 12> ray_memory{};
     std::array<VkImageView, 12> ray_views{};
+    std::vector<std::uint32_t> ray_actor_shape; // what ray_actors was last built from, and the frames fitted since
+    std::uint32_t ray_actor_refits = 0;
     std::uint32_t ray_turn = 0;                        // the frames with rays so far: another direction for every path, and whose turn it is above
     std::array<std::uint32_t, 2> ray_history_turn{};   // the last ray_turn that wrote the paths' / the glow's history, 0 none
     std::array<double, 16> ray_last_view{};            // that frame's view-projection
@@ -8622,7 +8624,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // Low, Medium, High (user 2026-12-29: "allow low med high for raycount ect"): the rays a pixel of the light (twice as many for the occlusion), the paths
     // a pixel and their bounces, the glowing things a pixel picks, the smoothing's steps (more paths need less of it: finer light)
     struct RayQuality { std::uint32_t rays, paths, bounces, picks, steps; };
-    static constexpr RayQuality ray_qualities[3] = {{1, 1, 2, 1, 4}, {2, 2, 2, 2, 4}, {4, 4, 3, 4, 3}};
+    static constexpr RayQuality ray_qualities[3] = {{1, 1, 2, 1, 4}, {1, 2, 2, 2, 4}, {2, 4, 3, 4, 3}};
     static constexpr std::uint32_t ray_history_frames = 32; // (at most 63: ray_history.frag's six bits)
     bool ray_view_changed = false; // the map's sets name another view than ray_views[2]
     std::uint32_t rays_wanted = 0; // this frame's map.frag host_rays.x
@@ -8683,11 +8685,12 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         s.address = ray_api.address(device, &at);
     }
     void ray_build(VkCommandBuffer cb, const RayStructure& into, VkAccelerationStructureTypeKHR type, VkBuildAccelerationStructureFlagsKHR flags,
-                   std::span<const VkAccelerationStructureGeometryKHR> geometries, std::span<const VkAccelerationStructureBuildRangeInfoKHR> ranges, VkDeviceAddress scratch) const {
+                   std::span<const VkAccelerationStructureGeometryKHR> geometries, std::span<const VkAccelerationStructureBuildRangeInfoKHR> ranges, VkDeviceAddress scratch, bool update = false) const {
         VkAccelerationStructureBuildGeometryInfoKHR info{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR};
         info.type = type;
         info.flags = flags;
-        info.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
+        info.mode = update ? VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR : VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
+        info.srcAccelerationStructure = update ? into.handle : VK_NULL_HANDLE;
         info.dstAccelerationStructure = into.handle;
         info.geometryCount = static_cast<std::uint32_t>(geometries.size());
         info.pGeometries = geometries.data();
@@ -9197,16 +9200,24 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 place(ray_sets[s].structures[1], ray_parts(ray_sets[s], 1), 4u); // (ray_scene.glsl's masks)
             }
 
-        struct Job { RayStructure* into; std::vector<VkAccelerationStructureGeometryKHR> geometries; std::vector<VkAccelerationStructureBuildRangeInfoKHR> ranges; VkDeviceSize at; };
+        struct Job { RayStructure* into; std::vector<VkAccelerationStructureGeometryKHR> geometries; std::vector<VkAccelerationStructureBuildRangeInfoKHR> ranges; VkDeviceSize at; VkBuildAccelerationStructureFlagsKHR flags; bool update; };
         std::vector<Job> jobs;
         VkDeviceSize scratch_size = 0;
-        const auto add = [&](RayStructure& into, std::span<const RayPart> parts) {
-            Job job{&into, ray_geometries(parts), {}, scratch_size};
+        // `poses`: the same triangles as the frame before, moved: their boxes are fitted anew (a fifth of a build's time), built from nothing every 32 frames
+        const auto add = [&](RayStructure& into, std::span<const RayPart> parts, bool poses = false) {
+            Job job{&into, ray_geometries(parts), {}, scratch_size, poses ? fast | VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR : fast, false};
             std::vector<std::uint32_t> counts;
             for (const RayPart& part : parts) counts.push_back(part.count / 3), job.ranges.push_back({part.count / 3, part.first * 4, 0, 0});
-            const auto sizes = ray_sizes(bottom, fast, job.geometries, counts);
+            const auto sizes = ray_sizes(bottom, job.flags, job.geometries, counts);
+            const VkAccelerationStructureKHR before = into.handle;
             ensure_ray_structure(into, bottom, sizes.accelerationStructureSize);
-            scratch_size = ray_aligned(scratch_size + sizes.buildScratchSize);
+            if (poses) {
+                std::vector<std::uint32_t> shape;
+                for (const RayPart& part : parts) shape.insert(shape.end(), {part.first, part.count, part.vertex_count, part.solid ? 1u : 0u});
+                job.update = before && before == into.handle && shape == ray_actor_shape && ++ray_actor_refits < 32;
+                if (!job.update) ray_actor_refits = 0, ray_actor_shape = std::move(shape);
+            }
+            scratch_size = ray_aligned(scratch_size + (job.update ? sizes.updateScratchSize : sizes.buildScratchSize));
             jobs.push_back(std::move(job));
         };
         if (dynamic_board && ray_actor_indices.buffer) {
@@ -9215,7 +9226,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             if (p.board_stream_includes_actor && p.actor_ranges) parts.insert(parts.end(), ray_actor_parts.begin(), ray_actor_parts.end());
             const VkDeviceAddress indices = address_of(ray_actor_indices), vertices = address_of(board_vertices[frame]);
             for (RayPart& part : parts) part.indices = indices, part.vertices = vertices;
-            if (!parts.empty()) add(ray_actors, parts), place(ray_actors, parts, 2u);
+            if (!parts.empty()) add(ray_actors, parts, true), place(ray_actors, parts, 2u);
         }
         const auto kept = [&](RayStructure& s, std::vector<RayPart>& parts, std::uint64_t& serial, std::uint64_t now, const Buffer& vertices, const Buffer& indices, const auto& make) {
             if (!vertices.count || !indices.count) return;
@@ -9259,7 +9270,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         // the frame before is done with them; and what the builds read: this frame's uploads, copied at its start
         ray_barrier(cb, ray_builds | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, ray_wrote, ray_builds, ray_reads);
         ray_barrier(cb, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, ray_builds | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT);
-        for (const Job& job : jobs) ray_build(cb, *job.into, bottom, fast, job.geometries, job.ranges, scratch + job.at);
+        for (const Job& job : jobs) ray_build(cb, *job.into, bottom, job.flags, job.geometries, job.ranges, scratch + job.at, job.update);
         ray_barrier(cb, ray_builds, ray_wrote, ray_builds, ray_reads);
         const VkAccelerationStructureBuildRangeInfoKHR range{count, 0, 0, 0};
         ray_build(cb, ray_top, top, VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR, {&all, 1}, {&range, 1}, scratch + top_at);

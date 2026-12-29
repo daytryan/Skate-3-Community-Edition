@@ -112,7 +112,7 @@ User, 2026-12-29, in a San Vanelona tunnel at night with Path Tracing: "yo this 
   | | sun / lamp rays | occlusion rays | paths x bounces | glowing things | smoothing steps |
   |---|---|---|---|---|---|
   | Low | 1 | 2 | 1 x 2 | 1 | 4 |
-  | Medium | 2 | 4 | 2 x 2 | 2 | 4 |
-  | High | 4 | 8 | 4 x 3 | 4 | 3 (finer) |
+  | Medium | 1 | 2 | 2 x 2 | 2 | 4 |
+  | High | 2 | 4 | 4 x 3 | 4 | 3 (finer) |
 
   Test aid: `SKATE3_RAY_QUALITY=0..2`.
