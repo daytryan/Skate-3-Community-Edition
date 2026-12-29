@@ -3334,7 +3334,7 @@ the spot's marker takes the owner's colour (`Map` / `VisualIndicators` calls, re
 **Results.** `Online.OnlineChallengeComplete(rows, teams)` gives both tables; `result_screen` builds the movie's from them. The place comes from the first number
 alone (825BCE90): players level on it share a place. HOST: TU3's script marks the scores that do not count by player number, so its mark lands on another
 row when the teams' players alternate; here it is on the player's. The team logo is TU3's (825A5B20): class `challenge_team_logos`, eight for each colour, by the session's
-number.
+number; the picture is the logo's own cut-out texture (CAREER_STORY.md 32).
 
 **As TU3 has it, though it looks odd.** A tied Spot Battle or Hall of Meat says "Red Team Wins!", then the result screen says DRAW: the scripts' `challenge_finished`
 takes team 1 unless team 2 ranks first, and a tie ranks both second. With teams on, a race's standings have no times (the movie's own rule). The assignment
