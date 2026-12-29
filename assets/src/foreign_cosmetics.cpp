@@ -2348,6 +2348,20 @@ std::size_t sleeves_as(CasPartGeometry& top, const CasPartGeometry& tee, std::sp
     return transfer_skin_weights(top, body, 0.03f, 0.07f, [&](std::size_t v) { return on_arm[v]; });
 }
 
+std::size_t collar_as(CasPartGeometry& top, const CasPartGeometry& body) {
+    const auto own = top.morphs.size();
+    if (!transfer_morphs(top, body, "body")) return 0;
+    std::size_t changed = 0;
+    for (std::size_t v = 0; v < top.model.vertices.size(); ++v) {
+        const auto& p = top.model.vertices[v].position;
+        const float share = std::clamp((p[1] - 1.40f) / 0.06f, 0.f, 1.f) * std::clamp((0.16f - std::abs(p[0])) / 0.04f, 0.f, 1.f);
+        changed += share > 0.f;
+        for (std::size_t t = 0; t < top.morphs.size(); ++t)
+            if (v < top.morphs[t].position.size())
+                for (auto& x : top.morphs[t].position[v]) x *= t < own ? 1.f - share : share;
+    }
+    return changed;
+}
 std::size_t transfer_all_morphs(CasPartGeometry& part, const CasPartGeometry& reference) {
     const auto& rv = reference.model.vertices;
     const auto& ri = reference.model.indices;

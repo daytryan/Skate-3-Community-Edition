@@ -859,6 +859,7 @@ private:
                 std::erase_if(g->morphs, [](const auto& t) { return t.name.starts_with("fat"); });
                 assets::transfer_morphs(*g, *skate1_top_body().tee, "tee");
                 if (source == assets::CosmeticSource::skate2) std::erase_if(g->morphs, [](const auto& t) { return t.name == "thin_from_tee"; }); // (on a thin one they sit well as they are)
+                else if (marquee && shirt) assets::collar_as(*g, *shirt); // (by the tee's, Eric's and Freeway's collars came off a heavy neck: found by the sleeves' session)
             }
             if (const auto* head = skate1_top ? skate3_head_worn(false) : nullptr) body.push_back(&(neck = part_between(*head, 0.f, 1.60f)));
             else if (shirt) body.push_back(shirt);
@@ -2114,6 +2115,8 @@ private:
             };
             // ==== undershirts ==== (user 2026-12-29: "fix this", the T-shirt's picture through the Eric Shirt) the undershirt behind a Skate 2 / Skate 1 top
             // and the neck's skin behind both
+            const bool pros = theirs(chest) && is_marquee(raw_part[static_cast<std::size_t>(chest)]->asset) && assets::foreign_model_source(raw_part[static_cast<std::size_t>(chest)]->asset) == assets::CosmeticSource::skate1;
+            if (inner < 0 && head >= 0 && pros) refit(head, "neck", {chest}, [&](auto& g) { return assets::tuck_neck_flap(g, *raw[static_cast<std::size_t>(chest)]); }); // (heavy, it lay over the back of a Skate 1 pro's collar or hood)
             if (inner >= 0 && theirs(chest)) {
                 refit(inner, "undershirt", {chest}, [&](auto& g) {
                     const auto moved = assets::tuck_undershirt(g, *raw[static_cast<std::size_t>(chest)]);

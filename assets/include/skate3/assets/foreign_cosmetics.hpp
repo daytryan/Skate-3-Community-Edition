@@ -331,6 +331,9 @@ std::size_t transfer_skin_weights(CasPartGeometry& top, std::span<const CasPartG
 // (barycentric), as "fat_from_<reference>" / "thin_from_<reference>". A top takes Skate 3's undershirt's, pants and belts a pair of
 // Skate 3 pants'. Returns how many targets were made.
 std::size_t transfer_morphs(CasPartGeometry& part, const CasPartGeometry& reference, std::string_view reference_name);
+// The collar of a top whose body-shape targets are another garment's (transfer_morphs) takes `body`'s instead (the undershirt's, at the neck): in full from 1.46 m
+// up, none below 1.40, nor past 16 cm from the middle. Returns the points changed.
+std::size_t collar_as(CasPartGeometry& top, const CasPartGeometry& body);
 // ==== sleeves ==== The sleeves of a fitted `top` swell with Body Shape and bend as `tee`'s do (Skate 3's long-sleeve one: one smooth cloth), each point
 // as much as `on_arm` of it hangs on the arms (weight_on_arms, before its weights were changed); its body stays as it is, and the cuff keeps the
 // shape the hand under it gave it. Returns the points whose weights changed.

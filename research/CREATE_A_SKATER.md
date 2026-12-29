@@ -937,6 +937,8 @@ was part of the outfit; ten of Skate 2's men's tops ask for it themselves.
   (`trim_undershirt`). An open top's stays whole and hangs out below, as under Skate 3's own open shirts.
 - Cause 3, Body Shape: a Skate 1 pro's top took its shapes from the nearest of undershirt, arm and trousers (ledges at the waist and back), Skate 2's open tops swell less than Skate 3's
   undershirt (the belly stood 5 cm out through their fronts). Both take Skate 3's long tee's now, as Skate 1's shop tops did (a Skate 2 top's thin end stays its own).
+  Not a pro's collar (`collar_as`): by the tee's, Eric's and Freeway's came off the back of a heavy neck (found by the sleeves' session); it keeps the undershirt's. The neck's skin goes behind a pro's top at both ends
+  too (`tuck_neck_flap`, as the shop tops': it lay over the backs of Boulala's blazer, Freeway's jacket and three more).
 - Bent, a Skate 1 pro's top over an undershirt takes the long tee's skin weights too: the undershirt's hem goes with the thighs, and the jeans came through the back. The
   undershirt under it takes them as well, so both bend alike (by its own it came through Alex Chalmers' jacket on a heavy skater in a crouch, 72 cm2).
 - **Worn open:** a second wear style, `ip_eric__shirt_open` (`add_open_shirts`, `kOpenShirts`): Skate 3's own open shirt (`shirt_ls_buttonup_male_open`: its mesh, cloth, body shapes, the undershirt it
@@ -951,7 +953,8 @@ was part of the outfit; ten of Skate 2's men's tops ask for it themselves.
 - Every top of the game built with the old and the new code: Skate 3's 103 and its marquee characters' 53 are the same to the bit; changed are Skate 2's ten and Skate 1's pros' tops, no other.
 - ctest `undershirt_fit` (tools/deck_viewer/undershirt_fit_tests.cpp; needs SKATE1_DATA): 13 failures with the old code.
 - PROVISIONAL: 6 mm, 12 mm, the 5 cm kept round the neck, the test's limits.
-- Open: a woman in a man's open top gets no undershirt (as before, and in Skate 3's own men's ones); a few mm of neck skin behind a pro's collar on the heaviest skater.
+- Open: a woman in a man's open top gets no undershirt (as before, and in Skate 3's own men's ones); on the heaviest skater neck skin still lies over the back of Skate 1's
+  pros' plain T-shirts, as before (it is further out than `tuck_neck_flap` reaches).
 
 ## Marquee items of Skate 2 and Skate 1 (HOST, 2026-12-24; user: "with the skate 2 skate 2 dlc and the skate 1 stuff could u also port there marquee items into the game pls")
 What is in the files, the counts and the per-character names: `research/MARQUEE_SKATE2_SKATE1.md`. The Skate 2 DLC packs hold no
