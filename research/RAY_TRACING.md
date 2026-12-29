@@ -71,5 +71,27 @@ User, 2026-12-29: "make sure the things that are designed to be emissive like th
   replaces where it is drawn. The street lamps are Lamp Shadows'.
 - **How a pixel takes it**: a grid of 48 x 48 cells of 4 m round the camera keeps each cell's 24 strongest lights (made on the processor when the camera moves on a cell). Half the
   picture's size, one light a pixel picked by its share of the light there, one ray, then the four smoothing steps of Path Tracing.
-- HOST display choices: a glowing surface is 1.6 where a sunlit floor is 0.45 (what the signs' own program shows at University's exposure), a fairy light gives 0.02 at 1 m.
+- **How bright a sign is**: its program (RECOVERED, baseincandescent / scrollincandescent / videoscreen / transparentincandescent_defaultPS) shows picture^2 x `m_params.y` x the exposure,
+  whatever the light; `m_params.y` is 1 to 0.25 by the sign (bank word 1). Reflections show just that (`RayHit::glow`); before, all were drawn at 4 x their picture and stood white in
+  the puddles (user: "a lot of the signs in reflections are always at full brightness"). The light a sign gives is that x 1.6 (`ray_glow_gain`).
+- HOST display choices: `ray_glow_gain`, and a fairy light's 0.02 at 1 m.
 - Not in it: props of the Object Dropper that glow, painted glow (the Glow Painter), and the arrows' tubes in reflections (they are in no acceleration structure).
+
+## 4. The weather
+
+User, 2026-12-29: "also make it work with the weather effects". All from the frame block's `host_weather_*`; nothing of it is in a dry frame's shader.
+
+- **Wet ground and puddles**: the screen trace goes first (it has the skater, the fairy lights, the snow in it), the rays' picture takes the probe's and the clouds' place where the trace
+  finds nothing. It is moved with the rain's rings and softened on ground that is only damp. With Reflections on a puddle is nearer to water's own Fresnel share (0.08 + 0.72 F, for
+  0.32 .. 0.85 without; user: "the reflections are too strong").
+- **What a ray hits** is wet or under snow as the picture has it (`ray_weathered`, by the weather's own map of what stands over a place), and veiled by the fog and the haze (`veiled`).
+- **Clouds**: the sun and the sky's light as `host_weather_overcast` has them; the sun's shadow up to six times softer.
+- **Lying snow** takes the live light with the rays in it; on the lightmap's light, the occlusion. Nobody is in the depth pre-pass then, so characters keep the ordinary light.
+- **Lightning**: while a flash lights the scene the sun's ray goes toward the strike (`host_rays.x` 64), and the flash's direct share is shadowed by it.
+
+## 5. Without Dynamic Lighting
+
+The lightmap has the still world's sun shadows in it, so there Sun Shadows is the shadow of what moves alone (`host_rays.x` 128): blocked by something that moves and by nothing that
+stands still. A custom map has no such lightmap and gets all of them.
+
+Test aid: `SKATE3_RAYS=272` (16 + 256) shows every surface as a reflection would, to compare with the picture itself.
