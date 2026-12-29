@@ -119,6 +119,9 @@ is TU3's sort-key draw order, which is not reproduced (open).
   top leaves bare (`OuterTorsoSkin`), the board, beard and piercings, glasses (blended unsorted: their lenses would be laid over
   themselves) and full custom characters. An inside face is lit with its normal, tangent and bitangent turned round (map.frag, the
   native programs' inputs); the other character paths turned theirs already. The shadow maps are as before.
+  An inside closer than 35 cm to the camera is left out (map.frag): there the camera is in the cap or the shirt itself (the Advanced
+  Editor's Head Cam sits in the head, and nothing hides the skater near a camera) and has to look out of it. The characters' depth
+  pre-pass has outsides only for that.
 - The map's opaque triangles are grouped: culled ones first, then two-sided, each in source order (`build_visual_map`), so the map
   is two draws. `cull_runs` splits each opaque range where the flag changes; the opaque pipeline takes `VK_DYNAMIC_STATE_CULL_MODE`
   and each run sets BACK or NONE. The sorted blend draw stays unculled and `map.frag` discards back faces of `culls_back` materials

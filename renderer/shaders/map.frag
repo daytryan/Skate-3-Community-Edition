@@ -2588,6 +2588,9 @@ void main() {
     // Back faces of materials TU3 culls (glass included). The opaque pipeline culls them in the rasterizer; the sorted blend draw is
     // unculled and drops them here, the same image. One primitive covers a whole quad, so this never splits a derivative quad.
     if ((m2.w & FLAG_CULL_BACK) != 0u && !gl_FrontFacing) discard;
+    // HOST: nor the inside of what a skater wears (visual_map.cpp both_sides) closer than 35 cm: the camera is in the cap or the shirt then
+    // (the Advanced Editor's Head Cam, a camera pushed into the skater) and looks out of it, as in the game.
+    if ((m2.w & (FLAG_DYNAMIC_LIT | FLAG_HAIR_PASSES)) == FLAG_DYNAMIC_LIT && !gl_FrontFacing && distance(world_position, s3_eye) < 0.35) discard;
 #ifndef SKATE3_NO_SUBGROUP_VOTE
     // ==== performance ==== (research/PERFORMANCE.md 17, user 2026-12-11: "600 facing away to 300 facing trees") the alpha test
     // below, early: a leaf card's see-through part ran the live light, the lamps, the translated program and the tail before its

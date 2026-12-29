@@ -86,8 +86,8 @@ std::vector<CullRun> cull_runs(const VisualMapData& data, std::uint32_t first, s
 // shows its inside; the game culls it (research/CULLING.md). `slot`: a CAS slot's name, or an extra one's ("Belt_1"). Not the body, the skin a
 // shaped top leaves bare ("OuterTorsoSkin"), the board, nor the glasses: blended unsorted, their lenses would be laid over themselves.
 static bool both_sides(std::string_view slot) {
-    static constexpr std::string_view worn[] = {"OuterTorso", "InnerTorso", "Torso", "Pants", "Underwear", "Feet", "Sock", "Hat", "Belt",
-                                                "WristItem", "Equipment", "Accessory", "Jewellery"};
+    static constexpr std::string_view worn[] = {"OuterTorso", "InnerTorso", "Pants", "Underwear", "Feet", "Sock", "Hat", "Belt", "WristItem",
+                                                "Equipment", "Accessory", "Jewellery"};
     return !slot.ends_with("Skin") && std::any_of(std::begin(worn), std::end(worn), [&](std::string_view w) { return slot.starts_with(w); });
 }
 
