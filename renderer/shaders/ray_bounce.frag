@@ -35,7 +35,7 @@ uint mixed(uint v) { v ^= v >> 16; v *= 0x7feb352du; v ^= v >> 15; v *= 0x846ca6
 vec2 even(uvec2 px, uint k) {
     const float a = 52.9829189 * fract(dot(vec2(px) + 5.588238 * float(k & 63u), vec2(0.06711056, 0.00583715)));
     const uint h = mixed(px.x * 1973u + px.y * 9277u + k * 26699u);
-    const float frame = float(pc.what.y & 1023u);
+    const float frame = float((pc.what.y * (2u * k + 1u)) & 1023u); // (another step for each number of a path: by one step they stayed tied, and a pixel settled on a wrong mean)
     return fract(vec2(a + 0.61803399 * frame, float(h & 0xffffffu) / 16777216.0 + 0.56984029 * frame));
 }
 vec3 toward(vec3 n, vec2 u) { // cosine weighted

@@ -780,33 +780,37 @@ class GraphicsOverhaul final : public Mod {
         for (const auto& [key, value] : lines)
             if (key.rfind("rt_", 0) == 0) {
                 preset.values.erase(key);
-                if (traced) preset.values[key.substr(3)] = value;
+                if (traced && key != "rt_sky") preset.values[key.substr(3)] = value; // (open_preset brings in one sky)
             }
         return preset;
     }
-    // The preset that the settings are, in its look of now; none when anything was changed since.
-    std::optional<Storage> shown_preset() {
+    // The settings as they would be with the paths traced (`to`) or not, where they are what the last loaded preset made them with `from`: a value the
+    // player has changed since stays the player's.
+    Storage other_look(bool from, bool to) {
         Storage now;
         write_appearance(now);
+        const auto base = std::find_if(presets_.begin(), presets_.end(), [&](const SavedPreset& p) { return p.name == storage.text("preset", ""); });
+        if (from == to || base == presets_.end()) return now;
+        Storage preset;
+        preset.file = base->file;
+        preset.load();
         const auto own = cfg_;
-        std::optional<Storage> shown;
-        for (const auto& p : presets_) {
-            Storage preset;
-            preset.file = p.file;
-            preset.load();
-            read_appearance(laid(preset, traced()));
+        const auto look = [&](bool with) {
             Storage its;
+            read_appearance(laid(preset, with));
             write_appearance(its);
             cfg_ = own;
-            if (its.values == now.values) { shown = std::move(preset); break; }
-        }
-        return shown;
+            return its.values;
+        };
+        const auto was = look(from), wanted = look(to);
+        for (auto& [key, value] : now.values)
+            if (const auto old = was.find(key), next = wanted.find(key); old != was.end() && next != wanted.end() && value == old->second) value = next->second;
+        return now;
     }
     void set_rays(const std::function<void()>& change) {
-        const auto shown = shown_preset();
         const bool before = traced();
         change();
-        if (shown && traced() != before) read_appearance(laid(*shown, traced()));
+        read_appearance(other_look(before, traced()));
         save();
         apply();
     }
@@ -871,11 +875,16 @@ class GraphicsOverhaul final : public Mod {
         try {
             Storage preset;
             preset.file = path;
-            write_appearance(preset);
+            // both looks, whichever is shown
+            preset.values = other_look(traced(), false).values;
+            for (const auto& [item, value] : other_look(traced(), true).values)
+                if (preset.values[item] != value) preset.values["rt_" + item] = value;
             preset.set("format", 1.0);
             preset.set("name", name);
             preset.save_atomic();
             read_presets(path);
+            storage.set("preset", name);
+            storage.save();
             preset_status_ = "Saved";
             refresh_preset_menu();
         } catch (const std::exception& e) {
@@ -953,6 +962,7 @@ private:
         if (!sky.empty()) cfg_.sky = to_utf8(sky);
         auto updated = storage;
         write_appearance(updated);
+        updated.set("preset", presets_[selected_preset_].name); // (whose other look Ray Tracing goes to)
         try {
             updated.save_atomic();
         } catch (const std::exception& e) {
@@ -2105,6 +2115,7 @@ public:
         cfg_.ray_path = storage.flag("path_tracing", false);
         cfg_.ray_quality = static_cast<int>(std::clamp(storage.number("ray_quality", 1), 0.0, 2.0));
         read_presets();
+        if (cfg_.ray_path && !traced()) read_appearance(other_look(true, false)); // (a profile from a card with ray tracing)
         render::set_automatic_sign_glow_enabled(true);
         apply();
 

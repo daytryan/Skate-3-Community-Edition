@@ -325,6 +325,7 @@ float s3_ray_open() { return s3_ray.z >= 0.0 ? s3_ray.z : 1.0; }
 void s3_read_rays() {
     if (!s3_rays || s3_frame.host_rays.x == 0u || pc.camera_position.w != 0.0) return;
     const float here = 1.0 / gl_FragCoord.w, slack = 0.02 * here + 0.02 + min(fwidth(here), 0.25 * here); // (4x: the depth is the pixel's first sample's)
+    const ivec2 last = textureSize(sampler2D(host_ray_light, samplers[0]), 0) - 1; // (the neighbours of a border pixel)
 #ifdef SKATE3_NATIVE_CHARACTER
     if (s3_on(OFF_WEATHER) && s3_on(OFF_WEATHER_SNOW)) return; // (nobody is in the pre-pass while snow lies: vk_renderer.cpp perf_actor_depth)
 #else
@@ -332,7 +333,7 @@ void s3_read_rays() {
         // (one ray a pixel: leaves and wire in it are single specks, so the mean of the pixels round this one)
         vec4 sum = vec4(0.0);
         for (int k = 0; k < 9; ++k) {
-            const vec4 mirror = texelFetch(sampler2D(host_ray_mirror, samplers[0]), ivec2(gl_FragCoord.xy) + ivec2(k % 3, k / 3) - 1, 0);
+            const vec4 mirror = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(ivec2(gl_FragCoord.xy) + ivec2(k % 3, k / 3) - 1, ivec2(0), last), 0);
             if (k == 4 && (mirror.a <= 0.0 || abs(mirror.a - here) > slack)) { sum = vec4(0.0); break; }
             if (mirror.a > 0.0 && abs(mirror.a - here) <= 2.0 * slack) sum += vec4(mirror.rgb, 1.0) * (k == 4 ? 4.0 : (k & 1) == 1 ? 2.0 : 1.0);
         }
@@ -341,34 +342,34 @@ void s3_read_rays() {
 #endif
     const ivec2 beside[5] = ivec2[5](ivec2(0), ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
     for (int k = 0; k < 5; ++k) {
-        const vec4 ray = texelFetch(sampler2D(host_ray_light, samplers[0]), ivec2(gl_FragCoord.xy) + beside[k], 0);
+        const ivec2 at = clamp(ivec2(gl_FragCoord.xy) + beside[k], ivec2(0), last);
+        const vec4 ray = texelFetch(sampler2D(host_ray_light, samplers[0]), at, 0);
         if (abs(ray.w - here) > slack) continue;
-        if ((s3_frame.host_rays.x & 32u) != 0u) s3_ray_glow = texelFetch(sampler2D(host_ray_glow, samplers[0]), ivec2(gl_FragCoord.xy) + beside[k], 0);
+        if ((s3_frame.host_rays.x & 32u) != 0u) s3_ray_glow = texelFetch(sampler2D(host_ray_glow, samplers[0]), at, 0);
 #ifdef SKATE3_NATIVE_CHARACTER
-        break;
+        return; // (the skater keeps the game's own shadows; what glows lights him too)
 #endif
         s3_ray = mix(vec3(-1.0), ray.xyz, notEqual(s3_frame.host_rays.xxx & uvec3(1u, 2u, 4u), uvec3(0u)));
         if ((s3_frame.host_rays.x & 64u) != 0u) s3_ray_flash = ray.x;
-        if ((s3_frame.host_rays.x & 8u) != 0u) s3_ray_bounce = texelFetch(sampler2D(host_ray_bounce, samplers[0]), ivec2(gl_FragCoord.xy) + beside[k], 0);
+        if ((s3_frame.host_rays.x & 8u) != 0u) s3_ray_bounce = texelFetch(sampler2D(host_ray_bounce, samplers[0]), at, 0);
         return;
     }
-#ifdef SKATE3_NATIVE_CHARACTER
-    // (the skater keeps the game's own shadows; what glows lights him too, and in a closed place he gets the light there: the mean of him round this pixel,
-    // his hair and what else is not in the pre-pass with him)
-    if ((s3_frame.host_rays.x & 8u) != 0u) {
-        const ivec2 size = textureSize(sampler2D(host_ray_light, samplers[0]), 0);
-        const float reach = 0.09 * float(size.y) / max(here, 0.3);
-        vec4 sum = vec4(0.0);
-        for (int k = 0; k < 13; ++k) {
-            const float r = reach * sqrt(float(k) / 12.0) * 1.6, a = float(k) * 2.3999632;
-            const ivec2 at = clamp(ivec2(gl_FragCoord.xy + r * vec2(cos(a), sin(a))), ivec2(0), size - 1);
-            if (abs(texelFetch(sampler2D(host_ray_light, samplers[0]), at, 0).w - here) > 0.5) continue;
-            const vec4 t = texelFetch(sampler2D(host_ray_bounce, samplers[0]), at, 0);
-            sum += vec4(t.rgb, 1.0) * t.a;
-        }
-        if (sum.a > 0.0) s3_ray_bounce = vec4(sum.rgb / sum.a, 1.0);
+}
+// What is not in the pre-pass as it is drawn (the skater's hair, props) takes the mean of the paths round it, of what is no farther than `near` (m) from it
+void s3_ray_bounce_round(float near) {
+    if (!s3_rays || (s3_frame.host_rays.x & 8u) == 0u || pc.camera_position.w != 0.0) return;
+    const float here = 1.0 / gl_FragCoord.w;
+    const ivec2 size = textureSize(sampler2D(host_ray_light, samplers[0]), 0);
+    const float reach = 0.09 * float(size.y) / max(here, 0.3);
+    vec4 sum = vec4(0.0);
+    for (int k = 0; k < 13; ++k) {
+        const float r = reach * sqrt(float(k) / 12.0) * 1.6, a = float(k) * 2.3999632;
+        const ivec2 at = clamp(ivec2(gl_FragCoord.xy + r * vec2(cos(a), sin(a))), ivec2(0), size - 1);
+        if (abs(texelFetch(sampler2D(host_ray_light, samplers[0]), at, 0).w - here) > near) continue;
+        const vec4 t = texelFetch(sampler2D(host_ray_bounce, samplers[0]), at, 0);
+        sum += vec4(t.rgb, 1.0) * t.a;
     }
-#endif
+    s3_ray_bounce = sum.a > 0.0 ? vec4(sum.rgb / sum.a, 1.0) : vec4(0.0);
 }
 // How much of the open sky's light comes to a thing that is not the world's (the skater, props), 0.18..1: only a closed place darkens it (its own
 // program has the sun and its shadows).
@@ -3560,6 +3561,11 @@ void main() {
     bool host_lamp_done = false; // the Street Lamps' light went in with the sky tint
     float ray_share = 1.0; // ==== ray tracing ==== (in host_dynamic_light's units: its sky light on level ground)
     if (s3_rays && !world_receiver && !host_emissive_material && s3_lit_view) {
+#ifdef SKATE3_NATIVE_CHARACTER
+        if (!(s3_on(OFF_WEATHER) && s3_on(OFF_WEATHER_SNOW))) s3_ray_bounce_round(0.5); // (nobody is in the pre-pass while snow lies)
+#else
+        s3_ray_bounce_round(1.5); // (props are never in it: by what stands round them)
+#endif
         vec3 open = vec3(0.16), none = vec3(0.0);
         if (s3_frame.host_sky.x != 0.0 && s3_frame.host_sky.w > 0.0) open = host_sky_irradiance(vec3(0.0, 1.0, 0.0)) / s3_frame.host_sky_sh[0].w * s3_frame.host_sky_sun.w * (0.16 / (3.14159265 * 0.35));
         host_weather_overcast(none, open);

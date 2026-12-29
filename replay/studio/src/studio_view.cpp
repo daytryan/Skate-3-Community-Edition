@@ -461,6 +461,7 @@ void StudioScreen::inspector_graphics(ui::Rect& r) {
             r.take_top(4.f);
         };
         r.take_top(4.f);
+        bool preset_shown = false;
         if (links.overhaul_presets && links.overhaul_preset) {
             section(r, "PRESET");
             if (presets_.empty() || clock_ - skies_scanned_ > 3.0) presets_ = links.overhaul_presets();
@@ -477,6 +478,7 @@ void StudioScreen::inspector_graphics(ui::Rect& r) {
                 preset_name_ = name;
             };
             const bool is_it = !preset_name_.empty() && s == preset_look_;
+            preset_shown = is_it;
             if (button("gfx-preset-prev", row.take_left(28.f), "<", false, count > 0)) step_preset(-1);
             if (button("gfx-preset-next", row.take_right(28.f), ">", false, count > 0)) step_preset(1);
             canvas_.text_fit(is_it ? std::string_view(preset_name_) : std::string_view("Custom"), row.x + row.w * .5f, row.y + (row.h - theme::text_size) * .5f, theme::text_size,
@@ -592,6 +594,8 @@ void StudioScreen::inspector_graphics(ui::Rect& r) {
         toggles("gfx-skin", "Subsurface Skin", s.subsurface_skin, "Surface Detail", &s.surface_detail);
         toggles("gfx-neon", "Neon Indicators", s.neon_indicators, "Scene Refinements", &s.scene_refinements);
         if (!(x == x_before)) s.more = x;
+        if (preset_shown && x.ray_path != x_before.ray_path) // ==== ray tracing ==== a preset has a look of its own for traced paths
+            if (auto look = s; links.overhaul_preset(preset_name_, look).empty()) s = preset_look_ = look;
         {
             ui::Rect row = r.take_top(theme::row);
             r.take_top(4.f);

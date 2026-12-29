@@ -9009,6 +9009,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         take(ray_actor_parts, actor_hair_first, actor_hair_indices);
         if (all.empty()) return;
         upload(ray_actor_indices, all.data(), all.size() * 4, static_cast<std::uint32_t>(all.size()), VK_BUFFER_USAGE_INDEX_BUFFER_BIT | ray_input());
+        ray_actor_shape.clear(); // (other triangles in the same number are no pose of the old ones)
     }
     void release_rays() { // with the device idle; the pipelines stay
         release_ray_world();
@@ -9124,7 +9125,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // Before a frame is recorded: what the rays give it (rays_wanted: map.frag host_rays.x), and everything they need that lasts longer than it.
     void prepare_rays(const FrameParams& p, bool offscreen, bool dynamic_board) {
         rays_wanted = 0;
-        if (!ray_ready || offscreen || host_game_renderer()) return;
+        if (!ray_ready || offscreen || host_game_renderer() || !map_sets_allowed()) return; // (==== lost card ==== no set that reads them would come)
         const HostLighting l = host_lighting();
         // HOST measurement (SKATE3_RAYS=<host_rays.x bits>): these rays whatever the settings say
         static const int asked = [] { char* v = nullptr; std::size_t n = 0; const int bits = _dupenv_s(&v, &n, "SKATE3_RAYS") == 0 && v ? std::atoi(v) : 0; std::free(v); return bits; }();
@@ -11107,7 +11108,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         ++map_geometry_generation; world_shadow_kept.valid = false; // ==== performance ==== the world shadow map's geometry
         destroy(prop_vertices); destroy(prop_indices);
         destroy(decor_vertices); destroy(decor_indices); // ==== christmas ====
-        ray_point_emitters.clear(); // ==== ray tracing ==== (their fairy lights: the next map's come with its own)
+        ray_point_emitters.clear(); ray_decor_emitters.clear(); // ==== ray tracing ==== (their fairy lights: the next map's come with its own)
         decor_parts.clear(); decor_scene_runs.clear(); decor_casters.clear(); for (auto& t : decor_tile_runs) t.clear();
         release_pending_uploads();
         for (auto& b : board_vertices) destroy(b);
@@ -12065,7 +12066,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         }
         map_lit_live = map_sun_lit = std::any_of(data.materials.begin(), data.materials.end(), [](const VisualMaterial& m) { return (m.flags & visual_material_flags::host_sun_lit) != 0; });
         map_host_detail = std::any_of(data.materials.begin(), data.materials.end(), [](const VisualMaterial& m) { return (m.flags & visual_material_flags::host_detail) != 0; });
-        map_failures.clear(); // ==== gpu compatibility ==== (another map, another set)
+        map_failures.clear(); ray_set_waited = 0; // ==== gpu compatibility ==== (another map, another set)
         map_skate1_programs = data.skate1_programs; map_skate2_programs = data.skate2_programs; // ==== per-game programs ====
         map_base_want_off = (map_skate1_programs ? 0u : 1u << 25) | (map_skate2_programs ? 0u : 1u << 26); // (this map's games)
         ensure_base_games(progress); // (at once: a loading-screen frame presented below already has this map's mask)
@@ -14975,7 +14976,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             VkMemoryBarrier before{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
             before.srcAccessMask = VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT;
             before.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-            const VkPipelineStageFlags rays_read = ray_ready ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR : 0; // ==== ray tracing ====
+            const VkPipelineStageFlags rays_read = ray_world_generation ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR : 0; // ==== ray tracing ====
             vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | rays_read, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &before, 0, nullptr, 0, nullptr);
             for (auto& c : pending_copies) { // a copy for a buffer replaced since (a later upload) is dropped
                 if (c.target == prop_vertices.buffer || c.target == prop_indices.buffer ||
@@ -14997,8 +14998,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             }
             VkMemoryBarrier after{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
             after.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-            after.dstAccessMask = VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT | (ray_ready ? VK_ACCESS_TRANSFER_READ_BIT : 0); // (refresh_ray_emitters)
-            vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | (ray_ready ? VK_PIPELINE_STAGE_TRANSFER_BIT : 0), 0, 1, &after, 0, nullptr, 0, nullptr);
+            after.dstAccessMask = VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT | (ray_world_generation ? VK_ACCESS_TRANSFER_READ_BIT : 0); // (refresh_ray_emitters)
+            vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | (ray_world_generation ? VK_PIPELINE_STAGE_TRANSFER_BIT : 0), 0, 1, &after, 0, nullptr, 0, nullptr);
             prop_vertex_updates.clear();
         }
         const double finished_gpu_ms = read_timing();

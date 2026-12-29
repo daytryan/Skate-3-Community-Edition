@@ -2493,13 +2493,16 @@ int main() {
         // every shipped look (modding/data/graphics-overhaul, the post-build copy next to the exe), loaded from the menu: its sky is copied
         // into skies/ and decodes, Dynamic Lighting and God Rays on, Sun Rays off (user, 2026-12-23: "keep sunrays but dont use any of them
         // in the presets"), Street Lamps Auto (On stayed with the next sky picked), which lights the night looks only
-        struct Look { std::u16string_view name; const char* sky; bool night; };
+        struct Look { std::u16string_view name; const char* sky; int lamps; }; // 0 off, 1 coming on at dusk, 2 lit
         static constexpr Look kLooks[] = {
-            {u"Autumn Evening", "Autumn Evening.exr", false}, {u"Big Sky", "Big Sky.exr", false}, {u"Blue Hour", "Blue Hour.exr", true},
-            {u"Bright Morning", "Bright Morning.exr", false}, {u"Cherry Blossom", "Sunny Day.exr", false}, {u"Driiftys Look", "Moonlit Night.exr", true},
-            {u"Golden Hour", "Golden Hour.exr", false}, {u"Misty Dawn", "Misty Dawn.exr", false}, {u"Moonlit Night", "Moonlit Night.exr", true},
-            {u"Overcast", "Overcast.exr", false}, {u"Purple Night", "Purple Night.exr", true}, {u"Red Night", "Red Night.exr", true},
-            {u"Summer Haze", "Sunny Day.exr", false}, {u"Sunny Day", "Sunny Day.exr", false}, {u"Winter Day", "Big Sky.exr", false},
+            {u"Autumn Evening", "Autumn Evening.exr", 0}, {u"Big Sky", "Big Sky.exr", 0}, {u"Blue Hour", "Blue Hour.exr", 2},
+            {u"Bright Morning", "Bright Morning.exr", 0}, {u"Cherry Blossom", "Sunny Day.exr", 0}, {u"Driiftys Look", "Moonlit Night.exr", 2},
+            {u"Golden Hour", "Golden Hour.exr", 0}, {u"Misty Dawn", "Misty Dawn.exr", 0}, {u"Moonlit Night", "Blue Night.exr", 2},
+            {u"Overcast", "Overcast.exr", 0}, {u"Purple Night", "Purple Night.exr", 2}, {u"Red Night", "Red Night.exr", 2},
+            {u"Summer Haze", "Sunny Day.exr", 0}, {u"Sunny Day", "Sunny Day.exr", 0}, {u"Winter Day", "Big Sky.exr", 0},
+            {u"City Dusk", "Golden Hour.exr", 1}, {u"First Light", "Misty Dawn.exr", 1}, {u"Foggy Night", "Overcast.exr", 2}, {u"Frozen Night", "Blue Night.exr", 1},
+            {u"Full Moon", "Sunny Day.exr", 2}, {u"Harvest Gold", "Big Sky.exr", 0}, {u"Neon Night", "Purple Night.exr", 2}, {u"Old Street Lamps", "Autumn Evening.exr", 2},
+            {u"Spring Morning", "Bright Morning.exr", 0}, {u"Toxic Green", "Green Night.exr", 2},
         };
         open_graphics_section(GraphicsSection::presets);
         press(assets::FeInput::down); // Saved Preset
@@ -2512,12 +2515,13 @@ int main() {
             assets::host_graphics_settle();
             const auto g = assets::host_graphics();
             const auto lighting = render::host_lighting();
+            const float lit = render::host_lamp_strength(lighting, true);
             check(has(look.name) && has(u"Loaded") && fs::is_regular_file(graphics_data / "skies" / look.sky) && g.sky.ends_with(look.sky) &&
                       assets::host_sky_status() == "ready" && lighting.sky,
                   "the shipped " + name + " loads, its sky copied into skies/ and decoded");
             check(g.dynamic_lighting && g.god_rays > 0.f && g.sun_rays == 0.f && g.street_lamps == 1 &&
-                      render::host_lamp_strength(lighting, true) == (look.night ? 1.f : 0.f),
-                  name + ": Dynamic Lighting and God Rays on, Sun Rays off, Street Lamps Auto, " + (look.night ? "lit" : "off"));
+                      (look.lamps == 1 ? lit > 0.f && lit < 1.f : lit == (look.lamps ? 1.f : 0.f)),
+                  name + ": Dynamic Lighting and God Rays on, Sun Rays off, Street Lamps Auto, " + (look.lamps == 1 ? "coming on" : look.lamps ? "lit" : "off"));
             // ==== replay studio ==== the Advanced Editor's Graphics tab: the same preset picked there is the same look, every setting of it,
             // whatever the game itself shows; an edit from before the newer settings leaves those the game's
             namespace play = replay::studio_play;
@@ -2544,9 +2548,10 @@ int main() {
             const auto traced = assets::host_graphics();
             check(traced.rays.shadows && traced.rays.lamps && traced.rays.occlusion && traced.rays.reflections && traced.rays.glow && traced.rays.path && traced.sky == g.sky,
                   name + ": Ray Tracing turns every ray on under the same sky");
-            assets::HostGraphics picked = plain;
-            picked.rays = traced.rays;
+            assets::HostGraphics picked = traced;
+            picked.sky.clear(); picked.fog = 0; picked.fog_look = {}; picked.lamp_brightness = 0.f; picked.dynamic_lighting = false;
             check(modding::graphics_preset(name, picked, priv).empty() && picked == traced, name + ": the Replay Editor's preset with Path Tracing on is that look too");
+            if (look.name == u"Old Street Lamps") check(traced.lamp_brightness < g.lamp_brightness, "Old Street Lamps has its own lamps for traced paths (its rt_ line)");
             press(assets::FeInput::left);
             check(assets::host_graphics() == g, name + ": Ray Tracing off again is the preset as it was");
             press(assets::FeInput::up); // Load Preset
