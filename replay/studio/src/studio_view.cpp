@@ -560,7 +560,7 @@ void StudioScreen::inspector_graphics(ui::Rect& r) {
             amount("gfx-lampsat", "Its Saturation", x.lamp_saturation, 0.f, 1.f, .05f, 1.f, "%.2f");
             amount("gfx-lampval", "Its Brightness", x.lamp_value, 0.f, 1.f, .05f, 1.f, "%.2f");
         }
-        if (slider("gfx-bloom", r.take_top(theme::row), "Light Bloom", bloom, 0.f, 2.f, .1f, 1.f, "%.1f")) { slid(); s.light_bloom = bloom; }
+        if (slider("gfx-bloom", r.take_top(theme::row), "Light Halos", bloom, 0.f, 2.f, .1f, 1.f, "%.1f")) { slid(); s.light_bloom = bloom; }
         r.take_top(4.f);
         section(r, "ATMOSPHERE");
         if (const int pick = choices("gfx-fog", "Fog", {"Off", "Light", "Medium", "Heavy"}, s.fog); pick >= 0 && pick != s.fog) { edit(); s.fog = pick; }
@@ -581,6 +581,8 @@ void StudioScreen::inspector_graphics(ui::Rect& r) {
             amount("gfx-dofs", "Blur Strength", x.dof_strength, .15f, 1.5f, .15f, .6f, "%.2f");
             amount("gfx-dofr", "Sharp Range", x.dof_range, 0.f, 32.f, 1.f, 4.f, "%.0f m");
         }
+        section(r, "BLOOM"); // ==== picture bloom ====
+        amount("gfx-picturebloom", "Bloom", x.picture_bloom, 0.f, 2.f, .2f, 0.f, x.picture_bloom <= 0.f ? "Off" : "%.1f");
         section(r, "WATER");
         toggles("gfx-water", "Water Shader", x.water_shader, "Ocean", x.water_shader ? &x.water_ocean : nullptr);
         if (x.water_shader) {

@@ -5372,7 +5372,9 @@ struct DebugViewer::Impl {
             // setup 827EF1F0 (R factor; I that the port's pass takes it as an offset). Test aid SKATE3_LENS_BLOOM_K=<k> replaces 0.5.
             static const float bloom_k = [] { char* e = nullptr; std::size_t n = 0; float k = 0.5f; if (_dupenv_s(&e, &n, "SKATE3_LENS_BLOOM_K") == 0 && e) k = std::strtof(e, nullptr); std::free(e); return k; }();
             if (look.bloom_threshold) q.bloom.threshold = bloom_direct ? *look.bloom_threshold : params.bloom.threshold + bloom_k * (*look.bloom_threshold - 1.4f);
-            if (look.bloom_intensity) { const float k = *look.bloom_intensity / 0.5f; q.bloom.medium = params.bloom.medium * k; q.bloom.fine = params.bloom.fine * k; }
+            if (look.bloom_intensity) { const float k = *look.bloom_intensity / 0.5f; q.bloom.medium = params.bloom.medium * k; q.bloom.fine = params.bloom.fine * k; q.bloom.look = k; }
+            // ==== picture bloom ==== a cut's flash is the game's own bloom wide open, under the overhaul's too: all of it half a step below the default
+            if (look.bloom_threshold) q.bloom.flash = std::clamp((1.4f - *look.bloom_threshold) * 2.f, 0.f, 1.f), q.bloom.look = 1.f;
             if (look.green_screen) {
                 // RenderMan +0x347AC: the set loses bloom ((set & ~0x17) | 2, 0x827F5038); SetParameters takes its default branch (the
                 // keyed colours unused, sub_827E0E68 false); the draw predicate 0x827F9D40 skips every non-skater entity; 0x827FE8D8 fills
