@@ -35,7 +35,7 @@ set(SKATE3_SHADER_SOURCES
   shaders/skate2_post.frag shaders/skate1_post.frag
   shaders/park_postfx.frag shaders/park_char_mark.frag shaders/ambient_occlusion.frag shaders/depth_of_field.frag shaders/sun_rays.frag shaders/god_rays.frag shaders/lamp_rays.frag shaders/lamp_volume.frag shaders/lamp_volume.vert shaders/map_depth.frag
   shaders/shadow_caster_alpha.vert shaders/shadow_caster_alpha.frag
-  shaders/hom_bones.vert shaders/hom_bones.frag shaders/hdr_output.frag shaders/ray_light.frag shaders/ray_blur.frag shaders/ray_bounce.frag shaders/ray_smooth.frag shaders/ray_mirror.frag shaders/ray_glow.frag)
+  shaders/hom_bones.vert shaders/hom_bones.frag shaders/hdr_output.frag shaders/ray_light.frag shaders/ray_blur.frag shaders/ray_bounce.frag shaders/ray_smooth.frag shaders/ray_mirror.frag shaders/ray_glow.frag shaders/ray_history.frag)
 set(SKATE3_SHADER_OUT "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 set(SKATE3_PAINT_GLSL "${CMAKE_CURRENT_SOURCE_DIR}/shaders/paint_glow.glsl")
 # the frame block and the lamps' light, shared by map.frag and lamp_volume.frag (==== lamp volume ====)
@@ -166,7 +166,7 @@ foreach(shader IN LISTS SKATE3_SHADER_SOURCES)
     list(APPEND _shader_dependencies ${SKATE3_FRAME_GLSL})
   endif()
   if(name MATCHES "^ray_(light|bounce|mirror|glow).frag$") # ==== ray tracing ====
-    list(APPEND _shader_dependencies "${CMAKE_CURRENT_SOURCE_DIR}/shaders/ray_scene.glsl" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/ray_shade.glsl")
+    list(APPEND _shader_dependencies "${CMAKE_CURRENT_SOURCE_DIR}/shaders/ray_scene.glsl" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/ray_shade.glsl" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/ray_emitters.glsl")
   endif()
   if(name MATCHES "^(bloom|park_postfx|hdr_output|skate1_post)\\.frag$") # ==== hdr ====
     list(APPEND _shader_dependencies "${CMAKE_CURRENT_SOURCE_DIR}/shaders/hdr_math.glsl")

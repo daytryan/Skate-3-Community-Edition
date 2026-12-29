@@ -1096,6 +1096,12 @@ int main() {
         check(render::host_lighting().rays.shadows && !render::host_lighting().rays.lamps, "Right on Sun Shadows turns them on alone");
         press(assets::FeInput::left);
         check(!render::host_lighting().rays.any(), "Left turns them off again");
+        check(render::host_lighting().rays.quality == 1 && has(u"Ray Quality") && has(u"Medium"), "Ray Quality starts at Medium");
+        for (int i = 0; i < 6; ++i) press(assets::FeInput::down);
+        press(assets::FeInput::right);
+        check(render::host_lighting().rays.quality == 2 && has(u"High") && !render::host_lighting().rays.any(), "Right on Ray Quality picks High and turns nothing on");
+        press(assets::FeInput::left);
+        check(render::host_lighting().rays.quality == 1, "Left picks Medium again");
         render::set_host_ray_tracing_missing("Not on this graphics card or driver");
         open_graphics_section(GraphicsSection::ray_tracing);
         press(assets::FeInput::right);

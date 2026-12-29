@@ -110,8 +110,6 @@ RayHit ray_find(vec3 from, vec3 direction, float farthest, uint mask, float spre
     hit.colour = ray_weathered(texel * texel, hit.place, hit.normal); // (the game's pictures are square roots of light)
     return hit;
 }
-// The light a glowing thing gives (HOST: vk_renderer.cpp ray_glow_gain), over what it shows
-const float ray_glow_gain = 1.6;
 // map.frag host_foreign_baked_scale (a Skate 1 / Skate 2 material's)
 float ray_foreign_scale(RayHit hit) { return (hit.ramp & 536870912u) != 0u ? 0.7 : 0.33; }
 // The baked lightmap there, as light; below 0: it has none, or another game's (which this does not decode).
@@ -138,29 +136,4 @@ vec3 ray_lamp_light(vec3 p, vec3 n) {
         if (reach > 0.0) sum += host_lamp_colour(i, lamp_base) * (reach * max((dot(n, l) + 0.4) / 1.4, 0.0));
     }
     return sum * 15.0 * s3_frame.host_lamp_params.z;
-}
-// The same by one lamp of them (`pick` 0..1), each as likely as its share, and a ray to it: right on the average of many pixels.
-vec3 ray_lamp_seen(vec3 p, vec3 n, float pick) {
-    if (s3_frame.host_lamp_params.x <= 0.0) return vec3(0.0);
-    const vec3 lamp_base = host_source_colour(vec3(1.0, 0.78, 0.52), s3_frame.host_lamp_temperature);
-    vec3 chosen = vec3(0.0), goal = p;
-    float total = 0.0, its = 1.0;
-    uvec2 lamps = host_lamp_cell(p);
-    while ((lamps.x | lamps.y) != 0u) {
-        const int i = host_next_light(lamps);
-        vec3 l;
-        const float reach = host_lamp_reach(i, p, l);
-        if (reach <= 0.0) continue;
-        const vec3 light = host_lamp_colour(i, lamp_base) * (reach * max((dot(n, l) + 0.4) / 1.4, 0.0));
-        const float w = dot(light, vec3(0.2126, 0.7152, 0.0722));
-        if (w <= 0.0) continue;
-        total += w;
-        const float share = w / total;
-        if (pick < share) chosen = light, its = w, goal = s3_frame.host_lamps[i].xyz, pick /= share;
-        else pick = (pick - share) / (1.0 - share);
-    }
-    const vec3 to = goal - p;
-    const float far = length(to);
-    if (total <= 0.0 || (far > 0.8 && ray_blocked(p, to / far, 0.0, far - 0.7, RAY_ALL, 2.0))) return vec3(0.0);
-    return chosen * (total / its * 15.0 * s3_frame.host_lamp_params.z);
 }

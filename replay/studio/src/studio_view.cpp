@@ -498,6 +498,10 @@ void StudioScreen::inspector_graphics(ui::Rect& r) {
             toggles("gfx-rays", "Sun Shadows", x.ray_shadows, "Lamp Shadows", &x.ray_lamps);
             toggles("gfx-raysao", "Occlusion", x.ray_occlusion, "Reflections", &x.ray_reflections);
             toggles("gfx-raysglow", "Emissive Lights", x.ray_glow, "Path Tracing", s.dynamic_lighting ? &x.ray_path : nullptr);
+            if (const int pick = choices("gfx-raysquality", "Ray Quality", {"Low", "Medium", "High"}, x.ray_quality); pick >= 0 && pick != x.ray_quality) {
+                edit();
+                x.ray_quality = pick;
+            }
         } else note(links.ray_tracing_missing, theme::text_faint);
         section(r, "SKY");
         if (clock_ - skies_scanned_ > 3.0) { // the mod's skies folder (a sky dropped on the window lands there)

@@ -8,7 +8,7 @@
 // HOST (Community Edition; not TU3) ==== ray tracing ==== (research/RAY_TRACING.md; vk_renderer.cpp record_rays) what light reaches each
 // pixel of the world's depth pre-pass, by ray queries, for the world pass that follows (map.frag s3_read_rays):
 //  r the sun (1 lit .. 0 shaded), g the share of the street lamps' light that arrives, b how open the place is, for the sky's light.
-// One ray a pixel each (two for b), another direction for each pixel of a 4 x 4 block; ray_blur.frag adds the block up. Nothing depends on
+// One ray a pixel each (two for b; Ray Quality: what.z times as many), another direction for each pixel of a 4 x 4 block; ray_blur.frag adds the block up. Nothing depends on
 // the frame's number, so a still camera gives a still picture and a rendered video the game's own.
 #include "frame_block.glsl"
 #include "host_lamp_reach.glsl"
@@ -18,7 +18,7 @@ layout(push_constant) uniform Push {
     mat4 clip_to_world; // clip -> world round the camera
     vec4 camera;        // its place, w: the sun's half width (tangent)
     vec4 size;          // xy the picture in pixels, z the occlusion's reach (m), w unused
-    uvec4 what;         // x as s3_frame.host_rays.x
+    uvec4 what;         // x as s3_frame.host_rays.x, z the rays a pixel
 } pc;
 layout(location = 0) out vec4 result;
 
@@ -59,6 +59,8 @@ void main() {
     const float turn = float(order[(px.y & 3) * 4 + (px.x & 3)]); // 0 .. 15, each once in a block
     const float lod = clamp(log2(distance * 0.12), 0.0, 4.0);
     vec3 t, b;
+    const int rays = max(int(pc.what.z), 1);
+    const float each = 1.0 / float(rays);
 
     if ((pc.what.x & 65u) != 0u) {
         vec3 sun = normalize(s3_frame.host_sun.xyz);
@@ -69,9 +71,12 @@ void main() {
         if (dot(n, sun) <= (moving_only ? 0.0 : -0.05)) result.r = moving_only ? 1.0 : 0.0;
         else {
             frame_of(sun, t, b);
-            const vec2 d = disc(turn, 16.0) * (lightning ? 0.004 : pc.camera.w);
-            const vec3 to = normalize(sun + t * d.x + b * d.y);
-            result.r = ray_blocked(at, to, 0.0, 2000.0, moving_only ? RAY_MOVING : RAY_ALL, lod) && !(moving_only && ray_blocked(at, to, 0.0, 2000.0, RAY_STILL, lod)) ? 0.0 : 1.0;
+            result.r = 0.0;
+            for (int k = 0; k < rays; ++k) {
+                const vec2 d = disc(turn + 16.0 * float(k), 16.0 * float(rays)) * (lightning ? 0.004 : pc.camera.w);
+                const vec3 to = normalize(sun + t * d.x + b * d.y);
+                result.r += ray_blocked(at, to, 0.0, 2000.0, moving_only ? RAY_MOVING : RAY_ALL, lod) && !(moving_only && ray_blocked(at, to, 0.0, 2000.0, RAY_STILL, lod)) ? 0.0 : each;
+            }
         }
     }
     if ((pc.what.x & 2u) != 0u) {
@@ -87,8 +92,9 @@ void main() {
             const float reach = host_lamp_reach(i, world, l);
             if (reach > 0.0) total += reach * max((dot(n, l) + 0.4) / 1.4, 0.0) * dot(host_lamp_colour(i, lamp_base), vec3(0.2126, 0.7152, 0.0722));
         }
-        if (total > 0.0) {
-            float left_over = total * (mod(turn * 5.0 + 3.0, 16.0) + 0.5) / 16.0;
+        if (total > 0.0) result.g = 0.0;
+        for (int k = 0; total > 0.0 && k < rays; ++k) {
+            float left_over = total * (mod(turn * 5.0 + 3.0, 16.0) + (float(k) + 0.5) * each) / 16.0;
             vec3 to = vec3(0.0);
             lamps = mask;
             while ((lamps.x | lamps.y) != 0u) {
@@ -103,16 +109,16 @@ void main() {
             // (stops short of the lamp: its own housing and the top of its post stand there)
             const float far = length(to);
             frame_of(to / far, t, b);
-            const vec2 d = disc(turn, 16.0) * 0.12;
-            result.g = far > 0.8 && ray_blocked(at, normalize(to + t * d.x + b * d.y), 0.0, far - 0.7, RAY_ALL, lod) ? 0.0 : 1.0;
+            const vec2 d = disc(turn + 16.0 * float(k), 16.0 * float(rays)) * 0.12;
+            result.g += far > 0.8 && ray_blocked(at, normalize(to + t * d.x + b * d.y), 0.0, far - 0.7, RAY_ALL, lod) ? 0.0 : each;
         }
     }
     if ((pc.what.x & 4u) != 0u) {
         frame_of(n, t, b);
         float open = 0.0;
-        for (int k = 0; k < 2; ++k) {
-            const vec2 d = disc(turn + 16.0 * float(k), 32.0);
-            open += ray_blocked(at, normalize(t * d.x + b * d.y + n * sqrt(max(1.0 - dot(d, d), 0.02))), 0.0, pc.size.z, RAY_ALL, lod) ? 0.0 : 0.5;
+        for (int k = 0; k < 2 * rays; ++k) {
+            const vec2 d = disc(turn + 16.0 * float(k), 32.0 * float(rays));
+            open += ray_blocked(at, normalize(t * d.x + b * d.y + n * sqrt(max(1.0 - dot(d, d), 0.02))), 0.0, pc.size.z, RAY_ALL, lod) ? 0.0 : 0.5 * each;
         }
         result.b = open;
     }

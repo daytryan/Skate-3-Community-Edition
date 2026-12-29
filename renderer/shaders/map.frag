@@ -339,13 +339,36 @@ void s3_read_rays() {
         if (abs(ray.w - here) > slack) continue;
         if ((s3_frame.host_rays.x & 32u) != 0u) s3_ray_glow = texelFetch(sampler2D(host_ray_glow, samplers[0]), ivec2(gl_FragCoord.xy) + beside[k], 0);
 #ifdef SKATE3_NATIVE_CHARACTER
-        return; // (the skater keeps the game's own shadows; what glows lights him too)
+        break;
 #endif
         s3_ray = mix(vec3(-1.0), ray.xyz, notEqual(s3_frame.host_rays.xxx & uvec3(1u, 2u, 4u), uvec3(0u)));
         if ((s3_frame.host_rays.x & 64u) != 0u) s3_ray_flash = ray.x;
         if ((s3_frame.host_rays.x & 8u) != 0u) s3_ray_bounce = texelFetch(sampler2D(host_ray_bounce, samplers[0]), ivec2(gl_FragCoord.xy) + beside[k], 0);
         return;
     }
+#ifdef SKATE3_NATIVE_CHARACTER
+    // (the skater keeps the game's own shadows; what glows lights him too, and in a closed place he gets the light there: the mean of him round this pixel,
+    // his hair and what else is not in the pre-pass with him)
+    if ((s3_frame.host_rays.x & 8u) != 0u) {
+        const ivec2 size = textureSize(sampler2D(host_ray_light, samplers[0]), 0);
+        const float reach = 0.09 * float(size.y) / max(here, 0.3);
+        vec4 sum = vec4(0.0);
+        for (int k = 0; k < 13; ++k) {
+            const float r = reach * sqrt(float(k) / 12.0) * 1.6, a = float(k) * 2.3999632;
+            const ivec2 at = clamp(ivec2(gl_FragCoord.xy + r * vec2(cos(a), sin(a))), ivec2(0), size - 1);
+            if (abs(texelFetch(sampler2D(host_ray_light, samplers[0]), at, 0).w - here) > 0.5) continue;
+            const vec4 t = texelFetch(sampler2D(host_ray_bounce, samplers[0]), at, 0);
+            sum += vec4(t.rgb, 1.0) * t.a;
+        }
+        if (sum.a > 0.0) s3_ray_bounce = vec4(sum.rgb / sum.a, 1.0);
+    }
+#endif
+}
+// How much of the open sky's light comes to a thing that is not the world's (the skater, props), 0.1..1: only a closed place darkens it (its own
+// program has the sun and its shadows).
+float s3_ray_share(float sky_light) {
+    if (!s3_rays || s3_ray_bounce.a <= 0.0) return 1.0;
+    return clamp(1.7 * dot(s3_ray_bounce.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(sky_light, 1e-4), 0.1, 1.0);
 }
 const uint VIEW_LIT = 0u, VIEW_ALBEDO = 1u, VIEW_LIGHTMAP = 2u, VIEW_MATERIAL = 3u, VIEW_DECAL = 4u,
            VIEW_DISTANCE = 5u, // ==== baked reflections ==== the bake's own view (render/reflection_probes.hpp)
@@ -3526,6 +3549,13 @@ void main() {
         matte_grip = smoothstep(0.30, 0.65, facing) * (1.0 - smoothstep(0.10, 0.25, pigment));
     }
     bool host_lamp_done = false; // the Street Lamps' light went in with the sky tint
+    float ray_share = 1.0; // ==== ray tracing ==== (in host_dynamic_light's units: its sky light on level ground)
+    if (s3_rays && !world_receiver && !host_emissive_material && s3_lit_view) {
+        vec3 open = vec3(0.16), none = vec3(0.0);
+        if (s3_frame.host_sky.x != 0.0 && s3_frame.host_sky.w > 0.0) open = host_sky_irradiance(vec3(0.0, 1.0, 0.0)) / s3_frame.host_sky_sh[0].w * s3_frame.host_sky_sun.w * (0.16 / (3.14159265 * 0.35));
+        host_weather_overcast(none, open);
+        ray_share = s3_ray_share(dot(open, vec3(0.2126, 0.7152, 0.0722)));
+    }
     if (s3_on(OFF_SKY) && s3_frame.host_sky.x != 0.0 && s3_lit_view) { // HOST mod: the custom HDRI sky (render/host_sky.hpp)
         if (sky_pixel) {
             // Below the horizon the HDRI is not shown (many skies, the "puresky" ones, have a flat dark band there that read as a hard
@@ -3555,16 +3585,16 @@ void main() {
                 const float neutral = dot(sky_energy, vec3(0.2126, 0.7152, 0.0722));
                 // the deck takes the lamps' warm light like the rest of the skater (it was left out, so under a warm lamp the
                 // board kept only the night sky's blue)
-                colour = tone_out(host_tone_in(colour) * (mix(sky_energy, vec3(neutral), matte_grip) + host_lamp_share));
+                colour = tone_out(host_tone_in(colour) * (mix(sky_energy, vec3(neutral), matte_grip) * ray_share + host_lamp_share));
             }
-            else colour = tone_out(host_tone_in(colour) * (t * t * mix(1.0, 2.5, host_night()) + host_lamp_share));
+            else colour = tone_out(host_tone_in(colour) * (t * t * (mix(1.0, 2.5, host_night()) * ray_share) + host_lamp_share));
             host_lamp_done = true;
         }
     }
     // Street Lamps where the sky tint above did not run (no custom sky, or Sky Lighting off), outside Dynamic Lighting
-    if ((host_lamps_lit > 0.0 || host_neon_on || host_glow_on) && !host_lamp_done) {
+    if ((host_lamps_lit > 0.0 || host_neon_on || host_glow_on || ray_share < 1.0) && !host_lamp_done) {
         if (world_receiver) colour *= sqrt(1.0 + host_lamp_share);
-        else colour = tone_out(host_tone_in(colour) * (1.0 + host_lamp_share));
+        else colour = tone_out(host_tone_in(colour) * (ray_share + host_lamp_share));
     }
     // PROVISIONAL CE: lift the printed wood with a uniform diffuse gain.
     // Per-channel boosts through the tone curve push saturated ink towards white.

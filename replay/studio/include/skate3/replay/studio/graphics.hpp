@@ -26,6 +26,7 @@ struct OverhaulExtras {
     int fog_tint = 0;                // render::host_fog_tints
     float sun_rays = 0.f, god_rays = 0.f; // 0 off .. 2
     bool ray_shadows = false, ray_lamps = false, ray_occlusion = false, ray_reflections = false, ray_glow = false, ray_path = false; // ==== ray tracing ==== render::HostLighting::Rays
+    int ray_quality = 1;             // 0 low, 1 medium, 2 high
     bool dof = false;
     int dof_focus = 0;               // 0 the skater, 1 dof_distance
     float dof_distance = 10.f, dof_strength = .6f, dof_range = 4.f; // metres, 0.15..1.5, metres

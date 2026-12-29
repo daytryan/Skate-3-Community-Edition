@@ -152,6 +152,7 @@ struct HostLighting {
         bool reflections = false; // glass, shiny walls and wet ground show what really stands before them
         bool glow = false;      // Emissive Lights: signs, neon, Christmas lights and the arrows light what stands round them
         bool path = false;      // Path Tracing: all of the above, and the sky's light followed from surface to surface (with Dynamic Lighting)
+        int quality = 1;        // 0 low, 1 medium, 2 high: how many rays a pixel (vk_renderer.cpp ray_qualities)
         bool any() const { return shadows || lamps || occlusion || reflections || glow || path; }
         bool operator==(const Rays&) const = default;
     } rays;
