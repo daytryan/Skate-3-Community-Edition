@@ -22,7 +22,7 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
-THE CONTROLLER'S SHORTCUTS IN SETTINGS > GAME > HOTKEYS (2026-12-29, branch `controller-hotkeys` from CE main 906660bf with ba3d31ef merged in, worktree
+THE CONTROLLER'S SHORTCUTS IN SETTINGS > GAME > HOTKEYS (2026-12-29, MERGED into CE main (user: "Merge it"), not pushed; branch `controller-hotkeys` from CE main 906660bf with ba3d31ef merged in, worktree
   `.CLAUDE WORKSPACES\skate3-ce-pad-hotkeys`, side session of the CE main session; user: "add the controller binds too like debug cam and fast restart for party
   play. youll have to poll the controller to set em")
 - Four rows under the keyboard's: free camera (D-pad Left + RS), Party Play fast restart (LB + D-pad Up), watch the next player (LB + B), spawn on that player
@@ -42,7 +42,7 @@ THE CONTROLLER'S SHORTCUTS IN SETTINGS > GAME > HOTKEYS (2026-12-29, branch `con
 - NOT checked: a real press on a real pad, in the launcher or the game; a PlayStation pad; watch-next and spawn in a real online game (their press rule is in
   `playtest_config_exposure`).
 - Left alone: the game's own LB menu, and controller buttons for the keyboard's actions (not asked for).
-- State: committed on `controller-hotkeys`, not merged, not pushed. skate 3 cpp has no launcher hotkeys: nothing to take over there.
+- State: merged, not pushed. skate 3 cpp has no launcher hotkeys: nothing to take over there.
 
 TEAM LOGOS WITHOUT THE BLACK BOX (2026-12-29, branch `team-logo-alpha` from CE main 906660bf, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`, session
   "Online", a side session of the CE main session; user: "teams logos arent transparent on team challenges, they are meant to be")
