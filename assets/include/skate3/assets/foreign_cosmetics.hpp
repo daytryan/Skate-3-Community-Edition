@@ -237,6 +237,8 @@ GarmentRetarget retarget_garment(CasPartGeometry& garment, const CasPartGeometry
 // a Skate 1 sleeve stood twice as far off Skate 3's and ballooned over its cuff. The sleeves of `top` moved as retarget_garment moves them from
 // `made_on` to `worn_on` (each game's arms from the shoulder down), from halfway down the upper arm, in full from the elbow to 70 % of the forearm and not at all at the cuff (the wrists are equally thick). Returns the points moved.
 std::size_t take_in_sleeves(CasPartGeometry& top, const CasPartGeometry& made_on, const CasPartGeometry& worn_on);
+// How much of each point of `top` hangs on the arms, by its own skin weights (0 .. 1: none on the chest, all on a sleeve).
+std::vector<float> weight_on_arms(const CasPartGeometry& top);
 // ==== marquee items ==== a marquee hat or cut made over its own character's head (every pro has his own) put on Skate 3's head `to`
 // (user 2026-12-02: "stuff doesn't fit especially like hats": the skater's forehead came through the front of some caps, other caps'
 // crowns sat inside his head under the hat hair). As fit_skate1_headwear, the whole part moves as one (moved point by point, by the
@@ -329,6 +331,10 @@ std::size_t transfer_skin_weights(CasPartGeometry& top, std::span<const CasPartG
 // (barycentric), as "fat_from_<reference>" / "thin_from_<reference>". A top takes Skate 3's undershirt's, pants and belts a pair of
 // Skate 3 pants'. Returns how many targets were made.
 std::size_t transfer_morphs(CasPartGeometry& part, const CasPartGeometry& reference, std::string_view reference_name);
+// ==== sleeves ==== The sleeves of a fitted `top` swell with Body Shape and bend as `tee`'s do (Skate 3's long-sleeve one: one smooth cloth), each point
+// as much as `on_arm` of it hangs on the arms (weight_on_arms, before its weights were changed); its body stays as it is, and the cuff keeps the
+// shape the hand under it gave it. Returns the points whose weights changed.
+std::size_t sleeves_as(CasPartGeometry& top, const CasPartGeometry& tee, std::span<const float> on_arm);
 // ==== marquee items ==== (2026-12-24) Skate 2's / Skate 1's low-worn trousers under Skate 3's shirts, which end higher than their own did: the
 // waist brought up to `reference`'s (a pair of Skate 3's), front and back, the cloth under it stretched over the hips. Returns how far.
 float raise_waist(CasPartGeometry& pants, const CasPartGeometry& reference);

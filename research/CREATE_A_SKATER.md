@@ -909,9 +909,19 @@ The picture's shirt: `tshirt_loose_slvl_nko`, the Alien Workshop owl. All 11 lon
   blended in at the cuff (skin came through the loosest hoodie's again).
 - What is Skate 1's own: the sleeve is a loose one with an elastic cuff, the right one looser than the left. Taken in, the owl tee's forearm is within 1 to 5 mm of Skate 3's long
   tee in the game's own stances, and exactly as far off the arm as Skate 1 made it (-0.05 mm; it was 4.5).
-- Skate 2's long sleeves do not have it: bent, their cloth stretches as Skate 2 made it (each against its own mesh in eight stances). The pros' tops are fitted another way and are untouched.
-- Numbers (ctest `collar_fit`, two more): sleeve further off the forearm than made 7.7 -> 1.9 mm, forearm cloth that goes with the hand 7.7 -> 0.4 %; all 11 failed before.
+- Skate 2's long sleeves do not have it: bent, their cloth stretches as Skate 2 made it (each against its own mesh in eight stances).
+- Skate 1's pros too (same day; user's picture of Eric's shirt, its cuffs wide): the ten long-sleeve tops among their clothes stood 5 to 7 mm too far off as well, the forearms of
+  Busenitz's and Rattray's hoodies folded open when the hand bent, and on a heavy skater every one was torn at the elbow (85 to 370 cm2 turned over: each point swelled as the nearest of
+  undershirt and arm piece). `sleeves_as`: only what hangs on the arms (its own weights, `weight_on_arms`) takes the tee's weights and its fat / thin shapes; the body stays as it
+  was, and the cuff keeps the shape of the hand under it. Tried and left out: the tee for the whole top (its hem swung up with the thighs; heavy, Eric's and Freeway's collars came
+  off the neck), the arms from the shoulder down (holes at the armpits), the tee's shapes to the end of the cuff (a heavy woman's hand through Gonzales's, 19 cm2), a second push outside
+  the hand (Boulala's shirt cuff mixed with his blazer's). Skate 2's pros do not have it (`retarget_garment`).
+- Eric's and Freeway's wide cuffs are Skate 1's own: unbuttoned, 24 to 26 mm off the wrist in its file, open up the forearm.
+- Numbers (ctest `collar_fit`, three more, the pros' ten by these only): sleeve further off the forearm than made 7.8 -> 1.9 mm (the same points on both: the games' elbows are 3 cm
+  apart), forearm cloth that goes with the hand 9.6 -> 0.5 %, sleeve torn on a heavy skater 371 -> 6.5 cm2; all 21 failed before.
   Skin through the cuff, eight stances, three body shapes, both genders: level or better (loosest hoodie 12 -> 0 cm2; the most that is left 10, a heavy woman's palm by the track jacket's cuff, 9 before).
+  The pros': Rattray's hoodie 15 -> 1, Busenitz's 12 -> 0; five of the 60 rise by about 1 cm2; Boulala's tight shirt cuff keeps its slivers (13 cm2, 12.5 before).
+- Open: the pros' tops still have a ledge round the waist on a heavy skater (as before; the shop tops lost theirs by the tee's shapes, theirs would lose the collar: Eric's and Freeway's came off the back of the neck).
 - How the stances were made without the game: the bone matrices of its own clips (cac_edit_male.abin CAS_STAND*, OnBoard / OffBoard.abin), the twist joints by the recovered formula
   (HAND_ANIMATION.md), a small drawing script. Left as rest-pose joints, the twists wreck even Skate 3's own arm: draw that first.
 - PROVISIONAL: the fades (50 to 100 % of the upper arm, 70 to 95 % of the forearm) and the test's limits.

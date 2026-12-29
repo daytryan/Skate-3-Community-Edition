@@ -845,7 +845,9 @@ private:
             const bool skate1_top = source == assets::CosmeticSource::skate1 && !marquee;
             assets::CasPartGeometry neck;
             // ==== sleeves ==== a long sleeve is made over Skate 1's thicker forearm: taken in to the skater's before anything else
-            const bool long_sleeves = skate1_top && model->second.attribute("ArmModelRequired") == "wrist";
+            // (and its pros' tops: Eric's and Freeway's cuffs are open, the forearm worn under them)
+            const auto arms_worn = model->second.attribute("ArmModelRequired");
+            const bool long_sleeves = source == assets::CosmeticSource::skate1 && (arms_worn == "wrist" || arms_worn == "forearm");
             if (const auto* made_on = long_sleeves ? skate1_top_body().arms.get() : nullptr)
                 if (const auto* worn_on = arm_body(female_part, "shoulder")) assets::take_in_sleeves(*g, *made_on, *worn_on);
             // Its Body Shape is that of Skate 3's long-sleeve tee, one smooth cloth round the chest, the back and the arms: from the nearest of the
@@ -886,8 +888,11 @@ private:
                 if (const auto* like = (skate1_top || (over_undershirt && source == assets::CosmeticSource::skate1)) && skate1_top_body().tee ? skate1_top_body().tee.get() : shirt) skin.push_back(like);
                 // ==== sleeves ==== (a long sleeve all the way: under it only the hand is worn, and from the middle of the forearm down it took the
                 // weights of the hand's top edge, so it bent there in one place)
-                if (arm && !(long_sleeves && skate1_top_body().tee)) skin.push_back(arm);
-                const auto reweighted = no_reweight ? std::size_t{0} : assets::transfer_skin_weights(*g, skin);
+                const bool sleeves_as_tee = long_sleeves && skate1_top_body().tee;
+                if (arm && !sleeves_as_tee) skin.push_back(arm);
+                const auto on_arm = sleeves_as_tee && marquee ? assets::weight_on_arms(*g) : std::vector<float>{};
+                auto reweighted = no_reweight ? std::size_t{0} : assets::transfer_skin_weights(*g, skin);
+                if (!on_arm.empty() && !no_reweight) reweighted += assets::sleeves_as(*g, *skate1_top_body().tee, on_arm); // (a pro's body stays as it was)
                 std::cout << (cross_gender ? "CAS both genders top " : "CAS foreign top ") << model->second.name << ": fitted over Skate 3's undershirt, " << (arms.empty() ? "no arms" : arms)
                           << ", " << (pants.empty() ? "no pants" : pants) << " (points moved: base " << fit.base << ", fat end " << fit.fat
                           << ", thin end " << fit.thin << " of " << g->model.vertices.size() << (fit.transferred ? "; body-shape targets from them" : "")
