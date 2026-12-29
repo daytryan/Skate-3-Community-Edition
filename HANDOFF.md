@@ -22,6 +22,15 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+RAY TRACING IN THE GRAPHICS OVERHAUL (2026-12-29, IN PROGRESS, branch `claude/ray-tracing-7eb622` from main 906660bf, worktree `.claude\worktrees\ray-tracing-7eb622`, side session of
+  Core: S3CE; user: "i want you to work on ray tracing in the graphics overhaul", then "also if it proforms good add path tracing because fuck it", "make sure the things that are
+  designed to be emissive like the lights and christmas deco and glowing arrows all emmis", "also pls make rtx on off compariston pics"). Design, passes, test aids: research/RAY_TRACING.md.
+- Game Settings > Mods > Graphics Overhaul > Ray Tracing, six switches, all off by default and not in presets: Sun Shadows, Lamp Shadows, Ambient Occlusion, Reflections, Emissive
+  Lights, Path Tracing; the replay's Graphics tab has them too. Grey with the reason on a card without ray tracing and in the Vulkan 1.2 mode.
+- Checked so far: a hidden run and the user's own run (University) with Sun Shadows, Lamp Shadows and Ambient Occlusion on; the user: "looks good".
+- NOT checked yet: everything else (reflections, emissive lights, path tracing in the game; validation; cost; Downtown; Skate 1 / 2 and custom maps; replays, videos, HDR, Party Play; the test suite).
+- State: committed on the branch, not merged, nothing pushed (user: no push without their word).
+
 PLAYTEST 951463 (2026-12-28, CE main b8a11eb8; user: "make sure everything is main, and all upstream is pulled once online is done were gonna make a playtest").
   Replaces 373976, which is release V.0.5.3.
 - Everything merged after 373976: the entries between this one and PLAYTEST 373976. Notes since V.0.5.3: build-dist\discord-951463.md.

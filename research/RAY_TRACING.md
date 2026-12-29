@@ -58,3 +58,18 @@ Settings: Game Settings > Mods > Graphics Overhaul > Ray Tracing (`modding/src/b
   decals) and builds them compacted. Switching every row off frees all of it.
 - Not with a bent map, Performance Mode, the photo and the menus' own pictures: those are drawn as before.
 - Test aids: `SKATE3_RAYS=<bits>` (these rays whatever the settings say), `SKATE3_RAY_TRACING=0` (the device without any of it), GPU_PASSES marks 32 .. 37.
+
+## 3. Emissive Lights
+
+User, 2026-12-29: "make sure the things that are designed to be emissive like the lights and christmas deco and glowing arrows all emmis". Row Emissive Lights, `host_rays.x` 32,
+`ray_glow.frag` + `ray_smooth.frag`, read by the world and the characters (`s3_ray_glow`). Path Tracing switches it on too.
+
+- **What gives light** (`gather`: `take_ray_glow`, `add_ray_emitters`): every triangle whose material the renderer already keeps out of the night (`visual_material_flags::host_emissive`:
+  Skate 3's `incandescent.*` signs, Skate 1's lit signs, a custom map's emission, the Christmas glow) and the two neon pages of a lit program (`host_neon_page`). Triangles of one
+  material within 2 m that face alike are one light, in the colour of the part of the texture they show, read from a small mip when it is picked. The fairy lights are cards with no
+  geometry: `tools/deck_viewer/main.cpp` hands them over, six neighbours as one (`set_decoration_lights`). The arrows are the five points each of Neon Indicators' own light, which this
+  replaces where it is drawn. The street lamps are Lamp Shadows'.
+- **How a pixel takes it**: a grid of 48 x 48 cells of 4 m round the camera keeps each cell's 24 strongest lights (made on the processor when the camera moves on a cell). Half the
+  picture's size, one light a pixel picked by its share of the light there, one ray, then the four smoothing steps of Path Tracing.
+- HOST display choices: a glowing surface is 1.6 where a sunlit floor is 0.45 (what the signs' own program shows at University's exposure), a fairy light gives 0.02 at 1 m.
+- Not in it: props of the Object Dropper that glow, painted glow (the Glow Painter), and the arrows' tubes in reflections (they are in no acceleration structure).
