@@ -291,6 +291,44 @@ std::vector<std::uint64_t> merge_foreign_cas(CasDb& into, CasDb from, CosmeticSo
     return merged;
 }
 
+namespace {
+// ==== open shirts ==== (user 2026-12-29: "make it openable") each marquee shirt of kOpenShirts once more, worn open: another wear style of it,
+// Skate 3's own open shirt (its mesh, cloth, body shapes, the undershirt it asks for) in the shirt's pictures. Returns how many.
+std::size_t add_open_shirts(CasDb& into, ForeignCas& f) {
+    std::size_t added = 0;
+    for (std::size_t k = 0, n = f.models.size(); k < n; ++k) {
+        const auto closed = into.models.find(f.models[k]);
+        if (closed == into.models.end()) continue;
+        const auto style = std::find_if(std::begin(kOpenShirts), std::end(kOpenShirts), [&](const auto& s) { return s.first == closed->second.name; });
+        if (style == std::end(kOpenShirts)) continue;
+        const auto open = std::find_if(into.model_order.begin(), into.model_order.end(), [&](std::uint64_t id) {
+            return foreign_model_source(id) == CosmeticSource::skate3 && into.models.at(id).name == style->second; });
+        if (open == into.model_order.end()) continue;
+        auto& shirt = closed->second;
+        CasDbModel m = into.models.at(*open); // Skate 3's mesh, cloth, body shapes and what it asks for, in the shirt's own pictures
+        m.asset_id = foreign_model_id(f.source, shirt.asset_id * 31u + m.asset_id);
+        if (into.models.contains(m.asset_id)) continue;
+        m.name = shirt.name + "_open";
+        m.material_loops = shirt.material_loops;
+        for (auto& lod : m.lods)
+            for (const auto& own : shirt.lods)
+                if (own.index == 0) lod.instances = own.instances;
+        m.attributes["Skate3Mesh"] = "1";
+        m.attributes["ThumbnailOf"] = shirt.name;
+        for (const char* a : {"Marquee", "MarqueeGender"}) m.attributes[a] = shirt.attribute(a);
+        m.attributes["StyleSubcategory"] = shirt.attributes["StyleSubcategory"] = shirt.name; // (marquee items are each their own: these two are one)
+        shirt.attributes["IsDefaultWearStyle"] = "yes";
+        const auto id = m.asset_id;
+        into.model_order.push_back(id);
+        into.models.emplace(id, std::move(m)); // (last: `shirt` may move)
+        f.models.push_back(id);
+        ++added;
+    }
+    if (added) std::cout << "FOREIGN_CAS " << f.game << ": " << added << " button shirt(s) also worn open, on Skate 3's\n";
+    return added;
+}
+} // namespace
+
 // ------------------------------------------------------------------ names
 std::string foreign_item_name(std::string_view model, std::string_view variant) {
     std::string text(variant.empty() ? model : variant);
@@ -933,6 +971,7 @@ std::optional<ForeignCas> open_marquee_cas(CasDb& into, const std::filesystem::p
         f.summary = line;
         std::cout << "MARQUEE_CAS " << f.summary << '\n';
         if (f.models.empty()) return std::nullopt;
+        if (skate1) add_open_shirts(into, f); // ==== open shirts ====
         return f;
     } catch (const std::exception& e) {
         std::cout << "MARQUEE_CAS left out: " << e.what() << '\n';

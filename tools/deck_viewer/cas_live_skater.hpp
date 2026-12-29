@@ -610,8 +610,8 @@ private:
         // part's key is geometry_key(p)
         // ==== body base ==== a part of another game than the body's is fitted to the body (its skull, its torso), a Skate 1 part bound
         // with Skate 3's joints of the skater's gender: those are in its key
-        const auto source = assets::foreign_model_source(p.asset);
-        const bool marquee = is_marquee(p.asset); // ==== marquee items ==== (Skate 3's, Skate 2's or Skate 1's)
+        const auto source = skate3_mesh(p.asset) ? assets::CosmeticSource::skate3 : assets::foreign_model_source(p.asset);
+        const bool marquee = is_marquee(p.asset) && !skate3_mesh(p.asset); // ==== marquee items ==== (Skate 3's, Skate 2's or Skate 1's)
         const std::string key = std::to_string(own ? p.material : p.asset) + ' ' + p.slot +
                                 (p.body != assets::CosmeticSource::skate3 ? " body" + std::to_string(static_cast<int>(p.body)) : std::string()) +
                                 ((source == assets::CosmeticSource::skate1 || marquee || p.slot == "OuterTorso" || (p.slot == "Pants" && other_game(p.asset))) && p.female ? " female" : ""); // (both genders: a top is fitted to the skater's gender; trousers bend as that gender's jeans)
@@ -883,7 +883,7 @@ private:
                                                   : assets::fit_garment_collar(*g, body); // ==== collars ====
                 std::vector<const assets::CasPartGeometry*> skin;
                 // ==== collars ==== (a Skate 1 top bends as Skate 3's long-sleeve tee does over its trousers; the undershirt's hem let them through)
-                if (const auto* like = skate1_top && skate1_top_body().tee ? skate1_top_body().tee.get() : shirt) skin.push_back(like);
+                if (const auto* like = (skate1_top || (over_undershirt && source == assets::CosmeticSource::skate1)) && skate1_top_body().tee ? skate1_top_body().tee.get() : shirt) skin.push_back(like);
                 // ==== sleeves ==== (a long sleeve all the way: under it only the hand is worn, and from the middle of the forearm down it took the
                 // weights of the hand's top edge, so it bent there in one place)
                 if (arm && !(long_sleeves && skate1_top_body().tee)) skin.push_back(arm);
@@ -1079,6 +1079,10 @@ private:
     bool is_marquee(std::uint64_t asset) const { // ==== marquee items ==== a marquee character's part (Skate 3's, Skate 2's or Skate 1's)
         const auto m = cdb()->models.find(asset);
         return m != cdb()->models.end() && !m->second.attribute("Marquee").empty();
+    }
+    bool skate3_mesh(std::uint64_t asset) const { // ==== open shirts ==== a Skate 1 shirt's open style: Skate 3's mesh in its pictures (assets::add_open_shirts), fitted to nothing
+        const auto m = cdb()->models.find(asset);
+        return m != cdb()->models.end() && !m->second.attribute("Skate3Mesh").empty();
     }
     static bool other_game(std::uint64_t asset) { // a part of Skate 2 or Skate 1
         const auto from = assets::foreign_model_source(asset);
@@ -1800,7 +1804,7 @@ private:
             const bool own_cloth = (from == assets::CosmeticSource::skate2 || from == assets::CosmeticSource::skate1) && is_marquee(p.asset) &&
                                    cm != cdb()->materials.end() &&
                                    (cm->second.shader.ends_with("_ropa") || cm->second.shader.find("ROPA") != std::string::npos); // (Skate 1's names)
-            ropa.push_back(p.slot != "InnerTorso" && (own_cloth || (from == assets::CosmeticSource::skate3 &&
+            ropa.push_back(p.slot != "InnerTorso" && (own_cloth || skate3_mesh(p.asset) || (from == assets::CosmeticSource::skate3 &&
                            (shape ? shape->cloth > 0 && !g->coord_index.empty()
                                   : cm != cdb()->materials.end() && cm->second.shader.size() > 5 && cm->second.shader.ends_with("_ropa")))));
             if (!only_slots.empty()) g = grown_for_picture(*g, p.slot);
@@ -1816,7 +1820,7 @@ private:
         // the hanging pose (its cut sits differently on the shoulder); without the arm under the sleeve nothing is left to come through
         {
             const auto top = std::find_if(order.begin(), order.end(), [](const Request::Part& q) { return q.slot == "OuterTorso"; });
-            if (top != order.end() && (assets::custom_cosmetic_shape(top->asset, top->material) ||
+            if (top != order.end() && !skate3_mesh(top->asset) && (assets::custom_cosmetic_shape(top->asset, top->material) ||
                                        assets::foreign_model_source(top->asset) == assets::CosmeticSource::skate2 ||
                                        assets::foreign_model_source(top->asset) == assets::CosmeticSource::skate1 ||
                                        is_marquee(top->asset))) { // ==== marquee items ====
@@ -1885,7 +1889,7 @@ private:
         {
             const auto top = std::find_if(order.begin(), order.end(), [](const Request::Part& q) { return q.slot == "OuterTorso"; });
             // ==== collars ==== and under a Skate 2 / Skate 1 top (below)
-            if (top != order.end() && (is_marquee(top->asset) || ((assets::foreign_model_source(top->asset) == assets::CosmeticSource::skate2 ||
+            if (top != order.end() && !skate3_mesh(top->asset) && (is_marquee(top->asset) || ((assets::foreign_model_source(top->asset) == assets::CosmeticSource::skate2 ||
                                                                    assets::foreign_model_source(top->asset) == assets::CosmeticSource::skate1) && top->body != assets::CosmeticSource::skate1))) {
                 const auto garment = std::find_if(raw.begin(), raw.end(), [](const auto* g) { return g->slot == "OuterTorso"; });
                 const auto head = std::find_if(order.begin(), order.end(), [](const Request::Part& q) { return q.slot == "Rostral"; });
@@ -2078,7 +2082,7 @@ private:
                 else if (slot == "Rostral") head = static_cast<std::ptrdiff_t>(i);
             }
             const auto pack_shape = [&](std::ptrdiff_t i) { return i >= 0 && assets::custom_cosmetic_shape(raw_part[static_cast<std::size_t>(i)]->asset, raw_part[static_cast<std::size_t>(i)]->material).has_value(); };
-            const auto theirs = [&](std::ptrdiff_t i) { return i >= 0 && !pack_shape(i) && other_game(raw_part[static_cast<std::size_t>(i)]->asset); }; // (a pack's own mesh made from one of theirs keeps its maker's shape)
+            const auto theirs = [&](std::ptrdiff_t i) { return i >= 0 && !pack_shape(i) && other_game(raw_part[static_cast<std::size_t>(i)]->asset) && !skate3_mesh(raw_part[static_cast<std::size_t>(i)]->asset); }; // (a pack's own mesh made from one of theirs keeps its maker's shape)
             // `change` on a copy of that part, once per what it was made from; it says how much it changed (0: the part stays as it was)
             const auto refit = [&](std::ptrdiff_t at, std::string key, std::initializer_list<std::ptrdiff_t> with, const auto& change) {
                 const auto i = static_cast<std::size_t>(at);
@@ -2115,7 +2119,7 @@ private:
             const auto skin = bare ? chest : arms >= 0 && legs >= 0 && inner < 0 && assets::has_belly(*raw[static_cast<std::size_t>(arms)], *raw[static_cast<std::size_t>(legs)]) ? arms : -1;
             // ==== collars ==== (2026-12-25) and Skate 3's marquee skaters' wide ones under a Skate 1 top: its hem is no longer pushed out as far as they reach
             const bool wide = legs >= 0 && chest >= 0 && !theirs(legs) && is_marquee(raw_part[static_cast<std::size_t>(legs)]->asset) && !raw_part[static_cast<std::size_t>(legs)]->female &&
-                              !pack_shape(chest) && assets::foreign_model_source(raw_part[static_cast<std::size_t>(chest)]->asset) == assets::CosmeticSource::skate1 &&
+                              theirs(chest) && assets::foreign_model_source(raw_part[static_cast<std::size_t>(chest)]->asset) == assets::CosmeticSource::skate1 &&
                               pants_body(false) && assets::measure_garment_excess(*raw[static_cast<std::size_t>(legs)], *pants_body(false), true) < 0.06f; // (not Big Black's, 10 cm: pressed, they bulged)
             const auto* const jeans = legs >= 0 && (theirs(legs) || !belts.empty() || wide) ? pants_body(raw_part[static_cast<std::size_t>(legs)]->female) : nullptr;
             const std::array<const assets::CasPartGeometry*, 2> tops{chest >= 0 && skin < 0 ? raw[static_cast<std::size_t>(chest)] : nullptr, inner >= 0 ? raw[static_cast<std::size_t>(inner)] : nullptr};
