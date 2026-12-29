@@ -48,9 +48,11 @@ struct Skate1WorldStats {
 // asset_cells (optional): every cell holding each asset (all its slots, not only the visited copy), by the cell's collection name
 // ("c<x>_<z>_high" / "c<x>_<z>_low" as Skate 1 names it, Skate1StreamLods; "BAM_Global" for a cell BAM.xss does not name), for the
 // per-cell levels of detail (far_detail true: both copies are in the map and the draw picks one per cell).
+// wanted (optional): only the assets it is true for are read, unpacked and visited (textures are most of the bytes).
 Skate1WorldStats visit_skate1_world(const std::filesystem::path& data_dir,
     const std::function<void(const AtocRecord&, std::span<const std::uint8_t>)>& visit, bool far_detail = false,
-    std::unordered_map<std::uint64_t, std::vector<std::string>>* asset_cells = nullptr, std::string_view stem = "BAM");
+    std::unordered_map<std::uint64_t, std::vector<std::string>>* asset_cells = nullptr, std::string_view stem = "BAM",
+    const std::function<bool(const AtocRecord&)>& wanted = {});
 
 // ==== skate 1 lods ==== Skate 1's own level-of-detail rule (research/SKATE1_WORLD.md "Detail levels", RECOVERED from the disc and the
 // Skate 1 source's cAssetStreamSystem, sk8/code/assets/assetstreamsystem.cpp). Every 200 m cell is two collections: "c<x>_<z>_high" (the
@@ -231,7 +233,14 @@ std::optional<std::array<float, 3>> read_skate1_sun(const std::filesystem::path&
 // tonemap_MaxExposure, tonemap_damping of the `rendering` collection its PostProcessor holds as m_ToneMap (0x8D222C04395B48CC on the
 // disc: 0.3, 0.89, 1.31, 0.2; the class's other tone map collection, 0x5133EA95720CD990, is the X Games one: 0.29 .. 0.9). nullopt when
 // the database or a field is missing, or the values are no range.
-std::optional<std::array<float, 4>> read_skate1_tonemap(const std::filesystem::path& data_dir);
+std::optional<std::array<float, 4>> read_skate1_tonemap(const std::filesystem::path& data_dir, bool arena = false);
+// Its second set, 0x5133EA95720CD990 (`arena`: 0.3, 0.29, 0.9, 0.2), is the X Games arena's: Skate 1 meters with it while the camera is in the
+// volume of the emitter `xgames_arena` (0x8273EDE4 -> 0x822ADA80), an ellipsoid of data/audio/skate.ems.
+struct Skate1Arena {
+    std::array<float, 3> centre{}, half{}, forward{}; // half: along forward, up, sideways
+    bool holds(const std::array<float, 3>& at) const;
+};
+std::optional<Skate1Arena> read_skate1_arena(const std::filesystem::path& data_dir);
 
 // ==== skate 1 programs ==== (research/SHADER_LEAN.md 23) Skate 1's missing texture: `missingtexture.Texture` of
 // data/content/textures/missingtexture.rx2 (256 x 256), which its scopeman.cpp binds to a material's shader input whose texture is

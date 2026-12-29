@@ -44,6 +44,35 @@ if(MSVC)
 endif()
 add_test(NAME asset_loading COMMAND skate3_asset_tests)
 
+# ==== skate 1 sun ==== load_skate1_sky's sun quad (SKATE1_DATA = the disc image; without it the disc part is skipped)
+add_executable(skate3_skate1_sun_tests skate1_sun_tests.cpp)
+target_link_libraries(skate3_skate1_sun_tests PRIVATE skate3_render_scene)
+if(MSVC)
+  target_compile_options(skate3_skate1_sun_tests PRIVATE /W4 /WX /permissive-)
+endif()
+add_test(NAME skate1_sun COMMAND skate3_skate1_sun_tests)
+
+# ==== Classic Look ==== assets/classic_look.hpp: which game each part of the look is drawn from: no game data.
+add_executable(skate3_classic_look_tests classic_look_tests.cpp)
+target_link_libraries(skate3_classic_look_tests PRIVATE skate3_assets)
+if(MSVC)
+  target_compile_options(skate3_classic_look_tests PRIVATE /W4 /WX /permissive-)
+endif()
+add_test(NAME classic_look COMMAND skate3_classic_look_tests)
+
+# ==== Classic Look ==== Skate 1's and Skate 2's effects (assets/skate1_postfx.hpp, skate2_postfx.hpp: made-up values; with SKATE1_DATA /
+# SKATE2_DATA set the player's own are read too) and what the viewer puts into a frame for them (viewer/classic_view.hpp): no game data.
+foreach(classic_test skate1_postfx skate2_postfx classic_view)
+  add_executable(skate3_${classic_test}_tests ${classic_test}_tests.cpp)
+  target_link_libraries(skate3_${classic_test}_tests PRIVATE skate3_assets)
+  if(MSVC)
+    target_compile_options(skate3_${classic_test}_tests PRIVATE /W4 /WX /permissive-)
+  endif()
+  add_test(NAME ${classic_test} COMMAND skate3_${classic_test}_tests)
+endforeach()
+target_include_directories(skate3_classic_view_tests PRIVATE "${SKATE3_REPO_ROOT}/viewer/include")
+target_link_libraries(skate3_classic_view_tests PRIVATE skate3_render_scene)
+
 # ==== skate it world ==== assets/skate_it_world.hpp (research/SKATE_IT_WORLD.md): the GX texture decoders, the Wii collision header and
 # the data lookup on synthetic data; with SKATE_IT_DATA set (a decrypted Skate It image or Dolphin extract) every world is read whole too.
 add_executable(skate3_skate_it_world_tests skate_it_world_tests.cpp)
@@ -257,6 +286,16 @@ if(WIN32 AND SKATE3_BUILD_DECK_VIEWER) # skate3_modding is built with the deck v
   endif()
   if(SKATE3_HAVE_GAME_FILES)
     add_test(NAME edit_skater_host COMMAND skate3_edit_skater_host_tests)
+  endif()
+  # ==== On Screen Help ==== the Trick Analyser and the Manual Meter leave the screen with the rest of the HUD
+  add_executable(skate3_help_overlay_tests help_overlay_tests.cpp)
+  target_link_libraries(skate3_help_overlay_tests PRIVATE skate3_modding skate3_assets skate3_debug_viewer skate3_replay_editor Xinput winmm)
+  target_compile_definitions(skate3_help_overlay_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+  if(MSVC)
+    target_compile_options(skate3_help_overlay_tests PRIVATE /bigobj)
+  endif()
+  if(SKATE3_HAVE_GAME_FILES)
+    add_test(NAME help_overlay COMMAND skate3_help_overlay_tests)
   endif()
   # The live builder with the face / hand tattoos on Skate 3's own parts: moves painted in place, against whole builds
   add_executable(skate3_ink_live_tests ink_live_tests.cpp)
