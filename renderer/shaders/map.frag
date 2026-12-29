@@ -3330,7 +3330,7 @@ void main() {
         // Cherry Blossom: pale-to-mid pink, a smooth per-place shade so neighbouring trees differ, lifted so blossom reads lighter than leaves.
         const float shade = 0.5 + 0.5 * sin(dot(world_position.xz, vec2(0.173, 0.119))) * sin(dot(world_position.xz, vec2(-0.091, 0.157)) + 1.3);
         const vec3 pink = mix(mix(vec3(1.78, 0.74, 1.04), vec3(1.56, 1.10, 1.22), shade), vec3(1.40, 1.16, 1.22), green * 0.3);
-        colour = mix(colour, (lum * 1.5 + 0.05) * pink, leaf * 0.9);
+        colour = mix(colour, (lum * 2.0 + 0.07) * pink, leaf * 0.9); // (1.5 and 0.05 until 2026-12-29: from afar the trees read as maroon)
     }
 #endif
     // ==== skate 2 world ==== Skate 2's sky (effect `sky`, RECOVERED: Rust environment_shading.rs SKY_PS from sky_defaultPS.updb):
