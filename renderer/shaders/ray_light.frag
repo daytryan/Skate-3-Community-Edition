@@ -29,8 +29,9 @@ vec3 place_of(ivec2 px, float depth, out float distance) { // round the camera; 
 }
 vec3 place_at(ivec2 px) {
     float distance;
-    px = clamp(px, ivec2(0), ivec2(pc.size.xy) - 1);
-    return place_of(px, max(texelFetch(scene_depth, px, 0).r, 1e-7), distance);
+    // (outside the picture: as far as can be, or a border pixel would measure its slope against itself)
+    const bool outside = any(lessThan(px, ivec2(0))) || any(greaterThanEqual(px, ivec2(pc.size.xy)));
+    return place_of(px, outside ? 1e-7 : max(texelFetch(scene_depth, px, 0).r, 1e-7), distance);
 }
 void frame_of(vec3 n, out vec3 t, out vec3 b) {
     t = normalize(cross(abs(n.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), n));
@@ -59,14 +60,18 @@ void main() {
     const float lod = clamp(log2(distance * 0.12), 0.0, 4.0);
     vec3 t, b;
 
-    if ((pc.what.x & 1u) != 0u) {
+    if ((pc.what.x & 65u) != 0u) {
         vec3 sun = normalize(s3_frame.host_sun.xyz);
         if (sun.y < 0.0) sun = -sun;
-        if (dot(n, sun) <= -0.05) result.r = 0.0;
+        const bool lightning = (pc.what.x & 64u) != 0u; // ==== weather ====
+        if (lightning) sun = normalize(s3_frame.host_weather_flash.xyz);
+        const bool moving_only = (pc.what.x & 128u) != 0u; // the lightmap has everything else's shadow: what moves, where the sun would reach
+        if (dot(n, sun) <= (moving_only ? 0.0 : -0.05)) result.r = moving_only ? 1.0 : 0.0;
         else {
             frame_of(sun, t, b);
-            const vec2 d = disc(turn, 16.0) * pc.camera.w;
-            result.r = ray_blocked(at, normalize(sun + t * d.x + b * d.y), 0.0, 2000.0, RAY_ALL, lod) ? 0.0 : 1.0;
+            const vec2 d = disc(turn, 16.0) * (lightning ? 0.004 : pc.camera.w);
+            const vec3 to = normalize(sun + t * d.x + b * d.y);
+            result.r = ray_blocked(at, to, 0.0, 2000.0, moving_only ? RAY_MOVING : RAY_ALL, lod) && !(moving_only && ray_blocked(at, to, 0.0, 2000.0, RAY_STILL, lod)) ? 0.0 : 1.0;
         }
     }
     if ((pc.what.x & 2u) != 0u) {

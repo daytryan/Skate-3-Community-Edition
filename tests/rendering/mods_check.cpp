@@ -2517,8 +2517,12 @@ int main() {
             namespace play = replay::studio_play;
             using replay::studio::OverhaulMode;
             assets::HostGraphics laid = g, plain;
+            laid.rays.lamps = true; // (ray tracing is the player's own: no preset touches it)
             laid.sky.clear(); laid.fog = 0; laid.god_rays = 0.f; laid.dynamic_lighting = false; laid.fog_look = {}; laid.sun_temperature_kelvin = 9000;
-            check(modding::graphics_preset(name, laid, priv).empty() && laid == g, name + ": the Replay Editor's preset is the menu's, setting for setting");
+            const bool rays_kept = modding::graphics_preset(name, laid, priv).empty() && laid.rays.lamps && !laid.rays.shadows;
+            check(rays_kept, name + ": the player's ray tracing switches stay");
+            laid.rays = g.rays;
+            check(laid == g, name + ": the Replay Editor's preset is the menu's, setting for setting");
             const auto edit = play::overhaul_settings_of(g);
             plain.mouse_lock = g.mouse_lock; plain.weather = g.weather; plain.weather_intensity = g.weather_intensity; plain.weather_wetness = g.weather_wetness;
             plain.weather_fade = g.weather_fade; plain.weather_mod_off = g.weather_mod_off; plain.weather_off = true;

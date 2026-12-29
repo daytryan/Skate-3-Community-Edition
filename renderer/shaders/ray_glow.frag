@@ -33,8 +33,9 @@ layout(push_constant) uniform Push {
 layout(location = 0) out vec4 result; // rgb the light, a the pixel's distance
 
 vec3 place_at(ivec2 px, out float distance) {
-    px = clamp(px, ivec2(0), ivec2(pc.size.xy) - 1);
-    const vec4 p = pc.clip_to_world * vec4((vec2(px) + 0.5) / pc.size.xy * 2.0 - 1.0, max(texelFetch(scene_depth, px, 0).r, 1e-7), 1.0);
+    // (outside the picture: as far as can be, or a border pixel would measure its slope against itself)
+    const bool outside = any(lessThan(px, ivec2(0))) || any(greaterThanEqual(px, ivec2(pc.size.xy)));
+    const vec4 p = pc.clip_to_world * vec4((vec2(px) + 0.5) / pc.size.xy * 2.0 - 1.0, outside ? 1e-7 : max(texelFetch(scene_depth, px, 0).r, 1e-7), 1.0);
     distance = 1.0 / p.w;
     return p.xyz / p.w;
 }
@@ -62,7 +63,7 @@ float glow_from_arrow(int k, vec3 p, vec3 n) { // map.frag host_neon_light, one 
 
 void main() {
     const ivec2 px = min(ivec2(gl_FragCoord.xy) * 2, ivec2(pc.size.xy) - 1);
-    result = vec4(0.0, 0.0, 0.0, 1e6);
+    result = vec4(0.0, 0.0, 0.0, 6e4); // (the sky: about as much as a half float holds)
     if (texelFetch(scene_depth, px, 0).r <= 1e-6) return;
     const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
     float distance, other;

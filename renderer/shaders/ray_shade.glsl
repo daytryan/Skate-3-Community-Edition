@@ -37,7 +37,28 @@ vec3 ray_sun_light() { // host_dynamic_light's sun, square on
     return host_source_colour(sun, s3_frame.host_sun_temperature);
 }
 
-struct RayHit { bool found, shiny; float distance; vec3 place, normal, colour; vec2 lightmap_uv; uint lightmap, flags; }; // shiny: it has a reflection in the game; colour: linear
+// ==== weather ==== what a ray finds under the open sky is as wet or as snowed over as the world pass draws it (map.frag host_snow_cover and the wet
+// ground, without their fine noise), by the same map of what stands over it (host_weather_open, one cell of it).
+layout(set = 0, binding = 20) uniform texture2D host_weather_occlusion;
+float ray_rained_on(vec3 p) {
+    const vec4 o = s3_frame.host_weather_occl;
+    const vec2 uv = (p.xz - o.xy) * o.z;
+    if (o.w == 0.0 || any(lessThanEqual(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0)))) return 1.0;
+    const ivec2 size = textureSize(sampler2D(host_weather_occlusion, samplers[0]), 0);
+    const float depth = texelFetch(sampler2D(host_weather_occlusion, samplers[0]), ivec2(uv * vec2(size)), 0).r;
+    return p.y + 0.3 > s3_frame.host_weather_occl_depth.x - depth * s3_frame.host_weather_occl_depth.y ? 1.0 : 0.0;
+}
+vec3 ray_weathered(vec3 colour, vec3 p, vec3 n) {
+    const float up = smoothstep(0.35, 0.8, n.y), snow = s3_frame.host_weather_ground.x, wet = s3_frame.host_weather_ground.y;
+    if (up <= 0.0 || (snow <= 0.0 && wet <= 0.0)) return colour;
+    const float open = up * ray_rained_on(p);
+    return mix(colour * (1.0 - 0.45 * wet * open), vec3(0.72, 0.75, 0.80), smoothstep(0.98 - snow, 1.18 - snow, 0.85 * open));
+}
+
+struct RayHit { bool found, shiny; float distance; vec3 place, normal, colour; vec2 lightmap_uv; uint lightmap, flags, ramp; float glow; }; // shiny: it has a reflection in the game; colour: linear;
+// glow: how bright what is made to glow is, 0 what is not: the lit signs' programs show their picture (linear) x m_params.y (0.25 .. 1) x the exposure, whatever
+// the light (map.frag s3_world_baseincandescent_defaultPS and its kin: bank words 1, 24 and 32).
+layout(set = 0, binding = 25, std430) readonly buffer RayWorldBank { uint ray_bank[]; }; // map.frag world_bank
 // The nearest surface along a ray. `spread`: how wide the ray grows a metre (which of the picture's mips it sees).
 RayHit ray_find(vec3 from, vec3 direction, float farthest, uint mask, float spread) {
     RayHit hit;
@@ -75,16 +96,24 @@ RayHit ray_find(vec3 from, vec3 direction, float farthest, uint mask, float spre
     hit.lightmap = m.y;
     hit.flags = materials[3u * material + 1u].w;
     hit.shiny = materials[3u * material + 2u].y != 0u;
-    const vec2 a = uv[1] - uv[0], b = uv[2] - uv[0], texels = vec2(textureSize(sampler2D(textures[nonuniformEXT(m.x)], samplers[0]), 0));
+    hit.ramp = materials[3u * material + 2u].z;
+    uint picture = m.x;
+    hit.glow = (hit.flags & (1u << 26)) != 0u ? 1.0 : 0.0;
+    if (hit.glow > 0.0 && (hit.flags & 64u) != 0u && materials[3u * material + 2u].w != 0u) {
+        const uint row = (material - 1u) * 96u, program = ray_bank[row + 24u];
+        if (program == 1516669160u || program == 2550576316u || program == 1674854891u || program == 615299101u) hit.glow = uintBitsToFloat(ray_bank[row + 1u]), picture = ray_bank[row + 32u];
+    }
+    const vec2 a = uv[1] - uv[0], b = uv[2] - uv[0], texels = vec2(textureSize(sampler2D(textures[nonuniformEXT(picture)], samplers[0]), 0));
     const float a_metre = sqrt(abs(a.x * b.y - a.y * b.x) * texels.x * texels.y / area); // texels
     const float lod = max(log2(max(a_metre * hit.distance * spread, 1.0)), 0.0);
-    const vec3 texel = textureLod(sampler2D(textures[nonuniformEXT(m.x)], samplers[0]), weight.x * uv[0] + weight.y * uv[1] + weight.z * uv[2], lod).rgb;
-    hit.colour = texel * texel; // (the game's pictures are square roots of light)
+    const vec3 texel = textureLod(sampler2D(textures[nonuniformEXT(picture)], samplers[0]), weight.x * uv[0] + weight.y * uv[1] + weight.z * uv[2], lod).rgb;
+    hit.colour = ray_weathered(texel * texel, hit.place, hit.normal); // (the game's pictures are square roots of light)
     return hit;
 }
-// What is made to glow (visual_material_flags::host_emissive) is as bright by night as by day, and that bright (vk_renderer.cpp ray_glow_gain).
+// The light a glowing thing gives (HOST: vk_renderer.cpp ray_glow_gain), over what it shows
 const float ray_glow_gain = 1.6;
-bool ray_glows(RayHit hit) { return (hit.flags & (1u << 26)) != 0u; }
+// map.frag host_foreign_baked_scale (a Skate 1 / Skate 2 material's)
+float ray_foreign_scale(RayHit hit) { return (hit.ramp & 536870912u) != 0u ? 0.7 : 0.33; }
 // The baked lightmap there, as light; below 0: it has none, or another game's (which this does not decode).
 vec3 ray_baked(RayHit hit) {
     if (hit.lightmap == 0u || (hit.flags & (8192u | 33554432u)) != 0u) return vec3(-1.0);
@@ -109,4 +138,29 @@ vec3 ray_lamp_light(vec3 p, vec3 n) {
         if (reach > 0.0) sum += host_lamp_colour(i, lamp_base) * (reach * max((dot(n, l) + 0.4) / 1.4, 0.0));
     }
     return sum * 15.0 * s3_frame.host_lamp_params.z;
+}
+// The same by one lamp of them (`pick` 0..1), each as likely as its share, and a ray to it: right on the average of many pixels.
+vec3 ray_lamp_seen(vec3 p, vec3 n, float pick) {
+    if (s3_frame.host_lamp_params.x <= 0.0) return vec3(0.0);
+    const vec3 lamp_base = host_source_colour(vec3(1.0, 0.78, 0.52), s3_frame.host_lamp_temperature);
+    vec3 chosen = vec3(0.0), goal = p;
+    float total = 0.0, its = 1.0;
+    uvec2 lamps = host_lamp_cell(p);
+    while ((lamps.x | lamps.y) != 0u) {
+        const int i = host_next_light(lamps);
+        vec3 l;
+        const float reach = host_lamp_reach(i, p, l);
+        if (reach <= 0.0) continue;
+        const vec3 light = host_lamp_colour(i, lamp_base) * (reach * max((dot(n, l) + 0.4) / 1.4, 0.0));
+        const float w = dot(light, vec3(0.2126, 0.7152, 0.0722));
+        if (w <= 0.0) continue;
+        total += w;
+        const float share = w / total;
+        if (pick < share) chosen = light, its = w, goal = s3_frame.host_lamps[i].xyz, pick /= share;
+        else pick = (pick - share) / (1.0 - share);
+    }
+    const vec3 to = goal - p;
+    const float far = length(to);
+    if (total <= 0.0 || (far > 0.8 && ray_blocked(p, to / far, 0.0, far - 0.7, RAY_ALL, 2.0))) return vec3(0.0);
+    return chosen * (total / its * 15.0 * s3_frame.host_lamp_params.z);
 }

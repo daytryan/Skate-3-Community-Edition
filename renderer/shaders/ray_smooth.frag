@@ -21,10 +21,15 @@ vec3 place_half(ivec2 px, out vec4 texel) {
     texel = texelFetch(source, clamp(px, ivec2(0), textureSize(source, 0) - 1), 0);
     return ray_at(vec2(px) * 2.0 + 0.5) * texel.a;
 }
+// The place of a pixel of the picture, by the depth itself (a half float's distance steps bend a far wall); outside it: as far as can be
+vec3 place_whole(ivec2 px) {
+    const bool outside = any(lessThan(px, ivec2(0))) || any(greaterThanEqual(px, ivec2(pc.size.xy)));
+    const vec4 p = pc.clip_to_world * vec4((vec2(px) + 0.5) / pc.size.xy * 2.0 - 1.0, outside ? 1e-7 : max(texelFetch(scene_depth, px, 0).r, 1e-7), 1.0);
+    return p.xyz / p.w;
+}
 vec3 facing(vec3 p, ivec2 px) {
-    vec4 t;
-    const vec3 r = place_half(px + ivec2(1, 0), t) - p, l = p - place_half(px - ivec2(1, 0), t);
-    const vec3 d = place_half(px + ivec2(0, 1), t) - p, u = p - place_half(px - ivec2(0, 1), t);
+    const vec3 r = place_whole(px + ivec2(1, 0)) - p, l = p - place_whole(px - ivec2(1, 0));
+    const vec3 d = place_whole(px + ivec2(0, 1)) - p, u = p - place_whole(px - ivec2(0, 1));
     return normalize(cross(dot(d, d) < dot(u, u) ? d : u, dot(r, r) < dot(l, l) ? r : l));
 }
 
@@ -43,17 +48,19 @@ void main() {
         for (int k = 0; k < 4; ++k) {
             const ivec2 o = ivec2(k & 1, k >> 1);
             const vec4 t = texelFetch(source, clamp(base + o, ivec2(0), textureSize(source, 0) - 1), 0);
+            if (t.a >= 5e4) continue; // the sky
             const float w = ((o.x == 0 ? 1.0 - f.x : f.x) * (o.y == 0 ? 1.0 - f.y : f.y) + 0.02) / (0.002 + abs(t.a - distance) / distance);
             sum += t.rgb * w;
             weights += w;
         }
-        result = vec4(sum / weights, 1.0);
+        if (weights > 0.0) result = vec4(sum / weights, 1.0); // (else a 0: something thin before the sky, that no path started on)
         return;
     }
-    const vec3 p = place_half(px, here);
+    place_half(px, here);
     result = here;
-    if (here.a >= 1e5) return;
-    const vec3 n = facing(p, px);
+    if (here.a >= 5e4) return;
+    const ivec2 whole = min(px * 2, ivec2(pc.size.xy) - 1); // (the pixel it was traced from)
+    const vec3 p = place_whole(whole), n = facing(p, whole);
     const float kernel[3] = float[3](0.375, 0.25, 0.0625);
     vec3 sum = vec3(0.0);
     float weights = 0.0;
@@ -61,7 +68,7 @@ void main() {
         for (int x = -2; x <= 2; ++x) {
             vec4 t;
             const vec3 q = place_half(px + ivec2(x, y) * int(pc.what.x), t);
-            if (t.a >= 1e5) continue;
+            if (t.a >= 5e4) continue;
             const float w = kernel[abs(x)] * kernel[abs(y)] * exp(-abs(dot(n, q - p)) / (0.006 * here.a + 0.01));
             sum += t.rgb * w;
             weights += w;

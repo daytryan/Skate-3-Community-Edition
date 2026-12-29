@@ -2134,7 +2134,7 @@ public:
             note.title = "Lowers the frame rate";
             note.title_now = [this] {
                 const auto why = render::host_ray_tracing_missing();
-                return !why.empty() ? why : std::string(cfg_.ray_path && !cfg_.lighting ? "Path Tracing needs Dynamic Lighting" : "Lowers the frame rate");
+                return !why.empty() ? why : std::string(cfg_.ray_path && !cfg_.lighting ? "Path Tracing needs Dynamic Lighting" : (cfg_.ray_shadows || cfg_.ray_lamps) && !cfg_.shadows ? "Shadows need Dynamic Shadows" : "Lowers the frame rate");
             };
             screens.push_back(screen("ray_tracing", "Ray Tracing", {
                 ray_row("Sun Shadows", &Settings::ray_shadows),

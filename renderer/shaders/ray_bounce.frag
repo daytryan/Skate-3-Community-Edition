@@ -23,8 +23,9 @@ layout(push_constant) uniform Push {
 layout(location = 0) out vec4 result; // rgb the light, a the pixel's distance
 
 vec3 place_at(ivec2 px, out float distance) {
-    px = clamp(px, ivec2(0), ivec2(pc.size.xy) - 1);
-    const vec4 p = pc.clip_to_world * vec4((vec2(px) + 0.5) / pc.size.xy * 2.0 - 1.0, max(texelFetch(scene_depth, px, 0).r, 1e-7), 1.0);
+    // (outside the picture: as far as can be, or a border pixel would measure its slope against itself)
+    const bool outside = any(lessThan(px, ivec2(0))) || any(greaterThanEqual(px, ivec2(pc.size.xy)));
+    const vec4 p = pc.clip_to_world * vec4((vec2(px) + 0.5) / pc.size.xy * 2.0 - 1.0, outside ? 1e-7 : max(texelFetch(scene_depth, px, 0).r, 1e-7), 1.0);
     distance = 1.0 / p.w;
     return p.xyz / p.w;
 }
@@ -41,18 +42,19 @@ vec3 toward(vec3 n, vec2 u) { // cosine weighted
     return normalize(t * (r * cos(a)) + b * (r * sin(a)) + n * sqrt(max(1.0 - u.x, 0.0)));
 }
 // The sky in a direction, so that all of an open sky gives what ray_sky_light gives. Its sun is lit apart (ray_sun_light): cut off.
+vec3 clouded(vec3 light) { // ==== weather ==== (host_weather_overcast)
+    return s3_frame.host_weather.y > 0.0 ? mix(light, vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), s3_frame.host_weather_light.w) * s3_frame.host_weather_light.y : light;
+}
 vec3 sky_toward(vec3 d) {
-    if (!ray_own_sky()) return 0.16 * mix(vec3(0.62, 0.56, 0.48), vec3(0.95, 1.0, 1.1), smoothstep(-0.2, 0.4, d.y));
+    if (!ray_own_sky()) return clouded(0.16 * mix(vec3(0.62, 0.56, 0.48), vec3(0.95, 1.0, 1.1), smoothstep(-0.2, 0.4, d.y)));
     const vec3 e = ray_sky_turn(vec3(d.x, max(d.y, 0.0175), d.z));
     const vec2 at = vec2(atan(e.x, -e.z) * (0.5 / 3.14159265) + 0.5, acos(clamp(e.y, -1.0, 1.0)) / 3.14159265);
     const vec3 seen = textureLod(sampler2D(host_sky_map, samplers[0]), at, 0.0).rgb;
     const float scale = s3_frame.host_sky_sun.w * (0.16 / 0.35), most = 6.0 * max(s3_frame.host_light.z, 1e-3);
-    vec3 light = seen * min(1.0, most / max(dot(seen, vec3(0.2126, 0.7152, 0.0722)), 1e-6)) * scale;
-    if (s3_frame.host_weather.y > 0.0) light = mix(light, vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), s3_frame.host_weather_light.w) * s3_frame.host_weather_light.y;
-    return light;
+    return clouded(seen * min(1.0, most / max(dot(seen, vec3(0.2126, 0.7152, 0.0722)), 1e-6)) * scale);
 }
-vec3 light_on(RayHit hit) { // the sun's, by a ray, and the lamps'
-    vec3 light = ray_lamp_light(hit.place, hit.normal);
+vec3 light_on(RayHit hit, float pick) { // the sun's and one of the lamps', each by a ray
+    vec3 light = ray_lamp_seen(hit.place, hit.normal, pick);
     const vec3 sun = ray_sun_direction();
     const float facing = dot(hit.normal, sun);
     if (facing > 0.0 && !ray_blocked(hit.place, sun, 0.0, 2000.0, RAY_ALL, 2.0)) light += ray_sun_light() * facing;
@@ -61,7 +63,7 @@ vec3 light_on(RayHit hit) { // the sun's, by a ray, and the lamps'
 
 void main() {
     const ivec2 px = min(ivec2(gl_FragCoord.xy) * 2, ivec2(pc.size.xy) - 1);
-    result = vec4(0.0, 0.0, 0.0, 1e6);
+    result = vec4(0.0, 0.0, 0.0, 6e4); // (the sky: about as much as a half float holds)
     if (texelFetch(scene_depth, px, 0).r <= 1e-6) return;
     float distance, other;
     const vec3 p = place_at(px, distance);
@@ -77,9 +79,9 @@ void main() {
             const vec3 direction = toward(facing, even(uvec2(gl_FragCoord.xy), path * 8u + bounce));
             const RayHit hit = ray_find(from, direction, 400.0, RAY_ALL, 0.3);
             if (!hit.found) { sum += through * sky_toward(direction); break; }
-            if (ray_glows(hit)) { sum += bounce == 0u ? vec3(0.0) : through * hit.colour * ray_glow_gain; break; } // (seen from the first surface: ray_glow.frag's)
+            if (hit.glow > 0.0) { sum += bounce == 0u ? vec3(0.0) : through * hit.colour * (hit.glow * ray_glow_gain); break; } // (seen from the first surface: ray_glow.frag's)
             through *= hit.colour;
-            sum += through * light_on(hit);
+            sum += through * light_on(hit, even(uvec2(gl_FragCoord.xy), path * 8u + bounce + 4u).y);
             if (bounce + 1u == pc.what.w) sum += through * ray_sky_light(hit.normal) * ray_baked_open(hit); // where the path is cut off
             from = hit.place, facing = hit.normal;
         }
