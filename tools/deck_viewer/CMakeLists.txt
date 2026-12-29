@@ -655,6 +655,13 @@ if(MSVC)
   target_compile_options(skate3_world_dmos_tests PRIVATE /W4 /WX /permissive-)
 endif()
 add_test(NAME world_dmos_census COMMAND skate3_world_dmos_tests)
+# ==== city layer ==== what the Park Editor builds outside a skate.Park, per map (city_layer.hpp, research/CITY_PARK_EDITOR.md); data-free
+add_executable(skate3_city_layer_tests city_layer_tests.cpp)
+target_link_libraries(skate3_city_layer_tests PRIVATE skate3_assets)
+if(MSVC)
+  target_compile_options(skate3_city_layer_tests PRIVATE /W4 /WX /permissive-)
+endif()
+add_test(NAME city_layer COMMAND skate3_city_layer_tests)
 
 if(TARGET skate3_missions)
   target_link_libraries(skate3_deck_viewer PRIVATE skate3_missions)

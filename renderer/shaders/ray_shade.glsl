@@ -55,9 +55,10 @@ vec3 ray_weathered(vec3 colour, vec3 p, vec3 n) {
     return mix(colour * (1.0 - 0.45 * wet * open), vec3(0.72, 0.75, 0.80), smoothstep(0.98 - snow, 1.18 - snow, 0.85 * open));
 }
 
-struct RayHit { bool found, shiny; float distance; vec3 place, normal, colour; vec2 lightmap_uv; uint lightmap, flags, ramp; float glow; }; // shiny: it has a reflection in the game; colour: linear;
+struct RayHit { bool found, shiny; float distance; vec3 place, normal, colour; vec2 lightmap_uv; uint lightmap, flags, ramp; float glow, piece; }; // shiny: it has a reflection in the game; colour: linear;
 // glow: how bright what is made to glow is, 0 what is not: the lit signs' programs show their picture (linear) x m_params.y (Skate 3 0.25 .. 1, Skate 2 to 10) x the exposure, whatever
 // the light (map.frag s3_world_baseincandescent_defaultPS and its kin: bank words 1 and 32).
+// piece: ==== city layer ==== a built skate.Park piece's light scale in this world (map.frag city_piece), 1 for everything else.
 layout(set = 0, binding = 25, std430) readonly buffer RayWorldBank { uint ray_bank[]; }; // map.frag world_bank
 // The nearest surface along a ray. `spread`: how wide the ray grows a metre (which of the picture's mips it sees).
 RayHit ray_find(vec3 from, vec3 direction, float farthest, uint mask, float spread) {
@@ -105,6 +106,7 @@ RayHit ray_find(vec3 from, vec3 direction, float farthest, uint mask, float spre
         const float bright = uintBitsToFloat(ray_bank[row + 1u]);
         if (bright > 0.0 && bright < 64.0 && ray_bank[row + 32u] != 0u) hit.glow = bright, picture = ray_bank[row + 32u];
     }
+    hit.piece = (hit.flags & 64u) != 0u && materials[3u * material + 2u].w != 0u && ray_bank[(material - 1u) * 96u + 26u] == 3u ? uintBitsToFloat(ray_bank[(material - 1u) * 96u + 20u]) : 1.0;
     const vec2 a = uv[1] - uv[0], b = uv[2] - uv[0], texels = vec2(textureSize(sampler2D(textures[nonuniformEXT(picture)], samplers[0]), 0));
     const float a_metre = sqrt(abs(a.x * b.y - a.y * b.x) * texels.x * texels.y / area); // texels
     const float lod = max(log2(max(a_metre * hit.distance * spread, 1.0)), 0.0);

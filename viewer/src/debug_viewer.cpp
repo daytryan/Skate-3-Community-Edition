@@ -1297,6 +1297,7 @@ struct DebugViewer::Impl {
     std::vector<std::array<float, 12>> actor_looks;
     std::array<render::FrameParams::CasGraphic, 5> cas_graphics{}; // set_cas_graphics (Create-A-Skater live stamp placement)
     render::DynamicPropRanges pending_prop_ranges;  // set_dynamic_prop_ranges, consumed by the next set_dynamic_props
+    struct { std::vector<assets::SkateVertex> vertices; std::vector<std::uint32_t> indices; std::vector<render::DecorationPart> parts; } static_pieces; // ==== city layer ==== set_static_pieces
     render::FrameParams::ParkItems park_items;      // set_park_items (skate.Park editor item states)
     bool world_skatepark = false;                   // set_world_skatepark: RenderMan+0x34786 (the world's IsSkatePark, 8279EBA0)
     struct ActorBundleMaterials { std::uint32_t first = 0, slot = 0; std::vector<bool> colorize; };
@@ -2766,6 +2767,7 @@ struct DebugViewer::Impl {
         lap("textures");
         if (blend_recorder) blend_recorder->keep_world(data, textures, live_map->materials); // ==== blend export ==== (copies)
         renderer->upload_visual_map(data, textures);
+        if (!static_pieces.parts.empty()) renderer->upload_static_pieces(static_pieces.vertices, static_pieces.indices, static_pieces.parts); // ==== city layer ==== (it cleared them)
         lap("upload");
         { // the next swap's matches: the player's textures as uploaded (after the map's)
             const auto first = textures.begin() + static_cast<std::ptrdiff_t>(live_map->textures.size());
@@ -3726,12 +3728,16 @@ struct DebugViewer::Impl {
                 return h;
             };
             std::size_t shared = 0;
+            std::unordered_map<const void*, std::uint64_t> hashed; // HOST (loading times): the library hands every model the same stored texture, so its bytes are read once
             for (std::size_t i = 0; i < loaded.size(); ++i) {
                 if (!loaded[i] || park_material_bases.count(options.park_palette[i].arena)) continue;
                 auto& model = *loaded[i];
                 std::vector<std::uint32_t> remap(model.textures.size() + 1, 0);
                 for (std::size_t t = 0; t < model.textures.size(); ++t) {
-                    const auto key = content(model.textures[t]);
+                    const auto& texture = model.textures[t];
+                    const auto known = texture.original ? hashed.find(texture.original.get()) : hashed.end();
+                    const auto key = known != hashed.end() ? known->second : content(texture);
+                    if (texture.original) hashed.emplace(texture.original.get(), key);
                     if (const auto found = by_content.find(key); found != by_content.end()) { remap[t + 1] = found->second; ++shared; continue; }
                     skate->textures.push_back(std::move(model.textures[t]));
                     remap[t + 1] = static_cast<std::uint32_t>(skate->textures.size());
@@ -3841,7 +3847,8 @@ struct DebugViewer::Impl {
         }
         #if SKATE3_HAS_NATIVE_WORLD
         if(skate && options.game_big_dir && options.native_world){
-            try{world_lighting=offload([&]{return load_retail_world_materials(*skate,*options.game_big_dir,options.shadow_location,native_sky?&*native_sky:nullptr,options.retail_water);});}
+            try{world_lighting=offload([&]{return load_retail_world_materials(*skate,*options.game_big_dir,options.shadow_location,native_sky?&*native_sky:nullptr,options.retail_water,
+                skate2_world?1.f/.33f:skate1_world||skate_it_world?1.f/.7f:1.f);});} // ==== city layer ==== (1 / map.frag host_foreign_baked_scale)
             catch(const std::exception& e){std::cout<<"NATIVE_WORLD unavailable: "<<e.what()<<'\n';}
         }
         #endif
@@ -6217,6 +6224,8 @@ void DebugViewer::hold_collision_changes(std::function<void()> wait) { impl_->co
 void DebugViewer::set_dynamic_collision(std::vector<Triangle> t, std::vector<std::pair<std::uint32_t, std::uint32_t>> bodies) { impl_->wait_collision_readers(); impl_->world->set_dynamic(std::move(t), std::move(bodies)); }
 void DebugViewer::set_dynamic_collision(std::vector<Triangle> t, std::vector<std::pair<std::uint32_t, std::uint32_t>> bodies, const CollisionWorld::PrebuiltTree* prebuilt) {
     impl_->wait_collision_readers(); impl_->world->set_dynamic(std::move(t), std::move(bodies), prebuilt); }
+bool DebugViewer::set_dynamic_collision_tail(std::uint32_t keep, std::span<const Triangle> tail, std::vector<std::pair<std::uint32_t, std::uint32_t>> bodies) {
+    impl_->wait_collision_readers(); return impl_->world->set_dynamic_tail(keep, tail, std::move(bodies)); }
 bool DebugViewer::move_dynamic_collision(std::uint32_t first, std::span<const Triangle> t) { impl_->wait_collision_readers(); return impl_->world->move_dynamic(first, t); }
 const assets::SkateMap* DebugViewer::park_model(std::uint64_t arena) const {
     const auto it = impl_->park_models.find(arena);
@@ -6236,6 +6245,11 @@ void DebugViewer::set_decorations(std::span<const assets::SkateVertex> v, std::s
                                   std::span<const render::DecorationPart> parts) {
     impl_->join_render();
     impl_->renderer->upload_decorations(v, i, parts);
+}
+void DebugViewer::set_static_pieces(std::vector<assets::SkateVertex> v, std::vector<std::uint32_t> i, std::vector<render::DecorationPart> parts) { // ==== city layer ====
+    impl_->join_render();
+    impl_->static_pieces = {std::move(v), std::move(i), std::move(parts)};
+    impl_->renderer->upload_static_pieces(impl_->static_pieces.vertices, impl_->static_pieces.indices, impl_->static_pieces.parts);
 }
 const DebugViewer::MissionHull* DebugViewer::mission_hull(std::string_view group) const {
     const auto it = impl_->mission_hulls.find(group);

@@ -1579,6 +1579,17 @@ std::array<float, 3> cac::seen_colour(const std::array<float, 3>& tint) {
     return {std::sqrt(std::max(tint[0], 0.f)), std::sqrt(std::max(tint[1], 0.f)), std::sqrt(std::max(tint[2], 0.f))};
 }
 std::array<float, 3> cac::tint_colour(const std::array<float, 3>& seen) { return {seen[0] * seen[0], seen[1] * seen[1], seen[2] * seen[2]}; }
+// (user 2026-12-29: "bright white is actually not fully white") clothing with a colour mask is painted grey: the game's own white_clothing tints it
+// 2.5, and a picked white stopped at 1, seen at 63 % of it. The tint x its rise, 1 at black to 2.5 at full brightness and nearly all of it at the
+// top, so the darker colours people have picked stay as they are. The record keeps the picked tint.
+std::array<float, 3> cac::clothing_tint(const std::array<float, 3>& picked) {
+    const float top = std::clamp(std::max({picked[0], picked[1], picked[2]}), 0.f, 1.f), rise = 1.f / std::sqrt(1.f - .84f * top * top);
+    return {picked[0] * rise, picked[1] * rise, picked[2] * rise};
+}
+std::array<float, 3> cac::picked_clothing_tint(const std::array<float, 3>& tint) {
+    const float top = std::max({tint[0], tint[1], tint[2], 0.f}), rise = std::sqrt(1.f + .84f * top * top);
+    return {tint[0] / rise, tint[1] / rise, tint[2] / rise};
+}
 // An item tinted whole takes its colour before the programs square the picture, one with its own PBR maps before that shading squares it: both are
 // seen as picked.
 bool cac::takes_program_tint(const Part& p) {
@@ -2666,6 +2677,11 @@ std::string record_profile_text(const PartDb& parts, const AttribDb& attrib, con
                 if (const auto* d = zone_colour(attrib, r, zone)) name = d->name;
             std::array<float, 3> b{}, h{};
             if (!colour_tones(attrib, zone, name, b, h)) continue;
+            if (!whole && hex_colour(name) && (c == 0 || c == 9 || c == 10 || c == 12)) { // hat, top, socks, pants
+                const float before = std::max({b[0], b[1], b[2], 1e-6f});
+                b = clothing_tint(b);
+                for (auto& q : h) q *= std::max({b[0], b[1], b[2]}) / before; // the two tones stay as far apart
+            }
             if (skate1_skin) { // ==== body base ==== the hue of the skin colour at one brightness (the Skate 1 tone's map gives the lightness)
                 const float lum = .299f * b[0] + .587f * b[1] + .114f * b[2];
                 const float f = .72f / std::max(lum, .05f);
@@ -4381,7 +4397,10 @@ std::array<float, 3> CreateSkaterScreen::record_rgb(int slot) const {
                            whole_tint_part(s_.parts.parts[static_cast<std::size_t>(current_part_)]); // an item tinted whole
     if (pack_item && preset == s_.default_colour(slot)) preset.clear(); // the zone default: the item's own colours
     if (preset.empty() && !pack_item) preset = s_.default_colour(slot); // an item tinted whole without a colour: its own (white)
-    if (const auto* c = preset.empty() ? nullptr : s_.attrib.find("cac_colour", preset)) return preset_rgb(s_.attrib, *c);
+    if (const auto* c = preset.empty() ? nullptr : s_.attrib.find("cac_colour", preset)) {
+        const auto rgb = preset_rgb(s_.attrib, *c);
+        return !pack_item && (slot == 0 || slot == 9 || slot == 10 || slot == 12) ? picked_clothing_tint(rgb) : rgb; // where the sliders draw the same colour
+    }
     return {1.f, 1.f, 1.f};
 }
 std::array<float, 3>& CreateSkaterScreen::colour_hsv(int slot) const {
