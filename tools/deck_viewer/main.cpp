@@ -21887,6 +21887,27 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         else if(action.starts_with("put=")){ // test aid (HOST): put=<x>;<y>;<z> puts the skater there, on its board
                             float x=0.f,y=0.f,z=0.f;if(sscanf_s(action.c_str()+4,"%f;%f;%f",&x,&y,&z)==3){const std::array<float,16> m{1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1};
                                 std::cout<<"MENU_INPUT put at "<<x<<','<<y<<','<<z<<": "<<(location_teleport(m,true)?"done":"refused")<<'\n';}}
+                        else if(action.starts_with("cross=")&&trajectory_world){ // test aid (HOST): cross=<n> puts the skater 20 m inside the play area's edge, facing out, at one of the places where open ground runs over it
+                            struct Run{std::array<float,3> at;float nx,nz;};std::vector<Run> runs;
+                            const auto ray=[&](float ax,float ay,float az,float bx,float by,float bz){return trajectory_world->thin_line_hit(rf::V4{ax,ay,az,0.f},rf::V4{bx,by,bz,0.f});};
+                            for(const auto& poly:online_bounds.polygons)for(std::size_t e=0;e<poly.size();++e){
+                                const auto a=poly[e],b=poly[(e+1)%poly.size()];const float ex=b[0]-a[0],ez=b[1]-a[1],length=std::hypot(ex,ez);
+                                for(float along=3.f;along<length;along+=6.f){
+                                    const float px=a[0]+ex*along/length,pz=a[1]+ez*along/length;float nx=ez/length,nz=-ex/length;
+                                    if(skate3::viewer::online_boundary::is_inside({px+nx*.5f,pz+nz*.5f},poly)){nx=-nx;nz=-nz;}
+                                    const float ix=px-nx*20.f,iz=pz-nz*20.f;if(!online_bounds.is_position_ok(ix,iz,15.f))continue;
+                                    float top=300.f;
+                                    for(int level=0;level<6;++level){ // roofs first, then the ground under them
+                                        const auto floor=ray(ix,top,iz,ix,-300.f,iz);if(!floor)break;
+                                        float h=floor->position[1];const float start=h;top=h-3.f;bool clear=floor->normal[1]>.95f;
+                                        for(int k=1;clear&&k<=26;++k){const float x=ix+nx*k,z=iz+nz*k;const auto g=ray(x,h+.5f,z,x,h-.5f,z);
+                                            clear=g&&!ray(x-nx,h+.4f,z-nz,x,g->position[1]+.4f,z)&&!ray(x-nx,h+1.2f,z-nz,x,g->position[1]+1.2f,z);if(clear)h=g->position[1];}
+                                        if(clear)runs.push_back({{ix,start,iz},nx,nz});}}}
+                            std::cout<<"MENU_INPUT "<<viewer.presented_frames()<<" cross: open ground runs over the edge at "<<runs.size()<<" places";
+                            if(!runs.empty()){const float spread=std::atoi(action.c_str()+6)*.618034f;const auto& r=runs[static_cast<std::size_t>((spread-std::floor(spread))*runs.size())];
+                                const std::array<float,16> m{r.nz,0,-r.nx,0, 0,1,0,0, r.nx,0,r.nz,0, r.at[0],r.at[1],r.at[2],1};
+                                std::cout<<", put at "<<r.at[0]<<','<<r.at[1]<<','<<r.at[2]<<" facing "<<r.nx<<','<<r.nz<<": "<<(location_teleport(m,true)?"done":"refused");}
+                            std::cout<<'\n';}
                         else if(action=="where"&&lab.skater())std::cout<<"MENU_INPUT "<<viewer.presented_frames()<<" skater at "<<f(lab.body()[4])<<','<<f(lab.body()[5])<<','<<f(lab.body()[6]) // test aid (HOST)
                             <<(online_bounds.empty()||online_bounds.is_position_ok(f(lab.body()[4]),f(lab.body()[6]),0.f)?" inside":" outside")<<" the play area (active "<<online_bounds_active<<")\n";
                         else if(action=="quit")replay_test_quit=true; // ==== replay editor ==== end a hidden automated run

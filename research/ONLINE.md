@@ -1107,6 +1107,58 @@ inside): the static at 0.5; bnd4, put 20 m outside the corner (204, -795): the n
 last breadcrumb", the deck at the start (343.5, -729.1), the turn ended as a respawn. Online free skate is held to its location's
 area too (freeskate_university_central.xml etc.), as in Skate 2; not run.
 
+### Edges on every competition map (2026-12-29, branch `claude/comp-map-boundaries-02ff1b`)
+
+User, 2026-12-28: "need to do online fuzzing boundries on all comp maps", "add it to party play"; 2026-12-29: "i dont want you to make
+boundries for maps that dont have them". So: every online place gets the edge the original games have for it, and none is made up or
+borrowed from another kind of event there.
+
+The whole table, a line a place (edge before, file now, points, metres from the edge to the nearest start and scoring corner):
+`research/ONLINE_EDGES.csv`. In short:
+
+| Places | Total | Edge before | Edge now | None, on purpose |
+|---|---|---|---|---|
+| Skate 3 games, DLC and (Manual) rows too | 135 | 131 | 133 | 2 |
+| Skate 2 games | 106 | 81 | 81 | 25, all in Skate 2's DLC worlds |
+| Skate 2 free skates | 22 | 17, one of them wrong | 17 | 5, the same worlds |
+| Skate 1 games | 35 | 0 | 35 | |
+| Other free skates | 66 | 22 | 41 | 15 whole maps ("All of ..."), 10 below |
+
+**What was missing.** The game looked for a file with the port's own name of the place.
+- Skate 1's games and San Van's free skates have other names here than their files (`skate1_mp_fp_u1_ownspot01` is `ol_fp_u1_ownspot01`,
+  `skate1_free_z_xgames` is `freeskate_financial_xgames`). Skate 3's miscload.big has all of Skate 1's own 92 files, unchanged.
+- A `~manual` row now has its game's edge, and Black Box Park's 1-Up its own under the file's name `1up_bbx_01`.
+- `freeskate_downtown_west` is in both games: New San Vanelona was given Skate 3's Downtown polygon. Skate 2's own file goes first there.
+The rules are `file_names` and `area_of` in `tools/deck_viewer/online_boundary_files.hpp`.
+
+**None, because no game has one:** Skate 2's five DLC worlds; Zen Plaza, Back Lot and Downtown Night Park; the free skates of Skate 3's
+Maloof park (`freeskate_dlc_maloof`); San Van's DIY park, Monument and Urban Res Top (where another event has an edge nearby, it is not lent);
+`domination_test_01` and `vert_skp5_01`, two leftovers. Custom maps and Smokey's challenges have none either.
+
+**Party Play** (HOST; Skate 2's edge is for online games only). The same edge, on by default: Better Party Play > "Play Area Edge". A round's
+own start can lie outside its edge (`1up_sksc_01`, 10 and 13 m): put there by a teleport, a player gets no static and is not sent back until
+he has been inside (`online_bounds_wait`).
+
+**A round's own spots.** `hom_indu_02_ol` and its career twin both have a `hom_indu_02_startlocator_01`, and the first one read won: the
+round started at the twin's, 93 m outside its own edge. A round now takes its own group's spots first (`prefer_group_locations`, online and
+Party Play).
+
+**Odd in the games' own data, left alone.** Starts under 13 m from the edge, so in the static at once: `race_indu_01` 7 m,
+`ol_hom_12_ur_09_minimega` 9 m, `1up_artg_01` 11 m, `ol_hom_17_svm03_underbridge`, `ol_hom_22_svm05_funpark` and `r_1_2_fabio_mem2_ol` 12 m.
+In 14 Spot Battles a corner of the scoring box is outside the edge. `ots_dwtn_01_ol`'s `StartLocation` names the next battle's spot; no turn
+game reads that field.
+
+**Between versions.** Nothing about the edge is sent: each game holds its own skater. An older build in the session has the edges it had.
+
+**In a demo:** `bounds`, `bounds_wait` and `sent_back` (research/DEMO_FILES.md).
+
+**The check:** `skate3_online_edges_tests <game data folder>` (ctest `online_edges`, and `online_edges_retail` with the game data), not rendered, about 20 s. Every place above is
+in it; one that loses its edge, or gets one it should not have, fails. For each edge: rides at 3, 14 and 60 m/s from the start over seven
+points of every side, both corners among them. The static has to be on before the edge, the first tick outside has to be seen, and forty
+send-backs in a row have to end 13 m or more inside, with no static.
+Test aids for a hidden game (`--menu-input`): `cross=<n>` puts the skater 20 m inside the edge, facing out, at one of the places where open
+ground runs over it; `put=x;y;z`; `where`; `freeroam=on|off`.
+
 ### Tricks flown out of the play area (2026-12-22)
 
 User: "just like on real game i can set tricks out of bounds in games of skate ... we speedglitch in trick area, then fly out to the

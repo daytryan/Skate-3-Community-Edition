@@ -86,6 +86,7 @@ void ride(const ob::Boundaries& area, ob::Point start, ob::Point target, float s
         history.current_position = {p[0], 0.f, p[1], 1.f};
         for (; still < 40; ++still) { // sent back again and again without riding on: the history empties, and ends at the start
             const auto back = history.automatic(0u, scene).transform;
+            if (std::hypot(back[3][0] - start[0], back[3][2] - start[1]) < .1f) continue; // (the start itself: under 13 m in five places)
             out.check(area.is_position_ok(back[3][0], back[3][2], -1.f), what + ": sent back to less than 13 m inside, " + std::to_string(back[3][0]) + ' ' + std::to_string(back[3][2]));
             out.check(!area.warning_amount(back[3][0], back[3][2]), what + ": static where he is sent back to");
         }
@@ -156,7 +157,7 @@ bool without_edge(const Place& p) {
     static const std::set<std::string> names{
         "freeskate_dlc_maloof", "freeskate_dlc_dannyway", "freeskate_dlc_zenplaza_full", "freeskate_dlc_zenplaza_empty", "freeskate_dlc_backlotpark",
         "freeskate_dlc_backlotpark_empty", "freeskate_dlc_dtpark_night", "freeskate_dlc_dtpark_night_empty", "ots_dwgh_01_ol", "hom_dwgh_01_ol",
-        "skate1_free_z_diypark", "skate1_free_z_monument", "skate1_free_z_urbanrestop"};
+        "skate1_free_z_diypark", "skate1_free_z_monument", "skate1_free_z_urbanrestop", "domination_test_01", "vert_skp5_01"};
     return names.contains(p.name) || (p.kind.starts_with("Skate 2") && p.map != "sanvanelona"); // (Skate 2's DLC worlds)
 }
 std::string lower(std::string s) {
@@ -205,20 +206,21 @@ std::vector<Place> every_place(const std::filesystem::path& data) {
         Place p{"Skate 3 game", c.name, stem, {}, {}};
         start_of(p, c.name);
         boxes(p, *self, spatial);
-        auto own = spatial; // where its rounds start and wait (online_challenge.hpp load, teleport_player)
+        auto own = spatial; // where its rounds start and wait (online_challenge.hpp load, teleport_player): hom_indu_02_ol's own, its career twin's is 93 m outside
         assets::prefer_group_locations(own, data / "content", c.name);
-        for (const char* field : {"StartLocation", "StartLocationRotation", "TurnBasedAttemptSpawnPoint", "WaitLocationRotation", "TurnBasedWaitingLocation"})
+        const bool turns = self->field("TurnBasedAttemptSpawnPoint").has_value(); // (their StartLocation is unread: ots_dwtn_01_ol's names ots_dwtn_02's spot, 306 m outside)
+        for (const char* field : {turns ? "TurnBasedAttemptSpawnPoint" : "StartLocation", "StartLocationRotation", "WaitLocationRotation", "TurnBasedWaitingLocation"})
             if (const auto v = self->field(field)) {
-                std::vector<std::string> spots;
-                if (v->kind == missions::ChallengeValue::Kind::String) spots.push_back(v->s);
-                for (const auto& i : v->items) if (i.kind == missions::ChallengeValue::Kind::String) spots.push_back(i.s);
-                for (const auto& spot : spots) {
+                auto items = v->items;
+                if (items.empty()) items.push_back(*v);
+                for (const auto& i : items) {
+                    const auto* locator = i.get("Locator");
+                    if (!locator || locator->s.empty()) continue;
+                    const auto& spot = locator->s;
                     const auto it = own.locations.find(spot);
-                    if (it == own.locations.end()) continue;
+                    if (it == own.locations.end()) { std::printf("%s: %s %s not found\n", c.name.c_str(), field, spot.c_str()); continue; }
                     const auto& at = it->second.rows[3];
                     p.starts.push_back({at[0], at[2]});
-                    if (const auto& other = spatial.locations.at(spot).rows[3]; std::hypot(at[0] - other[0], at[2] - other[2]) > .1f)
-                        std::printf("%s: its own %s is at %.1f %.1f, another game's at %.1f %.1f\n", c.name.c_str(), spot.c_str(), at[0], at[2], other[0], other[2]);
                 }
             }
         for (const auto& v : party_play::kManualVariants)
@@ -260,7 +262,7 @@ std::vector<Place> every_place(const std::filesystem::path& data) {
     op::each_location([&](const op::District& district, std::string_view name) {
         if (std::any_of(out.begin(), out.end(), [&](const Place& p) { return p.name == name && p.map == district.map_stem; })) return; // (Skate 2's, above)
         Place p{"free skate", std::string(name), std::string(district.map_stem), {}, {}};
-        p.open = name == district.whole; // "All of ...": the whole map, no edge
+        p.open = online_teams::without_team(name) == district.whole; // "All of ...": the whole map, no edge
         if (const auto* s1 = op::skate1_free_skate(name)) // the slots stand on free ground at most 3 x 3 steps of 1.2 m round it (skate1_free_spawn)
             for (const float x : {0.f, -5.1f, 5.1f}) for (const float z : {0.f, -5.1f, 5.1f}) p.starts.push_back({s1->transform[12] + x, s1->transform[14] + z});
         else if (!p.open) start_of(p, p.name);
@@ -320,12 +322,12 @@ int main(int argc, char** argv) try {
                 if (p.open) continue;
                 if (without_edge(p)) r.check(!areas[i].polygon, "has an edge now: off the list of places without one");
                 else r.check(areas[i].polygon.has_value(), "no edge");
+                if (!areas[i].polygon) continue;
                 r.check(!p.starts.empty(), "no arrival spot found");
-                if (!areas[i].polygon || p.starts.empty()) continue;
+                if (p.starts.empty()) continue;
                 const ob::Boundaries area{{*areas[i].polygon}};
-                for (const auto& s : p.starts) r.check(area.is_position_ok(s[0], s[1], -1.f), "a start less than 13 m inside: " + std::to_string(s[0]) + ' ' + std::to_string(s[1]));
-                for (const auto& b : p.scoring) for (const auto& c : b.corners) r.check(area.is_position_ok(c[0], c[1], 0.f), "a scoring box reaches outside: " + std::to_string(c[0]) + ' ' + std::to_string(c[1]));
-                if (r.failures.empty()) edges(area, p.starts.front(), "from the start", r);
+                for (const auto& s : p.starts) r.check(area.is_position_ok(s[0], s[1], 0.f), "a start outside: " + std::to_string(s[0]) + ' ' + std::to_string(s[1]));
+                if (area.is_position_ok(p.starts.front()[0], p.starts.front()[1], 0.f)) edges(area, p.starts.front(), "from the start", r);
             }
             return none;
         }));
