@@ -202,6 +202,13 @@ GarmentFit fit_garment_collar(CasPartGeometry& top, std::span<const CasPartGeome
 // marquee tops, one looked through between the neck and the collar, and a triangle with a corner in the opening stayed as a sliver of
 // skin beside it.) Returns the points moved.
 std::size_t tuck_neck_flap(CasPartGeometry& head, const CasPartGeometry& top);
+// ==== undershirts ==== (user 2026-12-29, the Eric Shirt: "fix this") Skate 3's undershirt worn under a Skate 2 / Skate 1 top: the top's fit moves its layers
+// together (above) and leaves it a little out through the cloth beside a collar. What is out through the top, or closer behind it than `room`, goes
+// behind it (12 mm at most), at the base shape and at both ends of Body Shape ("fat_press", "thin_press"); what shows in the top's opening stays. Returns the points moved.
+std::size_t tuck_undershirt(CasPartGeometry& tee, const CasPartGeometry& top, float room = 0.006f);
+// Under a top closed all round it shows at the neck only: that and 5 cm round it is kept, the rest (its loose hem hung out below the shirt) is
+// left out. An open top's stays whole. Returns the faces left out.
+std::size_t trim_undershirt(CasPartGeometry& tee, const CasPartGeometry& top);
 // ==== marquee items ==== the same for a top of several layers in one mesh (a marquee jacket or flannel with the character's own tee
 // inside it, a hoodie over a tee): fit_garment pushed each point out to the same 3 mm shell, the tee and the lining over it came to lie
 // on one another and showed through each other (user 2026-12-02: Navarette's jacket lining through his tee as a grey print, "clipping

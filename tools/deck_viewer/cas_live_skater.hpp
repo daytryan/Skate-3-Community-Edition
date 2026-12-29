@@ -850,7 +850,14 @@ private:
                 if (const auto* worn_on = arm_body(female_part, "shoulder")) assets::take_in_sleeves(*g, *made_on, *worn_on);
             // Its Body Shape is that of Skate 3's long-sleeve tee, one smooth cloth round the chest, the back and the arms: from the nearest of the
             // chest, the arms and the trousers a heavy or thin skater's shirt had ledges at the waist, under the arms
-            if (skate1_top && skate1_top_body().tee) assets::transfer_morphs(*g, *skate1_top_body().tee, "tee");
+            // (the pros' tops too: the same ledges on the Eric Shirt; and Skate 2's open tops, for their own: Skate 3's undershirt swells more, a heavy
+            // skater's belly stood 5 cm out through their fronts)
+            const bool over_undershirt = other_game(p.asset) && !female_part && !model->second.attribute("InnerCutTypeRequired").empty();
+            if (((source == assets::CosmeticSource::skate1 && !cross_gender) || over_undershirt) && skate1_top_body().tee) {
+                std::erase_if(g->morphs, [](const auto& t) { return t.name.starts_with("fat"); });
+                assets::transfer_morphs(*g, *skate1_top_body().tee, "tee");
+                if (source == assets::CosmeticSource::skate2) std::erase_if(g->morphs, [](const auto& t) { return t.name == "thin_from_tee"; }); // (on a thin one they sit well as they are)
+            }
             if (const auto* head = skate1_top ? skate3_head_worn(false) : nullptr) body.push_back(&(neck = part_between(*head, 0.f, 1.60f)));
             else if (shirt) body.push_back(shirt);
             if (arm) body.push_back(arm);
@@ -2058,7 +2065,7 @@ private:
             return !shape || !(shape->cloth > 0.f || shape->over_clothes);
         };
         if (raw_part.size() == raw.size() && only_slots.empty()) {
-            std::ptrdiff_t legs = -1, chest = -1, inner = -1, arms = -1, leg = -1;
+            std::ptrdiff_t legs = -1, chest = -1, inner = -1, arms = -1, leg = -1, head = -1;
             std::vector<std::ptrdiff_t> belts; // ==== multi-select ==== in the order they were put on
             for (std::size_t i = 0; i < raw.size(); ++i) {
                 const auto& slot = raw_part[i]->slot;
@@ -2068,6 +2075,7 @@ private:
                 else if (stiff_belt(i)) belts.push_back(static_cast<std::ptrdiff_t>(i));
                 else if (slot == "Arm") arms = static_cast<std::ptrdiff_t>(i);
                 else if (slot == "Leg") leg = static_cast<std::ptrdiff_t>(i);
+                else if (slot == "Rostral") head = static_cast<std::ptrdiff_t>(i);
             }
             const auto pack_shape = [&](std::ptrdiff_t i) { return i >= 0 && assets::custom_cosmetic_shape(raw_part[static_cast<std::size_t>(i)]->asset, raw_part[static_cast<std::size_t>(i)]->material).has_value(); };
             const auto theirs = [&](std::ptrdiff_t i) { return i >= 0 && !pack_shape(i) && other_game(raw_part[static_cast<std::size_t>(i)]->asset); }; // (a pack's own mesh made from one of theirs keeps its maker's shape)
@@ -2095,6 +2103,13 @@ private:
                 raw[i] = fitted.get();
                 parts[i] = fitted;
             };
+            // ==== undershirts ==== (user 2026-12-29: "fix this", the T-shirt's picture through the Eric Shirt) the undershirt behind a Skate 2 / Skate 1 top
+            // and the neck's skin behind both
+            if (inner >= 0 && theirs(chest)) {
+                refit(inner, "undershirt", {chest}, [&](auto& g) { return assets::tuck_undershirt(g, *raw[static_cast<std::size_t>(chest)]); });
+                if (head >= 0) refit(head, "neck", {chest, inner}, [&](auto& g) { return assets::tuck_neck_flap(g, *raw[static_cast<std::size_t>(chest)]) + assets::tuck_neck_flap(g, *raw[static_cast<std::size_t>(inner)]); });
+                refit(inner, "undershirt_trim", {chest}, [&](auto& g) { return assets::trim_undershirt(g, *raw[static_cast<std::size_t>(chest)]); });
+            }
             // what of the body meets the trousers: a bare torso, or the belly that comes with the arms under a short top
             const bool bare = chest >= 0 && !pack_shape(chest) && is_bare_torso(raw_part[static_cast<std::size_t>(chest)]->asset);
             const auto skin = bare ? chest : arms >= 0 && legs >= 0 && inner < 0 && assets::has_belly(*raw[static_cast<std::size_t>(arms)], *raw[static_cast<std::size_t>(legs)]) ? arms : -1;
