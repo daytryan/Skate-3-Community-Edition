@@ -2896,7 +2896,10 @@ void main() {
 #ifdef SKATE3_NATIVE_CHARACTER
     if(native_character){
         vec4 inputs[16];for(int i=0;i<16;++i)inputs[i]=vec4(0);
-        inputs[0]=vec4(uv,native_uv2);inputs[1]=vec4(native_n,0);inputs[2]=vec4(native_t,0);inputs[3]=vec4(native_b,0);
+        // the inside of what he wears (visual_map.cpp both_sides) is lit as its own side: its normal map's normal, turned round. Hair's cards
+        // keep theirs on both sides, as in the game.
+        const float side=gl_FrontFacing||(m2.w & FLAG_HAIR_PASSES)!=0u?1.0:-1.0;
+        inputs[0]=vec4(uv,native_uv2);inputs[1]=vec4(side*native_n,0);inputs[2]=vec4(side*native_t,0);inputs[3]=vec4(side*native_b,0);
         inputs[4]=vec4(world_position,1);inputs[5]=native_fog;
         // ==== skate 2 world ==== in San Vanelona the fogged programs (map.vert's flag 8) take Skate 2's blended fog, not the bank's
         // (University's location)
