@@ -2297,7 +2297,7 @@ std::size_t sleeves_as(CasPartGeometry& top, const CasPartGeometry& tee, std::sp
     const auto bones = arm_bones(tee);
     if (!bones || on_arm.size() != top.model.vertices.size()) return 0;
     const auto own = top.morphs.size();
-    if (transfer_morphs(top, tee, "tee"))
+    if (transfer_morphs(top, tee, "sleeves"))
         for (std::size_t v = 0; v < on_arm.size(); ++v) {
             const auto& at = top.model.vertices[v].position;
             const float share = on_arm[v] * before_cuff(V3{at[0], at[1], at[2]}, (*bones)[at[0] > 0.f ? 0 : 1]);

@@ -921,7 +921,7 @@ The picture's shirt: `tshirt_loose_slvl_nko`, the Alien Workshop owl. All 11 lon
   apart), forearm cloth that goes with the hand 9.6 -> 0.5 %, sleeve torn on a heavy skater 371 -> 6.5 cm2; all 21 failed before.
   Skin through the cuff, eight stances, three body shapes, both genders: level or better (loosest hoodie 12 -> 0 cm2; the most that is left 10, a heavy woman's palm by the track jacket's cuff, 9 before).
   The pros': Rattray's hoodie 15 -> 1, Busenitz's 12 -> 0; five of the 60 rise by about 1 cm2; Boulala's tight shirt cuff keeps its slivers (13 cm2, 12.5 before).
-- Open: the pros' tops still have a ledge round the waist on a heavy skater (as before; the shop tops lost theirs by the tee's shapes, theirs would lose the collar).
+- Open: the pros' tops still have a ledge round the waist on a heavy skater (as before; the shop tops lost theirs by the tee's shapes, theirs would lose the collar: Eric's and Freeway's came off the back of the neck).
 - How the stances were made without the game: the bone matrices of its own clips (cac_edit_male.abin CAS_STAND*, OnBoard / OffBoard.abin), the twist joints by the recovered formula
   (HAND_ANIMATION.md), a small drawing script. Left as rest-pose joints, the twists wreck even Skate 3's own arm: draw that first.
 - PROVISIONAL: the fades (50 to 100 % of the upper arm, 70 to 95 % of the forearm) and the test's limits.
