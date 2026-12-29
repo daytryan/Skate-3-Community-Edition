@@ -21917,13 +21917,13 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                                     const float ix=px-nx*20.f,iz=pz-nz*20.f;if(!online_bounds.is_position_ok(ix,iz,15.f))continue;
                                     float top=300.f;
                                     for(int level=0;level<6;++level){ // roofs first, then the ground under them
-                                        const auto floor=ray(ix,top,iz,ix,-300.f,iz);if(!floor)break;
-                                        float h=floor->position[1];const float start=h;top=h-3.f;bool clear=floor->normal[1]>.95f;
+                                        const auto under=ray(ix,top,iz,ix,-300.f,iz);if(!under)break;
+                                        float h=under->position[1];const float start=h;top=h-3.f;bool clear=under->normal[1]>.95f;
                                         for(int k=1;clear&&k<=26;++k){const float x=ix+nx*k,z=iz+nz*k;const auto g=ray(x,h+.5f,z,x,h-.5f,z);
                                             clear=g&&!ray(x-nx,h+.4f,z-nz,x,g->position[1]+.4f,z)&&!ray(x-nx,h+1.2f,z-nz,x,g->position[1]+1.2f,z);if(clear)h=g->position[1];}
                                         if(clear)runs.push_back({{ix,start,iz},nx,nz});}}}
                             std::cout<<"MENU_INPUT "<<viewer.presented_frames()<<" cross: open ground runs over the edge at "<<runs.size()<<" places";
-                            if(!runs.empty()){const float spread=std::atoi(action.c_str()+6)*.618034f;const auto& r=runs[static_cast<std::size_t>((spread-std::floor(spread))*runs.size())];
+                            if(!runs.empty()){const float spread=static_cast<float>(std::atoi(action.c_str()+6))*.618034f;const auto& r=runs[static_cast<std::size_t>((spread-std::floor(spread))*static_cast<float>(runs.size()))];
                                 const std::array<float,16> m{r.nz,0,-r.nx,0, 0,1,0,0, r.nx,0,r.nz,0, r.at[0],r.at[1],r.at[2],1};
                                 std::cout<<", put at "<<r.at[0]<<','<<r.at[1]<<','<<r.at[2]<<" facing "<<r.nx<<','<<r.nz<<": "<<(location_teleport(m,true)?"done":"refused");}
                             std::cout<<'\n';}
