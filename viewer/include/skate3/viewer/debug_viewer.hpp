@@ -7,6 +7,7 @@
 #include "skate3/render/snapshot.hpp"
 #include "skate3/render/vk_renderer.hpp"
 #include "skate3/render/host_glow_paint.hpp"
+#include "skate3/viewer/classic_view.hpp" // ==== Classic Look ==== PresentationMotion
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -327,6 +328,9 @@ public:
     void follow(std::optional<std::uint32_t> stable_id);
     // Optional speed hint used to blend the low camera between its slow and fast chase shots.
     void set_follow_speed(float world_units_per_second);
+    // ==== Classic Look ==== (classic_view.hpp) what Skate 1's speed-driven effects cannot see. For the next frame() alone: without it they
+    // hold still, with no motion blur.
+    void set_presentation_motion(const PresentationMotion&);
     // Host-owned gameplay camera (the retail camera rig runs in the host): replaces the built-in low-follow approximation.
     // ==== world streaming ==== the stream focus (TU3: the local skater; the scene camera in scene-controlled cases). nullopt (the
     // default): the skater body (options.skater_body_id), else the followed body, else the camera.
@@ -565,6 +569,7 @@ public:
     // the last map (a shared_ptr<void> as share_renderer() gives it) has the level a request for `requested` samples means on this GPU.
     void set_max_frame_rate(float fps);
     float max_frame_rate() const;
+    void toggle_frame_cap(); // ==== hotkeys ==== the game's frame-rate cap key (main.cpp); with debug_controls on the viewer reads F3 itself
     // ==== vsync switch ==== the renderer's present mode from the next frame on (VulkanRenderer::set_vsync).
     void set_vsync(bool on);
     bool vsync() const;

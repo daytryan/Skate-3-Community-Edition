@@ -9,7 +9,7 @@ from PyQt5.QtGui import QCloseEvent, QDesktopServices, QIcon, QImageReader, QMou
 from PyQt5.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListView,
                              QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressDialog, QPushButton, QSizePolicy, QStyle, QVBoxLayout, QWidget)
 
-from backend import cosmetics
+from backend import cosmetics, hotkeys
 from backend.cosmetics import COSMETICS_TYPE
 from backend.replay_fx import REPLAY_FX_TYPE, summary_of as replay_fx_summary
 from backend.tas import TAS_TYPE
@@ -551,7 +551,9 @@ class MainWindow(QMainWindow):
         self.ui.statusLabel.setText("●  READY" if valid else "●  NOT READY"); self.ui.statusLabel.setStyleSheet("color:#73d895" if valid else "color:#f08b65")
         builtin = self._builtin_mods(); builtin_on = sum(1 for m in builtin if m.value.lower() == "on")
         self.ui.profileStatusLabel.setText(f"Profile: {profile.name}"); self.ui.modsCountLabel.setText(f"{len(profile.enabled_mods) + builtin_on} enabled / {len(mods) + len(builtin)} installed")
-        self.ui.exePathLabel.setToolTip(settings["game"]["executable"]); self._show_exe_path(); self.exe_edit.setText(settings["game"]["executable"]); self.args_edit.setText(settings["game"]["launch_arguments"])
+        self.ui.exePathLabel.setToolTip(settings["game"]["executable"]); self._show_exe_path()
+        for box, saved in ((self.exe_edit, settings["game"]["executable"]), (self.args_edit, settings["game"]["launch_arguments"])):
+            if not box.isModified() and box.text() != saved: box.setText(saved)  # (the data folder's watcher refreshes while you type)
         self.ui.profileCombo.blockSignals(True); self.ui.profileCombo.clear()
         chosen = self._selected_profile(); self.ui.profilesList.clear(); played = self._show_play_time(profile)
         for p in profiles:
@@ -568,7 +570,9 @@ class MainWindow(QMainWindow):
         self.game_settings.set_file(config_for(settings["game"]["executable"])); self.testing_settings.set_file(config_for(settings["game"]["executable"]))
         self.ui.activityList.clear()
         for event in self.services.activity.list(10): self.ui.activityList.addItem(f"{event['message']}   ·   {event['timestamp'][:16].replace('T', ' ')}")
-        self.refresh_mods()
+        self.ui.modList.setAutoScroll(False)  # (the watcher again: the list stays where you scrolled it, not back at the open mod's card)
+        try: self.refresh_mods()
+        finally: self.ui.modList.setAutoScroll(True)
         if self.settings_search.text(): self._search_settings(self.settings_search.text())  # (another config.ini: other tabs may hold it now)
 
     def _show_exe_path(self) -> None:
@@ -817,7 +821,9 @@ class MainWindow(QMainWindow):
         if mod.tags: rows.append(("Tags", html.escape(", ".join(mod.tags))))
         if mod.dependencies: rows.append(("Needs", html.escape(", ".join(mod.dependencies))))
         if mod.conflicts: rows.append(("Conflicts with", html.escape(", ".join(mod.conflicts))))
-        if mod.website: rows.append(("Website", f'<a href="{html.escape(mod.website, quote=True)}" style="color:#ff8f33">{html.escape(mod.website)}</a>'))
+        if mod.website:  # (a link only to a web page: any other address can be a program)
+            shown = html.escape(mod.website, quote=True)
+            rows.append(("Website", f'<a href="{shown}" style="color:#ff8f33">{shown}</a>' if mod.website.lower().startswith(("http://", "https://")) else shown))
         info = self._info_table(rows)
         if mod.type == COSMETICS_TYPE:  # each item: its name and the model it goes on (backend/cosmetics.py)
             listed = cosmetics.items_of(mod.extra, self.services.paths.mods / mod.id)
@@ -915,7 +921,8 @@ class MainWindow(QMainWindow):
         if path: self.exe_edit.setText(path); self.save_launch_settings(); self.verify_async()
 
     def save_launch_settings(self) -> None:
-        settings = self.services.settings.load(); settings["game"].update(executable=self.exe_edit.text().strip(), launch_arguments=self.args_edit.text().strip()); self.services.settings.save(settings); self.refresh()
+        settings = self.services.settings.load(); settings["game"].update(executable=self.exe_edit.text().strip(), launch_arguments=self.args_edit.text().strip()); self.services.settings.save(settings)
+        self.exe_edit.setModified(False); self.args_edit.setModified(False); self.refresh()
 
     def _work(self, function: object, success: object, failure: object | None = None) -> None:
         worker = Worker(function); worker.signals.result.connect(success); worker.signals.error.connect(failure or (lambda exc: QMessageBox.critical(self, "Operation failed", str(exc)))); self.pool.start(worker)
@@ -1069,8 +1076,11 @@ class MainWindow(QMainWindow):
             settings = GameSettings(path).load()
         except OSError:
             return []
-        return [m for section in settings.sections if section.name.lower() == "mods" for m in section.settings
+        mods = [m for section in settings.sections if section.name.lower() == "mods" for m in section.settings
                 if m.kind == "switch" and m.key not in UNLISTED_BUILTIN_MODS]
+        keys = hotkeys.of_config(settings)
+        for mod in mods: mod.description = hotkeys.in_text(mod.description, keys)
+        return mods
 
     def _builtin_blocked(self, mod) -> str:
         """Why a game mod is greyed out here as in the game (Game Settings > Mods: "Weather (Needs Weather Pack)"), its switch left

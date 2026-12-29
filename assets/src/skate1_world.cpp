@@ -14,6 +14,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
+#include <future>
 #include <iterator>
 #include <set>
 #include <stdexcept>
@@ -91,7 +93,8 @@ std::optional<std::filesystem::path> find_skate1_data() {
 
 Skate1WorldStats visit_skate1_world(const std::filesystem::path& data_dir,
     const std::function<void(const AtocRecord&, std::span<const std::uint8_t>)>& visit, bool far_detail,
-    std::unordered_map<std::uint64_t, std::vector<std::string>>* asset_cells, std::string_view stem) {
+    std::unordered_map<std::uint64_t, std::vector<std::string>>* asset_cells, std::string_view stem,
+    const std::function<bool(const AtocRecord&)>& wanted) {
     const std::string s(stem);
     const auto dir = data_dir / "content" / "world" / "stream";
     const auto atoc = read_table(dir / (s + ".xst"));
@@ -165,7 +168,16 @@ Skate1WorldStats visit_skate1_world(const std::filesystem::path& data_dir,
     }
     std::unordered_set<std::uint64_t> seen;
     seen.reserve(records.size());
-    std::vector<std::uint8_t> compressed;
+    // Unpacked on workers a few assets ahead; the cells are noted and the assets visited here, in file order.
+    struct Slot { std::uint64_t asset_id; const std::string* cell; const AtocRecord* record; std::future<std::vector<std::uint8_t>> bytes; }; // record: nullptr = no visit
+    std::deque<Slot> pending;
+    constexpr std::size_t ahead = 32;
+    const auto visit_next = [&] {
+        auto slot = std::move(pending.front());
+        pending.pop_front();
+        if (slot.cell) (*asset_cells)[slot.asset_id].push_back(*slot.cell);
+        if (slot.record) visit(*slot.record, slot.bytes.get());
+    };
     { // the cells' ranges, checked once in file order
         std::uint64_t previous_end = slot_header_size;
         for (std::size_t cell = 0; cell < stats.cells; ++cell) {
@@ -203,29 +215,30 @@ Skate1WorldStats visit_skate1_world(const std::filesystem::path& data_dir,
                 fail("invalid SFIL slot size");
             cursor += stride;
             ++stats.slots;
-            if (cell_name) (*asset_cells)[asset_id].push_back(*cell_name);
-            if (seen.insert(asset_id).second) {
+            Slot next{asset_id, cell_name, nullptr, {}};
+            if ((!wanted || wanted(*record->second)) && seen.insert(asset_id).second) {
                 const auto& metadata = *record->second;
                 if (pass == 1 && !far_detail && (metadata.asset_type == kAtocModel || metadata.asset_type == kAtocTexture)) {
                     ++(metadata.asset_type == kAtocModel ? stats.far_models_skipped : stats.far_textures_skipped);
-                    continue; // only the far copy has it: not drawn while the near copy is
-                }
-                compressed.resize(stored);
-                read_exact(in, compressed);
-                stats.bytes_read += compressed.size();
-                const auto compression = be32(metadata.raw.data() + 28);
-                if (compression == 1) {
-                    const auto bytes = refpack_decompress(compressed, metadata.total_size);
-                    visit(metadata, bytes);
-                } else if (compression == 0 && stored == metadata.total_size) {
-                    visit(metadata, compressed);
+                    // only the far copy has it: not drawn while the near copy is
                 } else {
-                    fail("unsupported ATOC compression");
+                    std::vector<std::uint8_t> packed(stored);
+                    read_exact(in, packed);
+                    stats.bytes_read += packed.size();
+                    const auto compression = be32(metadata.raw.data() + 28);
+                    if (compression != 1 && (compression != 0 || stored != metadata.total_size)) fail("unsupported ATOC compression");
+                    next.record = &metadata;
+                    next.bytes = std::async(std::launch::async, [packed = std::move(packed), compression, size = metadata.total_size]() mutable {
+                        return compression == 1 ? refpack_decompress(packed, size) : std::move(packed);
+                    });
                 }
             }
+            pending.push_back(std::move(next));
+            if (pending.size() > ahead) visit_next();
         }
         if (cursor != end) fail("SFIL slots do not cover their CMAP cell");
     }
+    while (!pending.empty()) visit_next();
     stats.unique_assets = seen.size() - stats.far_models_skipped - stats.far_textures_skipped;
     return stats;
 }
@@ -681,11 +694,11 @@ std::optional<SkateTexture> read_skate1_missing_texture(const std::filesystem::p
     return decode_named_rx2_texture(bytes, "missingtexture.Texture");
 }
 
-std::optional<std::array<float, 4>> read_skate1_tonemap(const std::filesystem::path& data_dir) {
+std::optional<std::array<float, 4>> read_skate1_tonemap(const std::filesystem::path& data_dir, bool arena) {
     const auto vlt = slurp_skate1_db(data_dir, "skater.vlt"), bin = slurp_skate1_db(data_dir, "skater.bin");
     if (vlt.empty() || bin.empty()) return std::nullopt;
     const auto db = AttribDatabase::load(vlt, bin, vlt, bin);
-    const auto* c = db.find_collection(attrib_hash64("rendering"), 0x8D222C04395B48CCull);
+    const auto* c = db.find_collection(attrib_hash64("rendering"), arena ? 0x5133EA95720CD990ull : 0x8D222C04395B48CCull);
     if (!c) return std::nullopt;
     std::array<float, 4> v{};
     const std::string_view fields[4]{"tonemap_desiredluminance", "tonemap_MinExposure", "tonemap_MaxExposure", "tonemap_damping"};
@@ -697,6 +710,32 @@ std::optional<std::array<float, 4>> read_skate1_tonemap(const std::filesystem::p
     }
     if (!(v[0] > 0.f) || !(v[1] > 0.f) || !(v[2] >= v[1]) || !(v[3] >= 0.f)) return std::nullopt;
     return v;
+}
+
+bool Skate1Arena::holds(const std::array<float, 3>& at) const { // the emitters' CheckVolume
+    const float flat = std::hypot(forward[0], forward[2]);
+    if (!(flat > 0.f)) return false;
+    const float fx = forward[0] / flat, fz = forward[2] / flat, dx = at[0] - centre[0], dy = at[1] - centre[1], dz = at[2] - centre[2];
+    const float a = (dx * fx + dz * fz) / half[0], b = dy / half[1], c = (dx * fz - dz * fx) / half[2];
+    return a * a + b * b + c * c < 1.f;
+}
+std::optional<Skate1Arena> read_skate1_arena(const std::filesystem::path& data_dir) {
+    // a count, then 56-byte records: index, centre, half axes, core, forward, 0x803F, the emitter's key
+    skate3::io::ifstream in(data_dir / "audio" / "skate.ems", std::ios::binary);
+    const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::uint64_t key = attrib_hash64("xgames_arena");
+    for (std::size_t r = 4; r + 56 <= bytes.size(); r += 56) {
+        if ((std::uint64_t(be32(bytes.data() + r + 48)) << 32 | be32(bytes.data() + r + 52)) != key) continue;
+        const auto three = [&](std::size_t at) {
+            std::array<float, 3> v{};
+            for (std::size_t i = 0; i < 3; ++i) v[i] = std::bit_cast<float>(be32(bytes.data() + r + at + i * 4));
+            return v;
+        };
+        const Skate1Arena arena{three(4), three(16), three(32)};
+        if (!(arena.half[0] > 0.f && arena.half[1] > 0.f && arena.half[2] > 0.f)) return std::nullopt;
+        return arena;
+    }
+    return std::nullopt;
 }
 
 std::optional<std::array<float, 3>> read_skate1_sun(const std::filesystem::path& data_dir) {

@@ -11,7 +11,9 @@
 #include "glow_painter.hpp"
 #include "challenge_editor.hpp"
 #include "skate3/assets/apt_renderer.hpp"
+#include "skate3/assets/classic_look.hpp"
 #include "skate3/assets/host_graphics.hpp"
+#include "skate3/assets/hotkeys.hpp"
 #include "skate3/assets/memcard_save.hpp"
 #include "skate3/assets/host_settings.hpp"
 #include "skate3/assets/custom_fonts.hpp"
@@ -382,7 +384,7 @@ class CustomLogos final : public Mod {
 
 public:
     void start() override {
-        assets::set_local_cas_graphics_enabled(true);
+        assets::set_local_cas_graphics_enabled(true); // (the picker; whether skaters wear the pictures: main.cpp, set_custom_logos_shown)
         mouse_lock_ = storage.flag("mouse_lock", true);
         set_mouse_lock(mouse_lock_);
         control_rows.push_back(toggle_row("Mouse Lock", [this] { return mouse_lock_; }, [this](bool on) {
@@ -2653,7 +2655,7 @@ public:
         screens.push_back(screen("realistic", "Realistic Mod", {
             open_window_row(),
             submenu_row("Pad Settings", "pad"),
-            note_row("F12 opens and closes the window while you skate"),
+            note_row(assets::hotkey_name(assets::Hotkey::realistic_window) + " opens and closes the window while you skate"),
             note_row("Online play is always stock Skate 3"),
             note_row("Demos and TAS runs keep their own settings"),
         }));
@@ -3411,6 +3413,7 @@ public:
         assets::HostSettingRow status;
         status.label = true;
         status.title_now = [this]() -> std::string {
+            if (assets::classic_look().on) return "The HUD is set by Classic Look while it is on";
             if (game_ == assets::HudGame::skate3) return "The pause menu and the other menus stay Skate 3's";
             if (!assets::hud_game_available(game_))
                 return std::string("Needs your ") + assets::hud_game_name(game_) + " game files (the launcher's settings)";
@@ -3421,7 +3424,7 @@ public:
         rows.push_back(std::move(status));
         screens.push_back(screen("hud-style", "HUD Style", std::move(rows)));
     }
-    void stop() override { assets::set_hud_style(assets::HudGame::skate3); }
+    void stop() override { assets::set_hud_style_pick(assets::HudGame::skate3); }
 
 private:
     assets::HudGame game_ = assets::HudGame::skate3;
@@ -3433,7 +3436,72 @@ private:
     static std::string key_of(assets::HudGame game) {
         return game == assets::HudGame::skate2 ? "skate2" : game == assets::HudGame::skate1 ? "skate1" : "skate3";
     }
-    void publish() const { assets::set_hud_style(game_); }
+    void publish() const { assets::set_hud_style_pick(game_); }
+};
+
+// ==== Classic Look ==== (assets/classic_look.hpp; docs/MODDING.md "Classic Look") the HUD, colours and screen effects of the game the
+// loaded map is from, or a picked one's. Storage: look ("match_map" / "skate3" / "skate2" / "skate1"), hud, colours, effects and camera ("look"
+// = Same as Look, or a game; effects also "off").
+class ClassicLook final : public Mod {
+public:
+    void start() override {
+        using P = assets::LookPick;
+        static const std::vector<Choice> look{{P::match_map, "match_map", "Match Map"}, {P::skate3, "skate3", "Skate 3"},
+                                              {P::skate2, "skate2", "Skate 2"}, {P::skate1, "skate1", "Skate 1"}};
+        static const std::vector<Choice> part{{P::same_as_look, "look", "Same as Look"}, {P::skate3, "skate3", "Skate 3"},
+                                              {P::skate2, "skate2", "Skate 2"}, {P::skate1, "skate1", "Skate 1"}};
+        static const std::vector<Choice> effects = [] { auto v = part; v.push_back({P::off, "off", "Off"}); return v; }();
+        picks_ = {};
+        picks_.on = true;
+        std::vector<assets::HostSettingRow> rows;
+        const auto row = [&](const char* title, const char* key, P assets::ClassicLook::* field, const std::vector<Choice>& choices) {
+            const std::string saved = storage.text(key, choices.front().key);
+            picks_.*field = choices.front().pick;
+            for (const auto& c : choices)
+                if (saved == c.key) picks_.*field = c.pick;
+            rows.push_back(selector_row(title, [&choices] {
+                                            std::vector<std::string> names;
+                                            for (const auto& c : choices) names.emplace_back(c.name);
+                                            return names;
+                                        },
+                                        [this, field, &choices] {
+                                            for (std::size_t i = 0; i < choices.size(); ++i)
+                                                if (choices[i].pick == picks_.*field) return static_cast<int>(i) + 1;
+                                            return 1;
+                                        },
+                                        [this, key, field, &choices](int i) {
+                                            const auto& c = choices[static_cast<std::size_t>(std::clamp(i, 1, static_cast<int>(choices.size())) - 1)];
+                                            picks_.*field = c.pick;
+                                            storage.set(key, c.key);
+                                            storage.save();
+                                            assets::set_classic_look(picks_);
+                                        }));
+        };
+        row("Look", "look", &assets::ClassicLook::look, look);
+        row("HUD", "hud", &assets::ClassicLook::hud, part);
+        row("Colours", "colours", &assets::ClassicLook::colours, part);
+        row("Screen Effects", "effects", &assets::ClassicLook::effects, effects);
+        rows.back().enabled = assets::classic_effects; // their switch: Video Settings > Classic Effects
+        rows.back().text = [text = rows.back().text] { return assets::classic_effects() ? text() : std::string("Off (Video Settings)"); };
+        row("Camera", "camera", &assets::ClassicLook::camera, part);
+        assets::set_classic_look(picks_);
+        assets::HostSettingRow status;
+        status.label = true;
+        status.title_now = [this]() -> std::string {
+            const bool one = assets::hud_game_available(assets::HudGame::skate1), two = assets::hud_game_available(assets::HudGame::skate2);
+            if (one && two) return picks_.look == assets::LookPick::match_map ? "Each map gets its own game's look" : "Every map gets the picked game's look";
+            const char* missing = !one && !two ? "Skate 1 and Skate 2" : !one ? "Skate 1" : "Skate 2";
+            return std::string("Needs your ") + missing + " game files (the launcher's settings)";
+        };
+        status.title = status.title_now();
+        rows.push_back(std::move(status));
+        screens.push_back(screen("classic-look", "Classic Look", std::move(rows)));
+    }
+    void stop() override { assets::set_classic_look({}); } // HUD Style's own pick is the HUD again
+
+private:
+    struct Choice { assets::LookPick pick; const char* key; const char* name; };
+    assets::ClassicLook picks_;
 };
 
 // ==== Custom Challenges ==== (docs/MODDING.md "Custom Challenges"; the game: tools/deck_viewer/challenge_packs.hpp) the challenges of
@@ -3664,12 +3732,12 @@ public:
         };
         // (user, 2026-12-11: "you made it so you literally cant see it on the screen": the panel is as wide as its widest row, so the
         // notes stay as short as the other mods' pages')
-        label("Tab while you skate opens it, or PBs in the pause menu");
+        label(assets::hotkey_name(assets::Hotkey::pb_leaderboard) + " while you skate opens it, or PBs in the pause menu");
         label("PB Ghost: your best run skates beside you, see-through");
         label("in Party Play and on your online turns (only you see it)");
         label("Auto Save PB Demos: a new PB saves its run as a demo");
         label("in Load Demo > PBs, named after the game and the score");
-        label("F10 right after a run saves its demo beside its score");
+        label(assets::hotkey_name(assets::Hotkey::save_last_run) + " right after a run saves its demo beside its score");
         screens.push_back(screen("pb-leaderboard", "PB Leaderboard", std::move(rows)));
     }
     void stop() override {}
@@ -3713,7 +3781,7 @@ template <class T> std::unique_ptr<Mod> make_mod() { return std::make_unique<T>(
 const std::vector<Entry>& entries() {
     static const std::vector<Entry> list = [] {
         std::vector<Entry> out;
-        const auto add = [&](const char* id, const char* key, const char* name, const char* version, const char* description, std::unique_ptr<Mod> (*make)(),
+        const auto add = [&](const char* id, const char* key, const char* name, const char* version, std::string description, std::unique_ptr<Mod> (*make)(),
                              bool default_on = true) {
             ModInfo info;
             info.default_on = info.enabled = default_on;
@@ -3729,6 +3797,11 @@ const std::vector<Entry>& entries() {
             "Christmas trees and strings of hanging lights around Port Carverton, from the Christmas pack (Christmas.sce): its trees, "
             "bulbs and where each one stands.",
             make_mod<Christmas>);
+        add("classic-look", "classic_look", "Classic Look", "1.0.0",
+            "The HUD, colours, screen effects and camera of the game the map comes from: Skate 1's map looks like Skate 1, Skate 2's maps like "
+            "Skate 2, or pick a game for any map. Read from your own Skate 1 / Skate 2 game files (set up in the launcher). Game "
+            "Settings > Mods > Classic Look. Starts off.",
+            make_mod<ClassicLook>, false);
         add("clean-replays", "clean_replays", "Clean Replays", "1.0.0",
             "Hides the Show LS prompt when the replay interface is hidden. Click the left stick to bring the controls back.",
             make_mod<CleanReplays>);
@@ -3745,7 +3818,8 @@ const std::vector<Entry>& entries() {
         add("custom-logos", "custom_logos", "Custom Logos", "1.1.0",
             "Your own PNG, JPEG, GIF and MP4 graphics on shirts, decks, hats and the grip: drop them on the game while Edit Skater is open, "
             "then pick them under Custom Logos, or drop one while an item is highlighted to make it that item's whole texture. GIFs and MP4s (H.264, or AV1 with Windows' AV1 Video Extension) play. The pictures are "
-            "tattoos too (Custom Tattoos), and other players online see them. Also adds Control Settings > Mouse Lock.",
+            "tattoos too (Custom Tattoos), and other players online see them. Also adds Control Settings > Mouse Lock. "
+            "Off: no custom logos on anyone, you included; your skater keeps them for when it is on again.",
             make_mod<CustomLogos>);
         add("graphics-overhaul", "graphics_overhaul", "Graphics Overhaul", "1.13.0",
             "Dynamic lighting and shadows, custom HDRI skies (drop an .hdr or .exr on the game), street lamps that light up at night, live "
@@ -3776,7 +3850,8 @@ const std::vector<Entry>& entries() {
             "Party Play for 1 to 4 players (1 to start with), with The Legend (your own skater: your look, gestures, stance and style) as every player's first skater. The Party Play setup page also sets the difficulty (Easy, Normal or Hardcore physics), for a 1-Up the round (All Rounds or one round), whether to play the cutscenes, and each player's name (A on a player): the game says the names instead of Player 1 to 4. 1-Up works with one player, there is no 3-2-1 before a run (3-2-1 Countdown brings it back), LB + D-pad Up resets the round, and Press A to Start (on) keeps the ready screen between turns. The cutscenes, the 3-2-1, the ready screen, difficulty and names are kept, and are on Game Settings > Mods > Better Party Play too.", make_mod<PartyPlayPlus>);
         add("pb-leaderboard", "pb_leaderboard", "PB Leaderboard", "1.0.0",
             "Every score you get in Party Play and online, kept for each session (a challenge on a map), the best first, with the demos "
-            "of your runs: F10 right after a run saves its demo beside its score, and A on it plays the run. Tab opens it while you skate "
+            "of your runs: " + assets::hotkey_name(assets::Hotkey::save_last_run) + " right after a run saves its demo beside its score, and A on it plays the run. " +
+            assets::hotkey_name(assets::Hotkey::pb_leaderboard) + " opens it while you skate "
             "(B or Esc closes it; the pad is the list's while it is up), as the pause menu's PBs row (in free skate under Party Play) and the "
             "Party Play map's PBs list do. PB Ghost: your best run skates beside you, see-through, in Party Play and on your online turns "
             "(only you see it). Auto Save PB Demos: a new PB saves its own demo (Load Demo > PBs folder). Both switch on the mod's page.",
@@ -3802,19 +3877,21 @@ const std::vector<Entry>& entries() {
             make_mod<Weather>);
         // ==== mods list ==== the line under each name in Game Settings > Mods: what its config.ini [mods] comment says (playtest_config.hpp,
         // the launcher's mod card), short enough for two lines of the card
-        static const std::map<std::string_view, std::string_view> summaries{
+        static const std::map<std::string_view, std::string> summaries{
             {"christmas", "Christmas trees and strings of hanging lights around the world, from the Christmas pack."},
+            {"classic-look", "Each map with the HUD, colours, screen effects and camera of the game it comes from."},
             {"clean-replays", "Hides the Show LS prompt while the replay controls are hidden."},
             {"custom-challenges", "The challenge packs' games in Party Play (Smokey's Challenges: the comp menu's sessions as Spot Battles)."},
             {"custom-font", "Any font for the game's text, a title font, and the HUD and menu text sizes."},
-            {"custom-logos", "Your own pictures and videos on shirts, decks and hats in Edit Skater."},
+            {"custom-logos", "Your own pictures and videos on shirts, decks and hats. Off: nobody's show, yours included."},
             {"graphics-overhaul", "Dynamic lighting and shadows, your own HDRI skies, street lamps at night, fog and bloom."},
             {"hud-colours", "Recolour the HUD and the menus."},
             {"hud-style", "Skate 3's, Skate 2's or Skate 1's HUD while you skate; the menus stay Skate 3's."},
             {"media-controls", "The game's music controls play your own music, whatever plays in Windows."},
             {"movable-hud", "Move and size every part of the gameplay HUD, with layouts of your own."},
             {"party-play-plus", "Party Play for 1 to 4 players with your own skater: solo 1-Up, no 3-2-1, round reset."},
-            {"pb-leaderboard", "Every score of each session, the best first, your PB as a ghost and its demo saved: Tab while you skate."},
+            {"pb-leaderboard", "Every score of each session, the best first, your PB as a ghost and its demo saved: " +
+                                   assets::hotkey_name(assets::Hotkey::pb_leaderboard) + " while you skate."},
             {"realistic-mod", "Skater XL-style physics sliders with the Flick-It controls kept."},
             {"trick-packs", "New flick tricks from the trick packs you install (a tricks .sce in the launcher)."},
             {"weather", "Snow, rain and thunderstorms, cloudy and sunny days, or Random Weather."},
