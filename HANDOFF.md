@@ -49,11 +49,21 @@ THE LAUNCHER PLAYS YOUR VIDEOS ITSELF (2026-12-29, branch `reel-videos` on top o
   player. It pauses on another page or when the launcher hides, and Back frees the file at once (rename / delete right after).
 - launcher/gui/video_player.py: Qt's player, in the exe already, on Windows' own Media Foundation (its default, DirectShow, reads no .mp4). Qt draws the frames. Do not go back to a
   Python video surface: it hung or crashed the launcher in about one close in three. The colours are put back to full range (Media Foundation hands out 16 to 235).
-- launcher/main.py ends the process at once when all is closed, as the updater did already: Python's own shutdown could crash or hang there.
+- launcher/main.py ends the process at once when all is closed, as the updater did already: Qt's and Python's own shutdown could crash or hang there.
 - Checked: all 417 launcher tests; the whole player in the real window, unseen; inside a packed one-file exe; a real Export Video from the button (a 6 s demo in 53 s, listed at once,
   then played), which the entry below had left open.
-- Open: in 2 of 67 starts in the full launcher the video stayed on its first frame. Both came while the user's game was running and the PC was very busy; not reproduced after (45
-  starts, also with six launchers at once). Not found why. The sound was never listened to (tests run at volume 0).
+- The "video stuck on its first frame" (2 of 67 starts) was neither a frame nor stuck: it still said "Loading..." after 8 s. Qt asks for the OpenGL and Direct3D 9 drivers in the
+  window's thread at the first video, and on a busy PC that takes long, with the window frozen; every load finished in the end. Now `load_drivers` gets them on another thread
+  first. Longest freeze at the first video, before / after: 0.8 to 1.1 / 0.35 to 0.5 s, and 18 to 33 / 0.5 to 0.9 s on a PC starved on purpose. After 5 s the picture says "Still
+  loading: your PC is busy."; Back works meanwhile. No retry: it would start the wait again. The first video may start 0.2 to 0.4 s later than before.
+- Closing the launcher right after Play: main() ends the process itself, before Qt is taken down (15 of 15 clean closes through the real main(), 50 to 1500 ms after Play). It ended
+  one step later before, and drivers still loading crashed it there.
+- A real Export Video again, with the game built from 0ba0ca5d: 44 s, listed at once with its picture, played.
+- Open: the graphics driver itself stood still for everybody twice while this was tested beside other sessions' games (11:59, with a driver reset in Windows' log, and 12:03 to 12:15):
+  the launcher waits then like any program. The sound was never listened to (tests run at volume 0).
+- Seen once, not from this and not fixed: a crash in tests/test_controllers.py, in the main window's folder watcher (gui/main_window.py `directoryChanged`, a lambda called while its
+  window was going away). 24 more runs of that file were clean.
+- State of these fixes: committed on `reel-videos`, not merged yet. The player before them:
 - State: merged into CE main 2026-12-29 (user: "Merge it"), not pushed.
 
 THE LAUNCHER'S REEL SHOWS YOUR VIDEOS, AND EXPORTS THEM (2026-12-29, branch `reel-videos` from CE main 906660bf, worktree `.CLAUDE WORKSPACES\skate3-ce-reel-videos`, a side
