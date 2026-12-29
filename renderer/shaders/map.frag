@@ -2588,6 +2588,9 @@ void main() {
     // Back faces of materials TU3 culls (glass included). The opaque pipeline culls them in the rasterizer; the sorted blend draw is
     // unculled and drops them here, the same image. One primitive covers a whole quad, so this never splits a derivative quad.
     if ((m2.w & FLAG_CULL_BACK) != 0u && !gl_FrontFacing) discard;
+    // HOST: nor the inside of what a skater wears (visual_map.cpp both_sides) closer than 35 cm: the camera is in the cap or the shirt then
+    // (the Advanced Editor's Head Cam, a camera pushed into the skater) and looks out of it, as in the game.
+    if ((m2.w & (FLAG_DYNAMIC_LIT | FLAG_HAIR_PASSES)) == FLAG_DYNAMIC_LIT && !gl_FrontFacing && distance(world_position, s3_eye) < 0.35) discard;
 #ifndef SKATE3_NO_SUBGROUP_VOTE
     // ==== performance ==== (research/PERFORMANCE.md 17, user 2026-12-11: "600 facing away to 300 facing trees") the alpha test
     // below, early: a leaf card's see-through part ran the live light, the lamps, the translated program and the tail before its
@@ -2896,7 +2899,10 @@ void main() {
 #ifdef SKATE3_NATIVE_CHARACTER
     if(native_character){
         vec4 inputs[16];for(int i=0;i<16;++i)inputs[i]=vec4(0);
-        inputs[0]=vec4(uv,native_uv2);inputs[1]=vec4(native_n,0);inputs[2]=vec4(native_t,0);inputs[3]=vec4(native_b,0);
+        // the inside of what he wears (visual_map.cpp both_sides) is lit as its own side: its normal map's normal, turned round. Hair's cards
+        // keep theirs on both sides, as in the game.
+        const float side=gl_FrontFacing||(m2.w & FLAG_HAIR_PASSES)!=0u?1.0:-1.0;
+        inputs[0]=vec4(uv,native_uv2);inputs[1]=vec4(side*native_n,0);inputs[2]=vec4(side*native_t,0);inputs[3]=vec4(side*native_b,0);
         inputs[4]=vec4(world_position,1);inputs[5]=native_fog;
         // ==== skate 2 world ==== in San Vanelona the fogged programs (map.vert's flag 8) take Skate 2's blended fog, not the bank's
         // (University's location)

@@ -14473,11 +14473,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             const auto stream = [&](std::uint32_t count, std::uint32_t first) {
                 for_each_unexcluded(first, count, actor_excluded_scene, [&](std::uint32_t f, std::uint32_t n) { vkCmdDrawIndexed(cb, n, 1, f, board_base, 0); });
             };
-            const auto stream_runs = [&](const std::vector<CullRun>& runs) {
-                for (const CullRun& run : runs) {
-                    vkCmdSetCullMode(cb, run.cull_back ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE);
-                    stream(run.count, run.first);
-                }
+            const auto stream_runs = [&](const std::vector<CullRun>& runs) { // (outsides alone: map.frag leaves an inside right at the camera out)
+                vkCmdSetCullMode(cb, VK_CULL_MODE_BACK_BIT);
+                for (const CullRun& run : runs) stream(run.count, run.first);
             };
             // ==== squeeze ==== the skater's, the board's and the other people's solid triangles first, depth alone: the world behind them is not
             // shaded, nor is a layer of theirs under another. Not with snow lying (OFF_WEATHER_SNOW clear: map.frag buries what stands in it).
