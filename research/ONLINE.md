@@ -3371,3 +3371,19 @@ and result rows; `asset_loading` (crossbar_tests.cpp) for the pause lists. By ha
   middle (waits for the next round), AFK, and a team lobby whose host moves everybody.
 - Two hidden real games on a local server (session notes `team-netplay\two-games\`): the Team tab, a team lobby and its move, one whole round of each kind; the
   same states on both sides, pictures looked at. Only this showed that `<game>~team` had no arrival place and that Domination's start is a world's own locator.
+
+## The debug camera while watching another player (2026-12-29, branch `spectate-debug-cam`)
+
+User: "also make it so when your spectating someone or watching someone play in spot battle or other game modes allow the debug
+cam to work atm it still attached to the user". HOST.
+
+- Cause: since 3a90efad (2026-12-05, the watched player's camera that came a frame late) the frame that poses the watched skater
+  sets that moment's camera once more, after the debug camera had set its own. So the camera opened, this game froze, and the
+  view stayed on the player.
+- Now, while this game shows another player (`online_watching_other`, main.cpp: a round's view on someone else, or Player List >
+  Spectate / LB + B), the debug camera has the view and the game runs on (TU3's Manual Cam state 1, "On (Game Unpaused)"), so a
+  round is followed to its end. The pad is the camera's alone. The players are heard and named from where it is.
+- F2 / D-pad Left + right stick click goes back to the watched view. B / Esc: in a round (and for a tournament's commentator) the
+  same; in free skate this game's skater is put on his board there, as always, and the watching ends.
+- It closes by itself when the watching ends: the own turn starts, the round is over, the player is gone.
+- Everywhere else as before: it freezes this game, also on the own turn of an online round.
