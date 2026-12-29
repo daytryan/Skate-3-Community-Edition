@@ -22,6 +22,21 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+THE LAUNCHER'S REEL SHOWS YOUR VIDEOS, AND EXPORTS THEM (2026-12-29, branch `reel-videos` from CE main 906660bf, worktree `.CLAUDE WORKSPACES\skate3-ce-reel-videos`, a side
+  session of the CE main session; user: "under reels in the launcher show the videos you have exported allow you to export from the launcher, show thumbnails of the videos and
+  put videos next to pbs for the filters")
+- `gamedata\videos\*.mp4` are listed with the demos and saved replays, in the list and the grid; All / PBs / Videos. A video has a play sign on its picture, a frame of it.
+- The page's Render button is now Export Video, first in the row, beside Export Demo...; the finished video is listed at once. A picked video has Play, Export Copy..., Rename...,
+  Delete... instead. A copy is made off the window's thread.
+- Only whole videos are listed: an .mp4's header is written last (launcher/backend/reel.py `video_seconds`), so one still being rendered, cut off or broken is left out.
+- The pictures are Windows' own thumbnails (launcher/gui/video_frame.py, ctypes, nothing new in the exe), one at a time off the window's thread, kept while the launcher is open;
+  Windows keeps its own copy on disk. Where Windows has none (no codec, Wine) the tile stays dark.
+- A refresh of the page keeps the scroll place now, as it kept the pick and the search.
+- Checked: all launcher tests; the real window unseen on copies of the user's files (25 items: open in 83 ms, all nine pictures 0.5 s later), down to the smallest window; the same
+  code inside a packed one-file exe; the game's video writer watched while it wrote with each encoder: never listed before it was whole.
+- NOT checked: a real Export Video through the game from the new button (the user's game was open; the command it starts is unchanged), Play in a real player.
+- State: merged into CE main 2026-12-29 (user: "Merge both"), not pushed. Playing a video inside the launcher (user, same day) is being made on `reel-videos`, not merged.
+
 A PICKED WHITE ON CLOTHES IS THE GAME'S OWN WHITE (2026-12-29, branch `true-white` from CE main ba3d31ef, worktree `.CLAUDE WORKSPACES\skate3-ce-online-hardening`,
   the CE main session; user: "small bug, when adjusting colors bright white is actually not fully white")
 - The game tints its white clothes 2.5 (the clothes are painted grey); a picked colour stopped at 1, so `#FFFFFF` was seen at 63 % of that. Picked colours
