@@ -255,6 +255,9 @@ const std::uint32_t ray_mirror_frag_spv[] =
 const std::uint32_t ray_glow_frag_spv[] =
 #include "ray_glow.frag.spv.inc"
     ;
+const std::uint32_t ray_shafts_frag_spv[] = // ==== ray traced shafts ====
+#include "ray_shafts.frag.spv.inc"
+    ;
 const std::uint32_t ray_smooth_frag_spv[] =
 #include "ray_smooth.frag.spv.inc"
     ;
@@ -2454,6 +2457,11 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     Buffer lamp_ray_uniform;
     VkPipeline lamp_ray_pipeline = VK_NULL_HANDLE, lamp_ray_composite_pipeline = VK_NULL_HANDLE;
     bool lamp_rays_now = false;
+    // ==== ray traced shafts ==== (HOST, ray_shafts.frag; research/RAY_TRACING.md 9) while ray tracing is drawn its rays find the light in the air, the
+    // sun's and the lamps', in place of both shadow maps: the first stage alone, the others are the lamp rays'.
+    VkPipelineLayout ray_shaft_layout = VK_NULL_HANDLE;
+    VkPipeline ray_shaft_pipeline = VK_NULL_HANDLE;
+    bool shafts_traced = false;
     VkPipeline park_char_mark_pipeline = VK_NULL_HANDLE; // with the map pipelines (map_layout)
     // ==== DMO ghost ==== `ghost` 0xEFCD14BE of the dynamicobject effect (DynamicPropRanges::ghost_first): pass 0 depth only, pass 1
     // the alpha blend (with the map pipelines, map_layout)
@@ -9198,6 +9206,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         }
         if (ray_layout) vkDestroyPipelineLayout(device, ray_layout, nullptr);
         ray_layout = VK_NULL_HANDLE;
+        if (ray_shaft_pipeline) vkDestroyPipeline(device, ray_shaft_pipeline, nullptr); // ==== ray traced shafts ====
+        if (ray_shaft_layout) vkDestroyPipelineLayout(device, ray_shaft_layout, nullptr);
+        ray_shaft_pipeline = VK_NULL_HANDLE, ray_shaft_layout = VK_NULL_HANDLE;
     }
     void destroy_rays() {
         release_rays();
@@ -9264,6 +9275,24 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         if (path && !ray_bounce_pipeline) ray_bounce_pipeline = make_shadow_fullscreen(ray_bounce_frag_spv, ray_layout, VK_FORMAT_R16G16B16A16_SFLOAT);
         std::cout << "RAY_TRACING shaders " << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() << " ms\n";
     }
+    // ==== ray traced shafts ==== with the rays' own sets and, as a fourth, the half-size passes' (the depth, the lamps); goes with ray_layout.
+    void ensure_shaft_pipeline() {
+        if (ray_shaft_pipeline || !dof_set_layout) return;
+        if (!ray_shaft_layout) {
+            const VkDescriptorSetLayout sets[] = {map_set_layout, map_frame_set_layout, ray_set_layout, dof_set_layout};
+            const VkPushConstantRange range{VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(GodRayPush)};
+            VkPipelineLayoutCreateInfo info{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+            info.setLayoutCount = static_cast<std::uint32_t>(std::size(sets));
+            info.pSetLayouts = sets;
+            info.pushConstantRangeCount = 1;
+            info.pPushConstantRanges = &range;
+            check(vkCreatePipelineLayout(device, &info, nullptr, &ray_shaft_layout), "vkCreatePipelineLayout(ray traced shafts)");
+        }
+        shader_guard_enter("compiling the ray traced light shafts"); // ==== shader safety ====
+        struct Leave { std::remove_pointer_t<decltype(this)>* self; ~Leave() { self->shader_guard_leave(); } } leave{this};
+        set_up_driver(map_layout); // ==== driver race ====
+        ray_shaft_pipeline = make_shadow_fullscreen(ray_shafts_frag_spv, ray_shaft_layout, VK_FORMAT_R16G16B16A16_SFLOAT);
+    }
     // A picture or a video's frame shows its rays from the first one: it waits for the set that reads them (once a mask, a few seconds), where play goes
     // on without them until it is ready.
     std::uint32_t ray_set_waited = 0;
@@ -9282,7 +9311,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         rays_wanted = 0;
         if (!ray_ready || offscreen || host_game_renderer() || !map_sets_allowed()) return; // (==== lost card ==== no set that reads them would come)
         const HostLighting l = host_lighting();
-        // HOST measurement (SKATE3_RAYS=<host_rays.x bits>): these rays whatever the settings say
+        // HOST measurement (SKATE3_RAYS=<host_rays.x bits>): these rays whatever the settings say; 512: the God Rays by their shadow maps all the same
         static const int asked = [] { char* v = nullptr; std::size_t n = 0; const int bits = _dupenv_s(&v, &n, "SKATE3_RAYS") == 0 && v ? std::atoi(v) : 0; std::free(v); return bits; }();
         // what of the settings can act: path tracing is the live light's, the shadows are Dynamic Shadows' (and Path Tracing has the occlusion in its own light)
         const bool path = (l.rays.path || (asked & 8)) && l.dynamic_lighting, mirror = l.rays.reflections || (asked & 16), glow = l.rays.glow || path || (asked & 32);
@@ -9302,6 +9331,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             if (ray_sets.empty()) return;
             if (dynamic_board && ray_actor_serial != ray_model_serial) { vkDeviceWaitIdle(device); build_ray_actor_indices(); }
             ensure_ray_pipelines(path, mirror, glow);
+            if (l.god_rays > 0.f) ensure_shaft_pipeline(); // ==== ray traced shafts ====
             if (glow) refresh_ray_emitters(p.camera_position);
             for (std::size_t i = 0; i < ray_images.size(); ++i) {
                 if (ray_views[i] || ((i == 3 || i == 4) && !path && !glow) || ((i == 5 || i == 8 || i == 9) && !path) || (i == 6 && !mirror) || ((i == 7 || i > 9) && !glow)) continue;
@@ -9717,13 +9747,16 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     }
     // Whether this frame has god rays, their numbers, and whether their shadow map is to be drawn again. The sun is the one the world's
     // shadows follow (FrameParams::world_shadow.sun; the custom sky's when its sun lights the map).
-    void fit_god_ray_frame(const FrameParams& p, bool offscreen) {
-        god_rays_now = lamp_rays_now = false;
+    // `rays_drawn`: ==== ray traced shafts ==== this frame has its rays: they find the shafts' light, and no shadow map is made.
+    void fit_god_ray_frame(const FrameParams& p, bool offscreen, bool rays_drawn) {
+        god_rays_now = lamp_rays_now = shafts_traced = false;
         god_ray_map.redraw = lamp_ray_map.redraw = false;
         const HostLighting l = host_lighting();
         if (!(l.god_rays > 0.f) || offscreen || p.capture_only || !p.show_map || p.map_view != MapView::lit || !map_set || host_performance_mode() ||
             !god_ray_pipeline || !god_ray_composite_pipeline || !dof_images[0] || !dof_images[1] || (samples != VK_SAMPLE_COUNT_1_BIT && !park_depth_image)) return;
         // at night (a dark custom sky, the street lamps lit) the shafts come from the lamps instead
+        const auto byte = [](float v) { return static_cast<std::uint32_t>(std::clamp(v, 0.f, 1.f) * 255.f + 0.5f); };
+        if (rays_drawn && ray_shaft_pipeline && !(rays_wanted & 512u)) begin_traced_shafts(p, l, byte(l.god_rays * 0.5f) << 24);
         if (l.street_lamps != 0 && l.sky && host_lamp_dusk(l) > 0.5f) return fit_lamp_rays(p, l);
         // ==== map bend ==== the air is marched straight through the unbent map's shadows: only while the camera is where it stays flat
         if (const MapBend& b = p.map_bend; b.on() && std::abs((p.camera_position.x - b.centre.x) * b.across[0] + (p.camera_position.z - b.centre.z) * b.across[1]) > b.start) return;
@@ -9769,6 +9802,15 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         const float dark = std::clamp((level - 0.1f) / 0.5f, 0.f, 1.f); // none in a night sky
         const float strength = l.god_rays * dark * (1.f - std::clamp(weather_now.overcast, 0.f, 1.f));
         if (!(strength > 0.01f)) return;
+        if (shafts_traced) { // ==== ray traced shafts ====
+            const float away[3] = {-sun.x, -sun.y, -sun.z};
+            std::memcpy(god_ray_push.rows[2], away, sizeof away);
+            god_ray_push.rows[1][0] = strength / l.god_rays;
+            const std::uint32_t tint = byte(colour[0]) | byte(colour[1]) << 8 | byte(colour[2]) << 16 | byte(l.god_rays * 0.5f) << 24;
+            std::memcpy(&god_ray_push.b[3], &tint, sizeof tint);
+            god_rays_now = lamp_rays_now = true;
+            return;
+        }
         const auto snap = [](float v) { return std::round(v / god_ray_snap) * god_ray_snap; };
         const Vec3 centre{snap(p.camera_position.x), snap(p.camera_position.y), snap(p.camera_position.z)};
         std::vector<std::uint8_t> sets;
@@ -9798,7 +9840,6 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             for (std::size_t i = 0; i < 3; ++i) god_ray_push.rows[k][i] = r[i];
             god_ray_push.rows[k][3] = r[0] * c.x + r[1] * c.y + r[2] * c.z + r[3];
         }
-        const auto byte = [](float v) { return static_cast<std::uint32_t>(std::clamp(v, 0.f, 1.f) * 255.f + 0.5f); };
         const std::uint32_t tint = byte(colour[0]) | byte(colour[1]) << 8 | byte(colour[2]) << 16 | byte(strength * 0.5f) << 24;
         std::memcpy(&god_ray_push.b[3], &tint, sizeof tint);
         god_rays_now = true;
@@ -9810,6 +9851,25 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             std::cout << "GOD_RAYS drawn: sun " << sun.x << ", " << sun.y << ", " << sun.z << ", strength " << strength << ", map "
                       << god_ray_map.runs.size() << " draws, " << triangles << " triangles\n";
         }
+    }
+    // ==== ray traced shafts ==== the numbers all of them share (ray_shafts.frag Push, in the god rays' own); what glows and the lightning need neither
+    // sun nor lamps. The lamp rays' pipelines blur and blend (lamp_rays_now), by day with no lamp in their list.
+    void begin_traced_shafts(const FrameParams& p, const HostLighting& l, std::uint32_t tint) {
+        shafts_traced = true;
+        static constexpr float sun_steps[4] = {4.f, 6.f, 10.f, 16.f}, lamp_rays[4] = {1.f, 2.f, 4.f, 6.f}; // by Ray Quality
+        const auto q = static_cast<std::size_t>(std::clamp(ray_quality, 0, 3));
+        const bool hazy = l.fog > 0 || weather_now.amount > 0.f;
+        const float signs = (rays_wanted & 32u) && !ray_emitters.empty() && hazy && l.sky ? host_lamp_dusk(l) : 0.f;
+        const float flash = weather_now.flash > 0.02f ? std::min(weather_now.flash, 1.f) : 0.f;
+        const float rows[3][4] = {{p.camera_position.x, p.camera_position.y, p.camera_position.z, sun_steps[q]},
+                                  {0.f, ray_sun_softness * (1.f + 9.f * std::max(std::clamp(weather_now.overcast, 0.f, 1.f), ray_sky_cloudy())), signs, flash}, // (record_rays')
+                                  {0.f, 0.f, 0.f, lamp_rays[q]}};
+        std::memcpy(god_ray_push.rows, rows, sizeof rows);
+        std::memcpy(&god_ray_push.b[3], &tint, sizeof tint);
+        lamp_ray_data = {};
+        god_rays_now = lamp_rays_now = signs > 0.f || flash > 0.f;
+        static bool said = false;
+        if (!said) { said = true; std::cout << "GOD_RAYS traced: " << sun_steps[q] << " steps, " << lamp_rays[q] << " rays a lamp\n"; }
     }
     void make_god_ray_image() {
         if (god_ray_image) return;
@@ -9874,7 +9934,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         }
         std::vector<std::uint8_t> sets;
         if (map_residency_on) sets.assign(residency_frame.set_drawn.begin(), residency_frame.set_drawn.end());
-        if (!lamp_ray_map.valid || lamp_ray_map.geometry != map_geometry_generation || lamp_ray_map.sets != sets || lamp_ray_map.key != key) {
+        if (!shafts_traced && (!lamp_ray_map.valid || lamp_ray_map.geometry != map_geometry_generation || lamp_ray_map.sets != sets || lamp_ray_map.key != key)) {
             make_god_ray_image();
             god_ray_map.valid = false; // the image holds the lamps' depths now
             lamp_ray_map = {true, true, map_geometry_generation, sets, key, {}, {}};
@@ -10021,7 +10081,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // DEPTH_ATTACHMENT_OPTIMAL and goes back there after). colour_image is a colour attachment before and after.
     template <class Push>
     void record_half_post(VkCommandBuffer cb, const FrameParams& p, VkExtent2D internal, bool depth_read_only, VkPipeline pipeline, VkPipeline composite,
-                          Push push) {
+                          Push push, bool traced = false) { // traced: ==== ray traced shafts ==== the first stage by rays
         // clip -> world round the camera: the inverse of the view-projection with the camera's translation folded in
         double m[16], inv[16];
         {
@@ -10058,10 +10118,18 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             const VkRect2D scissor{{0, 0}, {size.width, size.height}};
             vkCmdSetViewport(cb, 0, 1, &viewport);
             vkCmdSetScissor(cb, 0, 1, &scissor);
-            vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, stage_pipeline);
-            vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, dof_layout, 0, 1, &dof_sets[set], 0, nullptr);
             push.b[2] = stage;
-            vkCmdPushConstants(cb, dof_layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof push, &push);
+            if (traced && stage == 0.f) { // ==== ray traced shafts ====
+                const VkDescriptorSet sets[] = {map_set, map_frame_set, ray_frames[frame].sets[0], dof_sets[set]};
+                const std::uint32_t frame_offset = static_cast<std::uint32_t>(frame * shadow_uniform_stride);
+                vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, ray_shaft_pipeline);
+                vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, ray_shaft_layout, 0, static_cast<std::uint32_t>(std::size(sets)), sets, 1, &frame_offset);
+                vkCmdPushConstants(cb, ray_shaft_layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof push, &push);
+            } else {
+                vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, stage_pipeline);
+                vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, dof_layout, 0, 1, &dof_sets[set], 0, nullptr);
+                vkCmdPushConstants(cb, dof_layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof push, &push);
+            }
             vkCmdDraw(cb, 3, 1, 0, 0);
             vkCmdEndRendering(cb);
         };
@@ -15038,7 +15106,6 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         fit_weather_frame(p, offscreen != nullptr); // ==== weather ====
         if (!unseen) update_probes(p.camera_position); // ==== baked reflections ==== (a picture's own camera moves no probes)
         const auto lamp_shadows = write_shadow_uniform(p, lamp_casters);
-        fit_god_ray_frame(p, offscreen != nullptr || offscreen_swapped); // ==== god rays ==== (after the frame's lamps are picked)
         if (!p.capture_only) select_map_variant(!p.show_map);
         if (capture && !capture->metering && !p.capture_only) wait_for_ray_set(!p.show_map); // ==== frame feature variants ==== this frame's map pipelines (==== render layers ==== the presented frame's)
         // The world's depth pre-pass (map_depth.frag, below). alpha_equal: ==== performance ==== (research/PERFORMANCE.md section 17) it writes
@@ -15057,6 +15124,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             std::memcpy(static_cast<std::uint8_t*>(shadow_uniform_mapped) + frame * shadow_uniform_stride + offsetof(ShadowUniform, host_rays), &rays_wanted, sizeof rays_wanted);
         };
         if (rays_wanted && !rays_drawn) without_rays();
+        fit_god_ray_frame(p, offscreen != nullptr || offscreen_swapped, rays_drawn); // ==== god rays ==== (after the frame's lamps are picked)
         const bool alpha_equal = depth_prepass_drawn && alpha_prepass_frame && map_alpha_split && world_culled &&
                                  map_dynamic_depth_pipeline(map_opaque_pipeline) && (!map_lean_pipeline || map_dynamic_depth_pipeline(map_lean_pipeline));
         // ==== squeeze ==== the pipeline each visible range of the opaque world draws with: 0 the lean one (==== performance ====, research/
@@ -15283,6 +15351,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 std::cout << "RAY_TRACING off: " << e.what() << '\n' << std::flush;
                 ray_failed = true, rays_drawn = false;
                 without_rays();
+                if (shafts_traced) god_rays_now = false; // (their shadow maps are back with the next frame)
                 set_host_ray_tracing_missing(ray_no_room);
             }
             checkpoint(32);
@@ -16224,7 +16293,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         if (ambient_occlusion) record_ambient_occlusion(cb, p, internal);
         if (god_rays_now)
             record_half_post(cb, p, internal, ambient_occlusion, lamp_rays_now ? lamp_ray_pipeline : god_ray_pipeline,
-                             lamp_rays_now ? lamp_ray_composite_pipeline : god_ray_composite_pipeline, god_ray_push);
+                             lamp_rays_now ? lamp_ray_composite_pipeline : god_ray_composite_pipeline, god_ray_push, shafts_traced);
         if (sun_rays) record_half_post(cb, p, internal, ambient_occlusion, rays_pipeline, rays_composite_pipeline, rays);
         if (depth_of_field) record_depth_of_field(cb, p, internal, ambient_occlusion); // (SKATE3_GPU_PASSES 16-17 with the AO)
         // The stencil-128 silhouettes (HOST: a colour mark in blur_images[1], free until the FE blur; bloom does not touch it) of the
