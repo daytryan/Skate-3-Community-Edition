@@ -36,6 +36,8 @@ void each_extra(Extras& x, F&& f) {
     f("ray_shadows", x.ray_shadows, 0.0, 1.0);
     f("ray_lamps", x.ray_lamps, 0.0, 1.0);
     f("ray_occlusion", x.ray_occlusion, 0.0, 1.0);
+    f("ray_reflections", x.ray_reflections, 0.0, 1.0);
+    f("ray_path", x.ray_path, 0.0, 1.0);
     f("dof", x.dof, 0.0, 1.0);
     f("dof_focus", x.dof_focus, 0.0, 1.0);
     f("dof_distance", x.dof_distance, 1.0, 200.0);

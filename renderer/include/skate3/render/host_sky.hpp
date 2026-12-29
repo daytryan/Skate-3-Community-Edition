@@ -149,7 +149,9 @@ struct HostLighting {
         bool shadows = false;   // the sun's shadows
         bool lamps = false;     // the street lamps' shadows
         bool occlusion = false; // corners and what stands close together darken
-        bool any() const { return shadows || lamps || occlusion; }
+        bool reflections = false; // glass, shiny walls and wet ground show what really stands before them
+        bool path = false;      // Path Tracing: all of the above, and the sky's light followed from surface to surface (with Dynamic Lighting)
+        bool any() const { return shadows || lamps || occlusion || reflections || path; }
         bool operator==(const Rays&) const = default;
     } rays;
 };

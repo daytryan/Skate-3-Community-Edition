@@ -308,7 +308,11 @@ layout(location = 0) out vec4 out_colour;
 // it 0..1, y the share of the street lamps' light that does, z how open it is; below 0: not traced (s3_read_rays).
 layout(constant_id = 13) const bool s3_rays = false;
 layout(set = 0, binding = 29) uniform texture2D host_ray_light;
+layout(set = 0, binding = 30) uniform texture2D host_ray_bounce;
+layout(set = 0, binding = 31) uniform texture2D host_ray_mirror;
+vec4 s3_ray_mirror = vec4(0.0); // what this surface reflects (display values), a 1: known here
 vec3 s3_ray = vec3(-1.0);
+vec4 s3_ray_bounce = vec4(0.0); // the light from everywhere but the sun and the lamps (Path Tracing), a 1: known here
 bool s3_ray_sun() { return s3_rays && s3_ray.x >= 0.0; }
 bool s3_ray_lamps() { return s3_rays && s3_ray.y >= 0.0; }
 float s3_ray_open() { return s3_ray.z >= 0.0 ? s3_ray.z : 1.0; }
@@ -317,11 +321,16 @@ float s3_ray_open() { return s3_ray.z >= 0.0 ? s3_ray.z : 1.0; }
 void s3_read_rays() {
     if (!s3_rays || s3_frame.host_rays.x == 0u || pc.camera_position.w != 0.0) return;
     const float here = 1.0 / gl_FragCoord.w;
+    if ((s3_frame.host_rays.x & 16u) != 0u) {
+        const vec4 mirror = texelFetch(sampler2D(host_ray_mirror, samplers[0]), ivec2(gl_FragCoord.xy), 0);
+        if (mirror.a > 0.0 && abs(mirror.a - here) <= 0.02 * here + 0.02) s3_ray_mirror = vec4(mirror.rgb, 1.0);
+    }
     const ivec2 beside[5] = ivec2[5](ivec2(0), ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
     for (int k = 0; k < 5; ++k) {
         const vec4 ray = texelFetch(sampler2D(host_ray_light, samplers[0]), ivec2(gl_FragCoord.xy) + beside[k], 0);
         if (abs(ray.w - here) > 0.02 * here + 0.02) continue;
         s3_ray = mix(vec3(-1.0), ray.xyz, notEqual(s3_frame.host_rays.xxx & uvec3(1u, 2u, 4u), uvec3(0u)));
+        if ((s3_frame.host_rays.x & 8u) != 0u) s3_ray_bounce = vec4(texelFetch(sampler2D(host_ray_bounce, samplers[0]), ivec2(gl_FragCoord.xy) + beside[k], 0).rgb, 1.0);
         return;
     }
 }
@@ -1811,6 +1820,7 @@ vec3 host_dynamic_light(vec3 n, vec3 p, float baked) {
         vec3 indirect = (sky + sky_fill) * occlusion;
         if (s3_rays) indirect *= s3_ray_open(); // ==== ray tracing ====
         host_weather_overcast(direct, indirect);
+        if (s3_rays && s3_ray_bounce.a > 0.0) indirect = s3_ray_bounce.rgb; // ==== ray tracing ====
         host_sun_share = dot(direct, vec3(0.2126, 0.7152, 0.0722)) / max(dot(direct + indirect, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
         return direct + indirect;
     }
@@ -1819,6 +1829,7 @@ vec3 host_dynamic_light(vec3 n, vec3 p, float baked) {
     vec3 indirect = ambient * (0.16 * occlusion);
     if (s3_rays) indirect *= s3_ray_open(); // ==== ray tracing ====
     host_weather_overcast(direct, indirect);
+    if (s3_rays && s3_ray_bounce.a > 0.0) indirect = s3_ray_bounce.rgb; // ==== ray tracing ====
     host_sun_share = dot(direct, vec3(0.2126, 0.7152, 0.0722)) / max(dot(direct + indirect, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
     return direct + indirect;
 }
@@ -1883,9 +1894,10 @@ vec3 host_probe_lit(vec3 hit, vec3 from_probe, float layer, float lod) {
     if (s3_on(OFF_DYNAMIC) && s3_frame.host_light.x != 0.0) {
         const float keep = host_sun_share; // (host_dynamic_light sets it for the pixel being drawn)
         const vec3 own_ray = s3_ray; // ==== ray tracing ==== (that pixel's, not the point's it reflects)
-        if (s3_rays) s3_ray = vec3(-1.0);
+        const vec4 own_bounce = s3_ray_bounce;
+        if (s3_rays) s3_ray = vec3(-1.0), s3_ray_bounce = vec4(0.0);
         light = host_dynamic_light(facing, hit, baked) / max(baked, 0.02);
-        if (s3_rays) s3_ray = own_ray;
+        if (s3_rays) s3_ray = own_ray, s3_ray_bounce = own_bounce;
         host_sun_share = keep;
     } else {
         const float occlusion = clamp(baked / 0.12, 0.15, 1.0);
@@ -1916,6 +1928,7 @@ float host_probe_reach(vec3 p) { return 1.0 - smoothstep(45.0, 70.0, distance(p,
 vec3 s3_probe_kept_r = vec3(0.0), s3_probe_kept_hit, s3_probe_kept_from;
 float s3_probe_kept_layer, s3_probe_kept_cover = -1.0;
 vec4 s3_host_cube(vec4 game, vec3 r, float live_weight) {
+    if (s3_rays && s3_ray_mirror.a > 0.0) return vec4(s3_ray_mirror.rgb, 1.0) * (s3_host_live_reflect ? live_weight : 1.0); // ==== ray tracing ====
     if (!s3_host_live_reflect && !s3_host_baked_reflect) return game;
     r = normalize(r);
     const bool probes = s3_on(OFF_PROBES) && s3_frame.host_probe_grid.w != 0.0;
@@ -3768,7 +3781,8 @@ void main() {
                         float found = 0.0;
                         vec3 seen = vec3(0.0);
                         // (==== reflection source ==== Game Cube Maps, host_weather_parts 65536: no screen trace, the sky alone)
-                        if (pc.camera_position.w == 0.0 && (s3_frame.host_weather_parts.x & 65536u) == 0u) {
+                        if (s3_rays && s3_ray_mirror.a > 0.0) seen = s3_ray_mirror.rgb, found = 1.0; // ==== ray tracing ====
+                        else if (pc.camera_position.w == 0.0 && (s3_frame.host_weather_parts.x & 65536u) == 0u) {
                             const bool water = puddle > 0.5;
                             seen = host_weather_ssr(world_position + wn * 0.02, r, water ? 0.0 : mix(0.03, 0.0, puddle), water ? 16 : 10, water ? 1.28 : 1.45, found);
                         }
