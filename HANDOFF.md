@@ -22,6 +22,16 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+PACK ITEMS' NORMAL MAPS: GONE CLOSE UP, BUMPS LIT AS DENTS, OWN LIGHT LEVEL (2026-12-29, branch `pbr-normals` on CE main 43e1782f, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-pbr-normals`, session "Cosmetics"; user: "if you get too close it smooths and its normal map strenth is way too
+  high and the lighting shading is off, work on that first"; NOT merged, waits for the user)
+- Only the host PBR branch of renderer/shaders/map.frag (pack items with their own mesh or roughness / metal maps); the game's own clothes do not
+  go through it. Causes, fix and how to check them: research/modding/CUSTOM_COSMETICS.md 1b "Shader".
+- Checked in hidden runs, 1080p and 4K: panels tilted by the map match panels really tilted (2 / 255; swapped before), grey trousers as bright as
+  the game's own (1 %; 16 % darker before), the Dr. Martens' stitching and creases show at 4K where they were gone.
+- NOT checked: skating, online, night, Skate 1 / 2 / It worlds. Open: the Skate 2 terrain code in the same file uses the same `pbr_t` / `pbr_b`
+  frame without `pbr_side`, so its bumps may be lit the wrong way round too: not looked at.
+
 THE DEBUG CAM WORKS WHILE YOU WATCH SOMEONE ONLINE (2026-12-29, branch `spectate-debug-cam` on CE main 4ec3f10b, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`,
   session "Online"; user: "make it so when your spectating someone or watching someone play in spot battle or other game modes allow the debug cam to work atm it still
   attached to the user", "merge it once the checks pass"; merged into CE main 2026-12-29)
