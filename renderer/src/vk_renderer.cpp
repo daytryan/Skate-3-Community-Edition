@@ -1037,7 +1037,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     double timing_previous_draw_ms{};
     // HOST diagnostic (SKATE3_GPU_PASSES=1, research/PERFORMANCE.md): a timestamp at every draw() checkpoint (0..31, ALL_COMMANDS);
     // GPU_PASSES prints, every 120 frames, the mean GPU milliseconds between each checkpoint and the previous one written.
-    static constexpr std::uint32_t pass_marks = 39; // (32 .. 38 ==== ray tracing ====: its structures, the rays, their blur, the paths, their smoothing, the reflections, what glows)
+    static constexpr std::uint32_t pass_marks = 40; // (32 .. 39 ==== ray tracing ====: its structures, the rays, their blur, the paths, their smoothing alone, the reflections, what glows, the glow's smoothing or both's)
     VkQueryPool passes_pool = VK_NULL_HANDLE;
     std::array<std::array<bool, pass_marks>, frames_in_flight> passes_written{};
     std::array<double, pass_marks> passes_ms{};
@@ -1086,10 +1086,10 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     }
     // ==== squeeze ==== (research/PERFORMANCE.md section 24; user 2026-12-21: "make all stuff you change togglable in so you can disable
     // them and measure difference instead of making like loads of build") that day's speed-ups, a bit each, all on.
-    // SKATE3_PERF_OFF=<hex>: these off for the run. SKATE3_PERF_SWEEP="name:off=<hex>;name:mask=<hex>;name:dir=<folder>;...": each try by
+    // SKATE3_PERF_OFF=<hex>: these off for the run. SKATE3_PERF_SWEEP="name:off=<hex>;name:mask=<hex>;name:dir=<folder>;name:rays=<folder>;...": each try by
     // turns inside one run, a window of plain frames before and after every one (SKATE3_PERF_WINDOW frames, 40), its cost against
     // them printed as PERF_SWEEP lines (with SKATE3_GPU_TIMING=1; each pass's too with SKATE3_GPU_PASSES=1). off: those bits off; mask:
-    // these map.frag blocks out as well (s3_frame_off); dir: the map's fragment shaders from <folder>/world.spv and character.spv
+    // these map.frag blocks out as well (s3_frame_off); rays: the ray tracing passes' from <folder>/ray_*.spv; dir: the map's fragment shaders from <folder>/world.spv and character.spv
     // (SKATE3_PERF_SHADERS=<folder>: the whole run's).
     enum PerfBit : std::uint32_t {
         perf_slim = 1,            // the slim world pipeline for plain materials (map.frag s3_slim)
@@ -1104,7 +1104,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         perf_lamp_paint = 0x200,  // painted lamps left out of the glow pass while they are off
         perf_glow_box = 0x400,    // the painted glow's passes only where it is on the screen
         perf_paced = 0x800,       // at most every 1 / 150 s, not every frame: the live reflection cube a face, the scene meter
-        perf_overlap = 0x2000     // the host builds the next frame while this one is drawn (FrameParams::inputs_taken)
+        perf_overlap = 0x2000,    // the host builds the next frame while this one is drawn (FrameParams::inputs_taken)
+        perf_ray_pair = 0x4000,   // ==== ray tracing ==== the paths' and the glowing things' light over the frames and smoothed in one go
+        perf_ray_plenty = 0x8000  // fewer paths and picks where the frames before have plenty (ray_emitters.glsl ray_seen)
     };
     static std::string perf_env(const char* name) {
         char* v = nullptr;
@@ -1153,6 +1155,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         std::string name;
         std::uint32_t off = 0, mask = 0;
         std::shared_ptr<const SweepWords> words;
+        std::string rays; // rays=<folder>: the ray tracing passes' shaders from <folder>/ray_*.spv, those that are there
         std::future<std::array<VkPipeline, set_pipelines>> pending;
         std::array<VkPipeline, set_pipelines> set{};
         std::array<std::uint32_t, 5> programs{}; // its per-program pipelines'
@@ -1193,6 +1196,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 if (s.starts_with("off=")) t.off = hex();
                 else if (s.starts_with("mask=")) t.mask = hex();
                 else if (s.starts_with("dir=")) t.words = read_sweep_words(value);
+                else if (s.starts_with("rays=")) t.rays = value;
             }
             out.push_back(std::move(t));
         }
@@ -4517,11 +4521,12 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
 
     VkPipeline make_shadow_fullscreen(std::span<const std::uint32_t> fs, VkPipelineLayout pipeline_layout, VkFormat format,
                                       bool additive = false, bool multiply = false, bool scale_up = false, bool alpha_blend = false,
-                                      std::span<const std::uint32_t> vs = shadow_quad_vert_spv, std::uint32_t targets = 1) { // (vs, targets: the lamp volume's, a layer an instance, its three parts)
+                                      std::span<const std::uint32_t> vs = shadow_quad_vert_spv, std::uint32_t targets = 1, // (vs, targets: the lamp volume's, a layer an instance, its three parts)
+                                      const VkSpecializationInfo* constants = nullptr) { // the fragment shader's
         const VkShaderModule v = module(vs), f = module(fs);
         VkPipelineShaderStageCreateInfo stages[2]{};
         stages[0] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_VERTEX_BIT, v, "main", nullptr};
-        stages[1] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_FRAGMENT_BIT, f, "main", nullptr};
+        stages[1] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_FRAGMENT_BIT, f, "main", constants};
         VkPipelineVertexInputStateCreateInfo input{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
         VkPipelineInputAssemblyStateCreateInfo assembly{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
         assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
@@ -8725,12 +8730,14 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         return ray_ready ? VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT : 0u;
     }
     struct RayStructure { VkAccelerationStructureKHR handle = VK_NULL_HANDLE; Buffer buffer; VkDeviceAddress address = 0; };
-    struct RayGeometry { VkDeviceAddress indices = 0, vertices = 0; std::uint32_t first = 0, pad = 0; }; // ray_scene.glsl's
-    static_assert(sizeof(RayGeometry) == 24);
-    struct RayPart { VkDeviceAddress indices = 0, vertices = 0; std::uint32_t first = 0, count = 0, vertex_count = 0; bool solid = true; };
+    struct RayGeometry { VkDeviceAddress indices = 0, vertices = 0, cuts = 0; std::uint32_t first = 0, pad = 0; }; // ray_scene.glsl's
+    static_assert(sizeof(RayGeometry) == 32);
+    struct RayCut { float uv[6]; std::uint32_t material = 0, pad = 0; }; // a cut-out triangle of the map, as the rays' alpha test reads it (ray_scene.glsl)
+    static_assert(sizeof(RayCut) == 32);
+    struct RayPart { VkDeviceAddress indices = 0, vertices = 0; std::uint32_t first = 0, count = 0, vertex_count = 0; bool solid = true; VkDeviceAddress cuts = 0; };
     struct RaySet { std::array<RayStructure, 2> structures; std::array<RayPart, 3> parts{}; }; // [0] its solid and its cut-out triangles, [1] its glass
     std::vector<RaySet> ray_sets; // by MapResidency set
-    Buffer ray_world_indices;
+    Buffer ray_world_indices, ray_world_cuts;
     std::uint64_t ray_world_generation = 0; // map_geometry_generation it was built from; 0 none
     Buffer ray_actor_indices;               // the stream's, from the model's first vertex
     std::vector<RayPart> ray_board_parts, ray_actor_parts;
@@ -8745,6 +8752,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     std::array<std::uint64_t, 2> ray_static_built{};
     Buffer ray_scratch;
     std::array<std::vector<RayStructure>, frames_in_flight> ray_retired; // outgrown: as `retired`
+    static constexpr std::size_t ray_sets_a_frame = 10;
     struct RayFrame {
         Buffer instances, table;
         void* instances_mapped = nullptr;
@@ -8752,21 +8760,25 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         Buffer glow;
         void* glow_mapped = nullptr;
         std::uint64_t glow_serial = 0; // ray_glow_serial its grid is
-        // the light, the blur across, the blur down, the paths, their smoothing from ray_images[3] and from [4]; Path Tracing's history and the smoothing from it, the glow's
-        std::array<VkDescriptorSet, 10> sets{};
+        // the light, the blur across, the blur down, the paths, their smoothing from ray_images[3] (and [12]) and from [4] (and [13]); Path Tracing's history (and the glow's) and the
+        // smoothing from it, the glow's alone
+        std::array<VkDescriptorSet, ray_sets_a_frame> sets{};
     };
     std::array<RayFrame, frames_in_flight> ray_frames;
     static constexpr std::uint32_t ray_table_size = 4096, ray_instances_size = 2048;
     VkDescriptorSetLayout ray_set_layout = VK_NULL_HANDLE;
     VkDescriptorPool ray_pool = VK_NULL_HANDLE;
     VkPipelineLayout ray_layout = VK_NULL_HANDLE;
-    VkPipeline ray_light_pipeline = VK_NULL_HANDLE, ray_blur_pipeline = VK_NULL_HANDLE, ray_last_pipeline = VK_NULL_HANDLE, ray_bounce_pipeline = VK_NULL_HANDLE, ray_smooth_pipeline = VK_NULL_HANDLE, ray_mirror_pipeline = VK_NULL_HANDLE,
-               ray_glow_pipeline = VK_NULL_HANDLE, ray_history_pipeline = VK_NULL_HANDLE;
+    struct RayPipelines { // (*_both: the paths' light and the glowing things' at once)
+        VkPipeline light = VK_NULL_HANDLE, blur = VK_NULL_HANDLE, last = VK_NULL_HANDLE, bounce = VK_NULL_HANDLE, smooth = VK_NULL_HANDLE, smooth_both = VK_NULL_HANDLE, mirror = VK_NULL_HANDLE, glow = VK_NULL_HANDLE,
+                   history = VK_NULL_HANDLE, history_both = VK_NULL_HANDLE;
+    };
+    std::vector<RayPipelines> ray_pipelines = std::vector<RayPipelines>(1 + sweep.size()); // the game's, then ==== squeeze ==== a sweep's tries' (`rays=`)
     // as traced, blurred across, the result (its w: the pixel's distance); Path Tracing's: two at half size, the result; the reflections; what glows;
-    // at half size, by turns this frame's and the last one's: the paths' history [8] [9], the glow's [10] [11] (ray_history.frag)
-    std::array<VkImage, 12> ray_images{};
-    std::array<VkDeviceMemory, 12> ray_memory{};
-    std::array<VkImageView, 12> ray_views{};
+    // at half size, by turns this frame's and the last one's: the paths' history [8] [9], the glow's [10] [11] (ray_history.frag); the glow's own [3] [4] beside the paths' [12] [13]
+    std::array<VkImage, 14> ray_images{};
+    std::array<VkDeviceMemory, 14> ray_memory{};
+    std::array<VkImageView, 14> ray_views{};
     std::vector<std::uint32_t> ray_actor_shape; // what ray_actors was last built from, and the frames fitted since
     std::uint32_t ray_actor_refits = 0;
     std::uint32_t ray_turn = 0;                        // the frames with rays so far: another direction for every path, and whose turn it is above
@@ -8775,8 +8787,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     int ray_quality = 1;                               // HostLighting::Rays::quality
     // Low, Medium, High (user 2026-12-29: "allow low med high for raycount ect"): the rays a pixel of the light (twice as many for the occlusion), the paths
     // a pixel and their bounces, the glowing things a pixel picks, the smoothing's steps (more paths need less of it: finer light)
-    struct RayQuality { std::uint32_t rays, paths, bounces, picks, steps; };
-    static constexpr RayQuality ray_qualities[4] = {{1, 1, 2, 1, 4}, {1, 2, 2, 2, 4}, {2, 4, 3, 4, 3}, {4, 8, 4, 4, 3}}; // (the last, Ultra: a rendered video's)
+    // `few`, `few_picks`: the paths and picks where the frames before have plenty of light for a pixel (ray_emitters.glsl RAY_PLENTY)
+    struct RayQuality { std::uint32_t rays, paths, bounces, picks, steps, few, few_picks; };
+    static constexpr RayQuality ray_qualities[4] = {{1, 1, 2, 1, 4, 1, 1}, {1, 2, 2, 2, 4, 1, 1}, {2, 4, 3, 4, 3, 2, 2}, {4, 8, 4, 4, 3, 8, 4}}; // (the last, Ultra: a rendered video's)
     static constexpr std::uint32_t ray_history_frames = 32; // (at most 63: ray_history.frag's six bits)
     bool ray_view_changed = false; // the map's sets name another view than ray_views[2]
     std::uint32_t rays_wanted = 0; // this frame's map.frag host_rays.x
@@ -8903,11 +8916,21 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         take(map_opaque_clusters, 0);
         take(map_blend_clusters, map_total_opaque_indices);
         std::vector<std::uint32_t> all;
+        std::vector<RayCut> cuts;
         ray_sets.resize(sorted.size());
         for (std::size_t s = 0; s < sorted.size(); ++s)
             for (std::size_t k = 0; k < 3; ++k) {
                 ray_sets[s].parts[k] = {0, 0, static_cast<std::uint32_t>(all.size()), static_cast<std::uint32_t>(sorted[s][k].size()), map_vertices.count, k != 1};
                 all.insert(all.end(), sorted[s][k].begin(), sorted[s][k].end());
+                if (k != 1) continue;
+                ray_sets[s].parts[k].cuts = cuts.size() * sizeof(RayCut); // (its address below)
+                for (std::size_t t = 0; t < sorted[s][k].size(); t += 3) {
+                    RayCut& c = cuts.emplace_back();
+                    for (std::size_t corner = 0; corner < 3; ++corner) {
+                        const assets::SkateVertex& v = vertex[sorted[s][k][t + corner]];
+                        c.uv[2 * corner] = v.uv[0], c.uv[2 * corner + 1] = v.uv[1], c.material = v.material;
+                    }
+                }
             }
         ray_world_generation = map_geometry_generation;
         ray_materials.assign(material, material + map_materials.count);
@@ -8927,7 +8950,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         }
         if (all.empty()) { ray_sets.clear(); return; }
         upload(ray_world_indices, all.data(), all.size() * 4, static_cast<std::uint32_t>(all.size()), VK_BUFFER_USAGE_INDEX_BUFFER_BIT | ray_input());
-        const VkDeviceAddress indices = address_of(ray_world_indices), vertices = address_of(map_vertices);
+        if (!cuts.empty()) upload(ray_world_cuts, cuts.data(), cuts.size() * sizeof(RayCut), static_cast<std::uint32_t>(cuts.size()), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | ray_input());
+        const VkDeviceAddress indices = address_of(ray_world_indices), vertices = address_of(map_vertices), cuts_at = cuts.empty() ? 0 : address_of(ray_world_cuts);
         constexpr auto flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR | VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_COMPACTION_BIT_KHR;
         constexpr auto type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
         struct Job { RayStructure* into; std::vector<VkAccelerationStructureGeometryKHR> geometries; std::vector<VkAccelerationStructureBuildRangeInfoKHR> ranges; };
@@ -8940,6 +8964,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             std::vector<std::uint32_t> counts;
             for (RayPart& part : ray_parts(ray_sets[s / 2], s % 2)) {
                 part.indices = indices, part.vertices = vertices;
+                if (!part.solid) part.cuts += cuts_at;
                 if (!part.count) continue;
                 parts.push_back(part);
                 counts.push_back(part.count / 3);
@@ -8992,12 +9017,13 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         });
         for (std::size_t j = 0; j < jobs.size(); ++j) destroy(*jobs[j].into), *jobs[j].into = small[j]; // (the device is idle)
         std::cout << "RAY_TRACING world: " << jobs.size() << " structures of " << ray_sets.size() << " sets, " << triangles << " triangles (" << cut << " cut out), " << (after >> 20) << " MB (" << (before >> 20) << " before compaction) + "
-                  << (all.size() * 4 >> 20) << " MB indices, " << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() << " ms\n";
+                  << (all.size() * 4 + cuts.size() * sizeof(RayCut) >> 20) << " MB indices and cut-outs, " << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() << " ms\n";
     }
     void release_ray_world() {
         for (RaySet& s : ray_sets) for (RayStructure& r : s.structures) destroy(r);
         ray_sets.clear();
         destroy(ray_world_indices);
+        destroy(ray_world_cuts);
         ray_world_generation = 0;
     }
     // ==== emissive lights ==== (ray_glow.frag; user 2026-12-29: "make sure the things that are designed to be emissive like the lights and christmas
@@ -9006,7 +9032,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // alike as one light, in the colour of the part of the texture they show. The fairy lights come from set_decoration_lights, the arrows from the
     // frame block. HOST display choices: ray_glow_gain, how bright a glowing surface is beside a sunlit floor's 0.45 (what the signs' program shows).
     static constexpr float ray_glow_gain = 1.6f, ray_glow_least = 900.f; // (1 / the light at which a glow is taken to end)
-    static constexpr int ray_glow_cells = 48, ray_glow_kept = 24;       // ray_glow.frag's
+    static constexpr int ray_glow_cells = 48, ray_glow_kept = 24;       // ray_emitters.glsl's
+    static constexpr std::size_t ray_glow_head = 24;                    // (words) before its lists; from the fifth on record_rays': ray_to_last, ray_known
     static constexpr float ray_glow_cell = 4.f;                          // m
     struct RayEmitter { float at[4]{}, facing[4]{}, colour[4]{}, uv[4]{}; };
     struct RayGlowPart { double area = 0.; int triangles = 0; double at[3]{}, facing[3]{}, uv[2]{}; float low[2]{1e9f, 1e9f}, high[2]{-1e9f, -1e9f}; };
@@ -9110,7 +9137,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         } else if (ray_glow_grid.size() > 2 && std::memcmp(ray_glow_grid.data(), corner, sizeof corner) == 0) return;
         ++ray_glow_serial;
         constexpr std::size_t cells = std::size_t{ray_glow_cells} * ray_glow_cells;
-        ray_glow_grid.assign(4 + cells * ray_glow_kept / 2, 0u);
+        ray_glow_grid.assign(ray_glow_head + cells * ray_glow_kept / 2, 0u);
         const float head[4] = {corner[0], corner[1], 1.f / ray_glow_cell, 0.f};
         std::memcpy(ray_glow_grid.data(), head, sizeof head);
         std::vector<std::array<std::pair<float, std::uint32_t>, ray_glow_kept>> best(cells);
@@ -9138,7 +9165,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 }
         }
         for (std::size_t c = 0; c < cells; ++c)
-            for (std::size_t k = 0; k < kept[c]; ++k) ray_glow_grid[4 + c * ray_glow_kept / 2 + k / 2] |= best[c][k].second << (16 * (k & 1));
+            for (std::size_t k = 0; k < kept[c]; ++k) ray_glow_grid[ray_glow_head + c * ray_glow_kept / 2 + k / 2] |= best[c][k].second << (16 * (k & 1));
     }
     // The stream's triangles (the board, the skater, other players) numbered from its own first vertex, which the draws do with a vertex offset.
     void build_ray_actor_indices() {
@@ -9192,9 +9219,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         for (std::size_t i = 0; i < ray_images.size(); ++i) destroy_image(ray_images[i], ray_memory[i], ray_views[i]);
     }
     void destroy_ray_pipelines() {
-        for (VkPipeline* p : {&ray_light_pipeline, &ray_blur_pipeline, &ray_last_pipeline, &ray_bounce_pipeline, &ray_smooth_pipeline, &ray_mirror_pipeline, &ray_glow_pipeline, &ray_history_pipeline}) {
-            if (*p) vkDestroyPipeline(device, *p, nullptr);
-            *p = VK_NULL_HANDLE;
+        for (RayPipelines& r : ray_pipelines) {
+            for (VkPipeline p : {r.light, r.blur, r.last, r.bounce, r.smooth, r.smooth_both, r.mirror, r.glow, r.history, r.history_both}) if (p) vkDestroyPipeline(device, p, nullptr);
+            r = {};
         }
         if (ray_layout) vkDestroyPipelineLayout(device, ray_layout, nullptr);
         ray_layout = VK_NULL_HANDLE;
@@ -9208,7 +9235,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     }
     // Their pipelines' layout holds the map's own set layout (its textures and materials): made again with it (destroy_ray_pipelines there).
     void ensure_ray_pipelines(bool path, bool mirror, bool glow) {
-        if (ray_light_pipeline && (ray_bounce_pipeline || !path) && (ray_mirror_pipeline || !mirror) && (ray_glow_pipeline || !glow)) return;
+        const RayPipelines& own = ray_pipelines[0];
+        if (own.light && (own.bounce || !path) && (own.mirror || !mirror) && (own.glow || !glow)) return;
         if (!ray_set_layout) {
             const VkDescriptorSetLayoutBinding bindings[] = {{0, VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
                                                              {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
@@ -9216,20 +9244,22 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                                                              {3, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
                                                              {4, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
                                                              {5, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
-                                                             {6, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr}};
+                                                             {6, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+                                                             {7, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+                                                             {8, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr}};
             VkDescriptorSetLayoutCreateInfo set_info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
             set_info.bindingCount = static_cast<std::uint32_t>(std::size(bindings));
             set_info.pBindings = bindings;
             check(vkCreateDescriptorSetLayout(device, &set_info, nullptr, &ray_set_layout), "vkCreateDescriptorSetLayout(rays)");
-            constexpr std::uint32_t sets = 10 * frames_in_flight;
-            const VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, sets}, {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 3 * sets}, {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 3 * sets}};
+            constexpr std::uint32_t sets = ray_sets_a_frame * frames_in_flight;
+            const VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, sets}, {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 5 * sets}, {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 3 * sets}};
             VkDescriptorPoolCreateInfo pool_info{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
             pool_info.maxSets = sets;
             pool_info.poolSizeCount = static_cast<std::uint32_t>(std::size(sizes));
             pool_info.pPoolSizes = sizes;
             check(vkCreateDescriptorPool(device, &pool_info, nullptr, &ray_pool), "vkCreateDescriptorPool(rays)");
             for (RayFrame& f : ray_frames) {
-                std::array<VkDescriptorSetLayout, 10> layouts;
+                std::array<VkDescriptorSetLayout, ray_sets_a_frame> layouts;
                 layouts.fill(ray_set_layout);
                 VkDescriptorSetAllocateInfo allocate{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
                 allocate.descriptorPool = ray_pool;
@@ -9252,16 +9282,43 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         struct Leave { std::remove_pointer_t<decltype(this)>* self; ~Leave() { self->shader_guard_leave(); } } leave{this};
         const auto began = std::chrono::steady_clock::now();
         set_up_driver(map_layout); // ==== driver race ====
-        if (!ray_light_pipeline) {
-            ray_blur_pipeline = make_shadow_fullscreen(ray_blur_frag_spv, ray_layout, VK_FORMAT_R8G8B8A8_UNORM);
-            ray_last_pipeline = make_shadow_fullscreen(ray_blur_frag_spv, ray_layout, VK_FORMAT_R16G16B16A16_SFLOAT);
-            ray_light_pipeline = make_shadow_fullscreen(ray_light_frag_spv, ray_layout, VK_FORMAT_R8G8B8A8_UNORM);
+        for (std::size_t k = 0; k < ray_pipelines.size(); ++k) {
+            RayPipelines& r = ray_pipelines[k];
+            const std::string folder = k ? sweep[k - 1].rays : std::string{};
+            if (k && folder.empty()) continue;
+            std::vector<std::uint32_t> words; // ==== squeeze ==== a try's own shader where it has one
+            const auto code = [&](const char* name, std::span<const std::uint32_t> game) -> std::span<const std::uint32_t> {
+                skate3::io::ifstream f(std::filesystem::path(folder) / name, std::ios::binary);
+                const std::string bytes = folder.empty() || !f ? std::string{} : std::string((std::istreambuf_iterator<char>(f)), {});
+                if (bytes.empty() || bytes.size() % 4) return game;
+                words.resize(bytes.size() / 4);
+                std::memcpy(words.data(), bytes.data(), bytes.size());
+                return words;
+            };
+            constexpr VkFormat half = VK_FORMAT_R16G16B16A16_SFLOAT, whole = VK_FORMAT_R32G32B32A32_SFLOAT, small = VK_FORMAT_R8G8B8A8_UNORM;
+            const VkSpecializationMapEntry entry{0, 0, sizeof(VkBool32)};
+            const VkBool32 yes = VK_TRUE;
+            const VkSpecializationInfo both{1, &entry, sizeof yes, &yes}; // ray_smooth.frag / ray_history.frag `pair`
+            const auto make = [&](std::span<const std::uint32_t> fs, VkFormat format, bool pair = false) {
+                return make_shadow_fullscreen(fs, ray_layout, format, false, false, false, false, shadow_quad_vert_spv, pair ? 2u : 1u, pair ? &both : nullptr);
+            };
+            if (!r.light) {
+                r.blur = make(code("ray_blur.spv", ray_blur_frag_spv), small);
+                r.last = make(code("ray_blur.spv", ray_blur_frag_spv), half);
+                r.light = make(code("ray_light.spv", ray_light_frag_spv), small);
+            }
+            if (mirror && !r.mirror) r.mirror = make(code("ray_mirror.spv", ray_mirror_frag_spv), half);
+            if ((path || glow) && !r.history) {
+                r.history = make(code("ray_history.spv", ray_history_frag_spv), whole);
+                r.smooth = make(code("ray_smooth.spv", ray_smooth_frag_spv), half);
+            }
+            if (path && glow && !r.history_both) {
+                r.history_both = make(code("ray_history.spv", ray_history_frag_spv), whole, true);
+                r.smooth_both = make(code("ray_smooth.spv", ray_smooth_frag_spv), half, true);
+            }
+            if (glow && !r.glow) r.glow = make(code("ray_glow.spv", ray_glow_frag_spv), half);
+            if (path && !r.bounce) r.bounce = make(code("ray_bounce.spv", ray_bounce_frag_spv), half);
         }
-        if (mirror && !ray_mirror_pipeline) ray_mirror_pipeline = make_shadow_fullscreen(ray_mirror_frag_spv, ray_layout, VK_FORMAT_R16G16B16A16_SFLOAT);
-        if ((path || glow) && !ray_history_pipeline) ray_history_pipeline = make_shadow_fullscreen(ray_history_frag_spv, ray_layout, VK_FORMAT_R32G32B32A32_SFLOAT);
-        if ((path || glow) && !ray_smooth_pipeline) ray_smooth_pipeline = make_shadow_fullscreen(ray_smooth_frag_spv, ray_layout, VK_FORMAT_R16G16B16A16_SFLOAT);
-        if (glow && !ray_glow_pipeline) ray_glow_pipeline = make_shadow_fullscreen(ray_glow_frag_spv, ray_layout, VK_FORMAT_R16G16B16A16_SFLOAT);
-        if (path && !ray_bounce_pipeline) ray_bounce_pipeline = make_shadow_fullscreen(ray_bounce_frag_spv, ray_layout, VK_FORMAT_R16G16B16A16_SFLOAT);
         std::cout << "RAY_TRACING shaders " << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() << " ms\n";
     }
     // A picture or a video's frame shows its rays from the first one: it waits for the set that reads them (once a mask, a few seconds), where play goes
@@ -9304,9 +9361,10 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             ensure_ray_pipelines(path, mirror, glow);
             if (glow) refresh_ray_emitters(p.camera_position);
             for (std::size_t i = 0; i < ray_images.size(); ++i) {
-                if (ray_views[i] || ((i == 3 || i == 4) && !path && !glow) || ((i == 5 || i == 8 || i == 9) && !path) || (i == 6 && !mirror) || ((i == 7 || i > 9) && !glow)) continue;
-                if (i > 7) ray_history_turn[i > 9] = 0;
-                make_image(i == 3 || i == 4 || i > 7 ? ray_half() : render_size, i > 7 ? VK_FORMAT_R32G32B32A32_SFLOAT : i > 1 ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                const bool history = i > 7 && i < 12;
+                if (ray_views[i] || ((i == 3 || i == 4) && !path && !glow) || ((i == 5 || i == 8 || i == 9) && !path) || (i == 6 && !mirror) || ((i == 7 || i == 10 || i == 11) && !glow) || (i > 11 && !(path && glow))) continue;
+                if (history) ray_history_turn[i > 9] = 0;
+                make_image(i == 3 || i == 4 || i > 7 ? ray_half() : render_size, history ? VK_FORMAT_R32G32B32A32_SFLOAT : i > 1 ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
                            VK_IMAGE_ASPECT_COLOR_BIT, ray_images[i], ray_memory[i], ray_views[i]);
                 ray_view_changed = true;
             }
@@ -9337,7 +9395,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             f.table = make_buffer(ray_table_size * sizeof(RayGeometry), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, host);
             check(vkMapMemory(device, f.instances.memory, 0, VK_WHOLE_SIZE, 0, &f.instances_mapped), "vkMapMemory(ray instances)");
             check(vkMapMemory(device, f.table.memory, 0, VK_WHOLE_SIZE, 0, &f.table_mapped), "vkMapMemory(ray geometries)");
-            f.glow = make_buffer((4 + std::size_t{ray_glow_cells} * ray_glow_cells * ray_glow_kept / 2) * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, host);
+            f.glow = make_buffer((ray_glow_head + std::size_t{ray_glow_cells} * ray_glow_cells * ray_glow_kept / 2) * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, host);
             check(vkMapMemory(device, f.glow.memory, 0, VK_WHOLE_SIZE, 0, &f.glow_mapped), "vkMapMemory(ray glow)");
         }
         ++ray_turn;
@@ -9352,7 +9410,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             i.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
             i.accelerationStructureReference = s.address;
             instances.push_back(i);
-            for (const RayPart& part : parts) if (part.count) table.push_back({part.indices, part.vertices, part.first, 0});
+            for (const RayPart& part : parts) if (part.count) table.push_back({part.indices, part.vertices, part.cuts, part.first, 0});
         };
         for (std::size_t s = 0; s < ray_sets.size(); ++s)
             if (!map_residency_on || !s || (s < residency_frame.set_drawn.size() && residency_frame.set_drawn[s])) {
@@ -9451,9 +9509,11 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                                      emitter_info{ray_emitter_buffer.buffer ? ray_emitter_buffer.buffer : f.table.buffer, 0, VK_WHOLE_SIZE}; // (none yet: nothing reads it)
         for (std::size_t s = 0; s < f.sets.size(); ++s) {
             const std::size_t mine = ray_turn & 1u, from = s == 7 ? 8 + mine : s == 9 ? 10 + mine : s > 5 ? 3 : s == 2 ? 1 : s < 4 ? 0 : s - 1; // (the light and the paths read none: any)
-            const std::size_t before = s == 6 ? 9 - mine : s == 8 ? 11 - mine : 0;
-            const VkDescriptorImageInfo history{park_point_sampler, ray_views[before] ? ray_views[before] : ray_views[0], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-            const VkDescriptorImageInfo source{park_point_sampler, ray_views[from] ? ray_views[from] : ray_views[0], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            const std::size_t before = s == 6 || s == 3 ? 9 - mine : s == 8 ? 11 - mine : 0;
+            // (the paths with the glow beside them: ray_images[12], [13] and its history)
+            const std::size_t beside = s == 7 ? 10 + mine : s == 5 ? 13 : 12;
+            const auto view = [&](std::size_t k) { return VkDescriptorImageInfo{park_point_sampler, ray_views[k] ? ray_views[k] : ray_views[0], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}; };
+            const VkDescriptorImageInfo history = view(before), source = view(from), source_glow = view(beside), history_glow = view(11 - mine);
             const VkWriteDescriptorSet writes[] = {
                 {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, &world, f.sets[s], 0, 0, 1, VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, nullptr, nullptr, nullptr},
                 {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.sets[s], 1, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &depth_info, nullptr, nullptr},
@@ -9461,7 +9521,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.sets[s], 3, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &source, nullptr, nullptr},
                 {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.sets[s], 4, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, nullptr, &emitter_info, nullptr},
                 {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.sets[s], 5, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, nullptr, &grid_info, nullptr},
-                {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.sets[s], 6, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &history, nullptr, nullptr}};
+                {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.sets[s], 6, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &history, nullptr, nullptr},
+                {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.sets[s], 7, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &source_glow, nullptr, nullptr},
+                {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.sets[s], 8, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &history_glow, nullptr, nullptr}};
             vkUpdateDescriptorSets(device, static_cast<std::uint32_t>(std::size(writes)), writes, 0, nullptr);
         }
         static bool said = false;
@@ -9499,18 +9561,23 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         image_barrier(cb, scene_depth, VK_IMAGE_ASPECT_DEPTH_BIT, tests | co, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
                       VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, fs, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL);
         const std::uint32_t frame_offset = static_cast<std::uint32_t>(frame * shadow_uniform_stride);
-        const auto draw = [&](std::size_t s, VkPipeline pipeline, std::size_t set, Extent size) {
-            image_barrier(cb, ray_images[s], VK_IMAGE_ASPECT_COLOR_BIT, fs, 0, VK_IMAGE_LAYOUT_UNDEFINED, co, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-            VkRenderingAttachmentInfo attachment{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
-            attachment.imageView = ray_views[s];
-            attachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-            attachment.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-            attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        const auto draw = [&](std::size_t s, VkPipeline pipeline, std::size_t set, Extent size, std::size_t second = 0) { // second: a target beside the first
+            const std::size_t into[2] = {s, second};
+            const std::uint32_t targets = second ? 2u : 1u;
+            VkRenderingAttachmentInfo attachments[2]{};
+            for (std::uint32_t k = 0; k < targets; ++k) {
+                image_barrier(cb, ray_images[into[k]], VK_IMAGE_ASPECT_COLOR_BIT, fs, 0, VK_IMAGE_LAYOUT_UNDEFINED, co, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+                attachments[k].sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+                attachments[k].imageView = ray_views[into[k]];
+                attachments[k].imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+                attachments[k].loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+                attachments[k].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+            }
             VkRenderingInfo info{VK_STRUCTURE_TYPE_RENDERING_INFO};
             info.renderArea = {{0, 0}, {size.width, size.height}};
             info.layerCount = 1;
-            info.colorAttachmentCount = 1;
-            info.pColorAttachments = &attachment;
+            info.colorAttachmentCount = targets;
+            info.pColorAttachments = attachments;
             vkCmdBeginRendering(cb, &info);
             const VkViewport viewport{0.f, 0.f, static_cast<float>(size.width), static_cast<float>(size.height), 0.f, 1.f};
             vkCmdSetViewport(cb, 0, 1, &viewport);
@@ -9521,58 +9588,84 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             vkCmdPushConstants(cb, ray_layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof push, &push);
             vkCmdDraw(cb, 3, 1, 0, 0);
             vkCmdEndRendering(cb);
-            image_barrier(cb, ray_images[s], VK_IMAGE_ASPECT_COLOR_BIT, co, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, fs,
-                          VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+            for (std::uint32_t k = 0; k < targets; ++k)
+                image_barrier(cb, ray_images[into[k]], VK_IMAGE_ASPECT_COLOR_BIT, co, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, fs,
+                              VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         };
+        const std::size_t tried = sweep_now >= 0 && ray_pipelines[static_cast<std::size_t>(sweep_now) + 1].light ? static_cast<std::size_t>(sweep_now) + 1 : 0; // ==== squeeze ====
+        const RayPipelines& pipe = ray_pipelines[tried];
         const Extent whole{internal.width, internal.height};
         const RayQuality& quality = ray_qualities[ray_quality];
         push.what[2] = quality.rays;
-        draw(0, ray_light_pipeline, 0, whole);
+        draw(0, pipe.light, 0, whole);
         mark(33u);
-        draw(1, ray_blur_pipeline, 1, whole);
+        draw(1, pipe.blur, 1, whole);
         push.what[1] = 1;
-        draw(2, ray_last_pipeline, 2, whole);
+        draw(2, pipe.last, 2, whole);
         mark(34u);
-        // What this frame traced at half the picture's size (ray_images[3]) with the frames before (`kind` 0 the paths, 1 the glow), made even, at the picture's size
-        push.what[1] = ray_turn;
-        const auto gather = [&](std::size_t kind, std::size_t into, std::uint32_t done) {
-            const std::size_t now = 8 + 2 * kind + (ray_turn & 1u), before = 8 + 2 * kind + (~ray_turn & 1u);
-            const bool known = ray_history_turn[kind] && ray_history_turn[kind] + 1 == ray_turn;
-            if (!known) image_barrier(cb, ray_images[before], VK_IMAGE_ASPECT_COLOR_BIT, fs, 0, VK_IMAGE_LAYOUT_UNDEFINED, fs, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-            const RayPush own = push;
-            for (int column = 0; column < 4; ++column)
-                for (int row = 0; row < 4; ++row) { // the last frame's view-projection x (this camera's place) x this frame's clip -> world round it
-                    double sum = 0.;
-                    for (int k = 0; k < 4; ++k) {
-                        double to = ray_last_view[static_cast<std::size_t>(4 * k + row)];
-                        if (k == 3) for (int axis = 0; axis < 3; ++axis) to += ray_last_view[static_cast<std::size_t>(4 * axis + row)] * (&p.camera_position.x)[axis];
-                        sum += to * inv[4 * column + k];
-                    }
-                    push.ivp[4 * column + row] = static_cast<float>(sum);
+        // the last frame's view-projection x (this camera's place) x this frame's clip -> world round it
+        float to_last[16];
+        for (int column = 0; column < 4; ++column)
+            for (int row = 0; row < 4; ++row) {
+                double sum = 0.;
+                for (int k = 0; k < 4; ++k) {
+                    double to = ray_last_view[static_cast<std::size_t>(4 * k + row)];
+                    if (k == 3) for (int axis = 0; axis < 3; ++axis) to += ray_last_view[static_cast<std::size_t>(4 * axis + row)] * (&p.camera_position.x)[axis];
+                    sum += to * inv[4 * column + k];
                 }
-            push.what[3] = known ? ray_history_frames : 0;
-            draw(now, ray_history_pipeline, 6 + 2 * kind, ray_half());
-            ray_history_turn[kind] = ray_turn;
+                to_last[4 * column + row] = static_cast<float>(sum);
+            }
+        const bool known[2] = {ray_history_turn[0] && ray_history_turn[0] + 1 == ray_turn, ray_history_turn[1] && ray_history_turn[1] + 1 == ray_turn}; // the paths' last frame, the glow's
+        if (what & 40u) { // ray_emitters.glsl ray_seen
+            const bool plenty = (perf & perf_ray_plenty) != 0u;
+            const float seen[4] = {known[0] && plenty ? 1.f : 0.f, known[1] && plenty ? 1.f : 0.f, 0.f, 0.f};
+            auto* const head = static_cast<float*>(ray_frames[frame].glow_mapped);
+            std::memcpy(head + 4, to_last, sizeof to_last);
+            std::memcpy(head + 20, seen, sizeof seen);
+        }
+        const std::size_t mine = ray_turn & 1u;
+        for (std::size_t kind = 0; kind < 2; ++kind)
+            if (!known[kind] && ray_images[9 + 2 * kind - mine])
+                image_barrier(cb, ray_images[9 + 2 * kind - mine], VK_IMAGE_ASPECT_COLOR_BIT, fs, 0, VK_IMAGE_LAYOUT_UNDEFINED, fs, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        // What this frame traced at half the picture's size (ray_images[3]) with the frames before (`kind` 0 the paths, 1 the glow, 2 both, the glow in [12]), made even, at the picture's size
+        push.what[1] = ray_turn;
+        const auto gather = [&](std::size_t kind, std::uint32_t done) {
+            const bool both = kind == 2;
+            const std::size_t first = both ? 0 : kind;
+            const RayPush own = push;
+            std::memcpy(push.ivp, to_last, sizeof to_last);
+            push.what[3] = known[first] ? ray_history_frames : 0;
+            push.what[2] = known[1] ? ray_history_frames : 0;
+            draw(8 + 2 * first + mine, both ? pipe.history_both : pipe.history, 6 + 2 * first, ray_half(), both ? 10 + mine : 0);
+            ray_history_turn[first] = ray_turn;
+            if (both) ray_history_turn[1] = ray_turn;
             push = own;
-            std::size_t set = 7 + 2 * kind;
-            for (std::uint32_t k = 0; k < quality.steps; ++k) { push.what[0] = 1u << k; draw(k % 2 ? 3 : 4, ray_smooth_pipeline, set, ray_half()); set = k % 2 ? 4 : 5; }
+            const VkPipeline smooth = both ? pipe.smooth_both : pipe.smooth;
+            std::size_t set = 7 + 2 * first;
+            for (std::uint32_t k = 0; k < quality.steps; ++k) {
+                push.what[0] = 1u << k;
+                draw(k % 2 ? 3 : 4, smooth, set, ray_half(), !both ? 0 : k % 2 ? 12 : 13);
+                set = k % 2 ? 4 : 5;
+            }
             push.what[0] = 0;
-            draw(into, ray_smooth_pipeline, set, whole);
+            draw(first ? 7 : 5, smooth, set, whole, both ? 7 : 0);
             push.what[0] = what;
             mark(done);
         };
+        const bool pair = (what & 40u) == 40u && pipe.history_both && (perf & perf_ray_pair);
         if (what & 8u) {
-            push.what[2] = quality.paths, push.what[3] = quality.bounces;
-            draw(3, ray_bounce_pipeline, 3, ray_half());
+            push.what[2] = quality.paths | quality.few << 16, push.what[3] = quality.bounces;
+            draw(3, pipe.bounce, 3, ray_half());
             mark(35u);
-            gather(0, 5, 36u);
+            if (!pair) gather(0, 36u);
         }
-        if (what & 16u) { draw(6, ray_mirror_pipeline, 3, whole); mark(37u); }
         if (what & 32u) {
-            push.what[2] = quality.picks;
-            draw(3, ray_glow_pipeline, 3, ray_half());
-            gather(1, 7, 38u);
+            push.what[2] = quality.picks | quality.few_picks << 16;
+            draw(pair ? 12 : 3, pipe.glow, 3, ray_half());
+            mark(38u);
+            gather(pair ? 2 : 1, 39u);
         }
+        if (what & 16u) { draw(6, pipe.mirror, 3, whole); mark(37u); }
         for (std::size_t k = 0; k < 16; ++k) ray_last_view[k] = p.view_projection[k];
         // the pass's own pictures (at 4x their many samples), kept by its first half and gone on with by the second
         ray_barrier(cb, tests | co, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, tests | co,

@@ -10,7 +10,21 @@ struct RayEmitter {
 layout(set = 2, binding = 4, std430) readonly buffer RayEmitters { RayEmitter ray_emitters[]; };
 const int GLOW_CELLS = 48, GLOW_KEPT = 24; // vk_renderer.cpp ray_glow_cells, ray_glow_kept
 // xy the low corner (x, z), z 1 / a cell's size; then per cell its strongest emitters, their number + 1, two a word, 0 where they end
-layout(set = 2, binding = 5, std430) readonly buffer RayGlowGrid { vec4 glow_grid; uint glow_cells[]; };
+// before them, for ray_seen: this frame's clip -> the last one's, x (1 / this frame's distance), and whether the last frame left the paths' (x) and the glow's (y) light
+layout(set = 2, binding = 5, std430) readonly buffer RayGlowGrid { vec4 glow_grid; mat4 ray_to_last; vec4 ray_known; uint glow_cells[]; };
+layout(set = 2, binding = 6) uniform sampler2D history; // ray_history.frag's last results
+layout(set = 2, binding = 8) uniform sampler2D history_glow;
+// How many frames' light the pixel at `clip` (its place in the picture, its depth) already has: where it has plenty, fewer new rays do
+uint ray_seen(vec3 clip, float distance, bool glow) {
+    if ((glow ? ray_known.y : ray_known.x) == 0.0) return 0u;
+    const vec4 h = ray_to_last * vec4(clip, 1.0);
+    if (h.w <= 0.0) return 0u;
+    const vec2 at = h.xy / h.w * 0.5 + 0.5;
+    if (any(lessThan(at, vec2(0.0))) || any(greaterThanEqual(at, vec2(1.0)))) return 0u;
+    const float then = h.w * distance, kept = glow ? textureLod(history_glow, at, 0.0).a : textureLod(history, at, 0.0).a;
+    return abs(kept - then) > 0.03 * then + 0.05 ? 0u : floatBitsToUint(kept) & 63u;
+}
+const uint RAY_PLENTY = 12u; // frames
 int glow_cell(vec3 p) { // the first word of the list at p, -1 outside the grid
     const ivec2 cell = ivec2(floor((p.xz - glow_grid.xy) * glow_grid.z));
     return all(greaterThanEqual(cell, ivec2(0))) && all(lessThan(cell, ivec2(GLOW_CELLS))) ? (cell.y * GLOW_CELLS + cell.x) * (GLOW_KEPT / 2) : -1;

@@ -6,22 +6,32 @@ layout(set = 0, binding = 1, std430) readonly buffer Materials { uvec4 materials
 layout(set = 0, binding = 2) uniform sampler samplers[4];
 layout(set = 2, binding = 0) uniform accelerationStructureEXT ray_world;
 layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer RayWords { uint w[]; };
-// one an instance's geometry (instanceCustomIndex + the geometry's index): where its indices and its vertices are (SkateVertex, 14 words)
-struct RayGeometry { uvec2 indices; uvec2 vertices; uint first_index; uint pad; };
+// a cut-out triangle of the map, its three texture coordinates and its material side by side (vk_renderer.cpp RayCut): one read where the indices and vertices take ten
+struct RayCut { vec4 uv01; vec2 uv2; uint material; uint pad; };
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer RayCuts { RayCut c[]; };
+// one an instance's geometry (instanceCustomIndex + the geometry's index): where its indices and its vertices are (SkateVertex, 14 words), and its RayCuts (0: none)
+struct RayGeometry { uvec2 indices; uvec2 vertices; uvec2 cuts; uint first_index; uint pad; };
 layout(set = 2, binding = 2, std430) readonly buffer RayGeometries { RayGeometry ray_geometry[]; };
 const uint RAY_STILL = 1u, RAY_MOVING = 2u, RAY_GLASS = 4u, RAY_ALL = 3u; // instance masks (glass stops no light: only the reflections look for it)
 
 // Whether a cut-out triangle is there where the ray meets it: its picture's alpha against the material's own cutoff.
 bool ray_solid(uint geometry, uint primitive, vec2 at, float lod) {
-    const RayGeometry g = ray_geometry[geometry];
-    RayWords indices = RayWords(g.indices), vertices = RayWords(g.vertices);
+    const vec3 weight = vec3(1.0 - at.x - at.y, at);
     vec2 uv = vec2(0.0);
     uint material = 0u;
-    const vec3 weight = vec3(1.0 - at.x - at.y, at);
-    for (uint k = 0u; k < 3u; ++k) {
-        const uint v = indices.w[g.first_index + 3u * primitive + k] * 14u;
-        uv += weight[k] * vec2(uintBitsToFloat(vertices.w[v + 6u]), uintBitsToFloat(vertices.w[v + 7u]));
-        material = vertices.w[v + 10u];
+    const uvec2 cuts = ray_geometry[geometry].cuts;
+    if ((cuts.x | cuts.y) != 0u) {
+        const RayCut c = RayCuts(cuts).c[primitive];
+        uv = weight.x * c.uv01.xy + weight.y * c.uv01.zw + weight.z * c.uv2;
+        material = c.material;
+    } else {
+        const RayGeometry g = ray_geometry[geometry];
+        RayWords indices = RayWords(g.indices), vertices = RayWords(g.vertices);
+        for (uint k = 0u; k < 3u; ++k) {
+            const uint v = indices.w[g.first_index + 3u * primitive + k] * 14u;
+            uv += weight[k] * vec2(uintBitsToFloat(vertices.w[v + 6u]), uintBitsToFloat(vertices.w[v + 7u]));
+            material = vertices.w[v + 10u];
+        }
     }
     const uvec4 m = materials[3u * material];
     return textureLod(sampler2D(textures[nonuniformEXT(m.x)], samplers[0]), uv, lod).a >= (m.z == 1u ? uintBitsToFloat(m.w) : 0.25);

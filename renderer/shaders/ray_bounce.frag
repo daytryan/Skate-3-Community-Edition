@@ -19,7 +19,7 @@ layout(push_constant) uniform Push {
     mat4 clip_to_world;
     vec4 camera;
     vec4 size;  // xy the picture in pixels
-    uvec4 what; // y the frame's number, z the paths a pixel, w the bounces
+    uvec4 what; // y the frame's number, z the paths a pixel (the upper half: where the frames before have plenty), w the bounces
 } pc;
 layout(location = 0) out vec4 result; // rgb the light, a the pixel's distance
 
@@ -113,7 +113,9 @@ void main() {
     if (dot(n, p) > 0.0) n = -n;
     const vec3 at = pc.camera.xyz + p + n * (0.004 + 0.0012 * distance);
     vec3 sum = vec3(0.0);
-    for (uint path = 0u; path < pc.what.z; ++path) {
+    uint paths = pc.what.z & 0xffffu;
+    if (paths > pc.what.z >> 16 && ray_seen(vec3((vec2(px) + 0.5) / pc.size.xy * 2.0 - 1.0, texelFetch(scene_depth, px, 0).r), distance, false) >= RAY_PLENTY) paths = pc.what.z >> 16;
+    for (uint path = 0u; path < paths; ++path) {
         vec3 from = at, facing = n, through = vec3(1.0);
         for (uint bounce = 0u; bounce < pc.what.w; ++bounce) {
             const vec3 direction = toward(facing, even(uvec2(gl_FragCoord.xy), path * 8u + bounce));
@@ -126,5 +128,5 @@ void main() {
             from = hit.place, facing = hit.normal;
         }
     }
-    result = vec4(sum / float(pc.what.z), distance);
+    result = vec4(sum / float(paths), distance);
 }

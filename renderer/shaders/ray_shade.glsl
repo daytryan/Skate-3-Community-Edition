@@ -60,8 +60,9 @@ struct RayHit { bool found, shiny; float distance; vec3 place, normal, colour; v
 // the light (map.frag s3_world_baseincandescent_defaultPS and its kin: bank words 1 and 32).
 // piece: ==== city layer ==== a built skate.Park piece's light scale in this world (map.frag city_piece), 1 for everything else.
 layout(set = 0, binding = 25, std430) readonly buffer RayWorldBank { uint ray_bank[]; }; // map.frag world_bank
-// The nearest surface along a ray. `spread`: how wide the ray grows a metre (which of the picture's mips it sees).
-RayHit ray_find(vec3 from, vec3 direction, float farthest, uint mask, float spread) {
+// The nearest surface along a ray. `spread`: how wide the ray grows a metre (which of the picture's mips it sees). `mirrors`: only one that reflects, 1: by its
+// material, 2: or that lies flat (wet ground); anything else is not found, before its picture is read.
+RayHit ray_find(vec3 from, vec3 direction, float farthest, uint mask, float spread, int mirrors) {
     RayHit hit;
     hit.found = false;
     rayQueryEXT q;
@@ -91,12 +92,13 @@ RayHit ray_find(vec3 from, vec3 direction, float farthest, uint mask, float spre
     const float area = max(length(across), 1e-9);
     hit.normal = across / area;
     if (dot(hit.normal, direction) > 0.0) hit.normal = -hit.normal;
+    hit.shiny = materials[3u * material + 2u].y != 0u;
+    if (mirrors != 0 && !hit.shiny && !(mirrors == 2 && hit.normal.y > 0.7)) { hit.found = false; return hit; }
     hit.place = from + direction * hit.distance + hit.normal * (0.004 + 0.001 * hit.distance);
     hit.lightmap_uv = weight.x * lm[0] + weight.y * lm[1] + weight.z * lm[2];
     const uvec4 m = materials[3u * material];
     hit.lightmap = m.y;
     hit.flags = materials[3u * material + 1u].w;
-    hit.shiny = materials[3u * material + 2u].y != 0u;
     hit.ramp = materials[3u * material + 2u].z;
     uint picture = m.x;
     // (a sign without its own program, a Skate 1 / 2 one in a build that lacks theirs, is drawn by its lightmap: no light of its own)
@@ -114,6 +116,7 @@ RayHit ray_find(vec3 from, vec3 direction, float farthest, uint mask, float spre
     hit.colour = ray_weathered(texel * texel, hit.place, hit.normal); // (the game's pictures are square roots of light)
     return hit;
 }
+RayHit ray_find(vec3 from, vec3 direction, float farthest, uint mask, float spread) { return ray_find(from, direction, farthest, mask, spread, 0); }
 // map.frag host_foreign_baked_scale (a Skate 1 / Skate 2 material's)
 float ray_foreign_scale(RayHit hit) { return (hit.ramp & 536870912u) != 0u ? 0.7 : 0.33; }
 // The baked lightmap there, as light; below 0: it has none, or another game's (which this does not decode).
