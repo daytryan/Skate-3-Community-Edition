@@ -29,6 +29,7 @@ RAY TRACING IN THE GRAPHICS OVERHAUL (2026-12-29, IN PROGRESS, branch `claude/ra
   Lights, Path Tracing; the replay's Graphics tab has them too. Grey with the reason on a card without ray tracing and in the Vulkan 1.2 mode.
 - Checked so far: a hidden run and the user's own run (University) with Sun Shadows, Lamp Shadows and Ambient Occlusion on; the user: "looks good".
 - User, playing it at night after rain: signs too bright in the puddles, reflections too strong; both changed, and the rays take the weather now (RAY_TRACING.md 4): not built or seen yet.
+- User, a San Vanelona tunnel by Path Tracing: "this is rlly bad looking allow low med high for raycount ect": Ray Quality and light gathered over the frames (RAY_TRACING.md 6), not built or seen yet.
 - NOT checked yet: everything else (reflections, emissive lights, path tracing in the game; validation; cost; Downtown; Skate 1 / 2 and custom maps; replays, videos, HDR, Party Play; the test suite).
 - State: committed on the branch, not merged, nothing pushed (user: no push without their word).
 

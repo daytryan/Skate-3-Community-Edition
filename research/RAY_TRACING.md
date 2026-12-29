@@ -95,3 +95,24 @@ The lightmap has the still world's sun shadows in it, so there Sun Shadows is th
 stands still. A custom map has no such lightmap and gets all of them.
 
 Test aid: `SKATE3_RAYS=272` (16 + 256) shows every surface as a reflection would, to compare with the picture itself.
+
+## 6. Ray Quality, and light gathered over the frames
+
+User, 2026-12-29, in a San Vanelona tunnel at night with Path Tracing: "yo this is rlly bad looking allow low med high for raycount ect". One path a pixel and no memory left dark blotches.
+
+- **Over the frames** (`ray_history.frag`, half size, 32-bit): this frame's paths are added to the last 32 frames', found again through the last frame's view-projection and kept where the
+  distance there fits. The count of frames sits in the lowest six bits of the distance. What moves, and what comes into view, begins anew and leans on the smoothing. Paths take other
+  directions every frame (`what.y`), so section 1's "nothing depends on the frame" holds for the sun, lamps and occlusion alone: two renders of one replay differ by less than the eye sees.
+- **Bounces aim at the lights** (`near_light`): each surface a path meets picks one of the lamps and glowing things round it by its share and sends one ray there. Before, a glowing thing
+  counted only when a path met it by chance, which made most of the blotches, and lamps shone through walls.
+- **Small glowing things are lamps**: under 1 m2 their light is up to 3 x what their picture shows (HOST; a screen cannot show how bright a tube is).
+- **Closed places**: the skater and props take the share of the sky's light the paths find round them (`s3_ray_share`, 0.1 .. 1); before, the skater stood pale in a black tunnel.
+- **Ray Quality** (row under Path Tracing, the replay's Graphics tab, `ray_quality`, Medium at the start; `ray_qualities`):
+
+  | | sun / lamp rays | occlusion rays | paths x bounces | glowing things | smoothing steps |
+  |---|---|---|---|---|---|
+  | Low | 1 | 2 | 1 x 2 | 1 | 4 |
+  | Medium | 2 | 4 | 2 x 2 | 2 | 4 |
+  | High | 4 | 8 | 4 x 3 | 4 | 3 (finer) |
+
+  Test aid: `SKATE3_RAY_QUALITY=0..2`.
