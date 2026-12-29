@@ -22,6 +22,15 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+SKATE 1'S LONG SLEEVES (2026-12-29, branch `claude/s1-shirt-collars-d63a3c`, a side session of "Core: S3CE"; user, with a picture: "fix these arms look ass
+  whats with the big bulge"; later a picture of Eric's shirt). research/CREATE_A_SKATER.md "Skate 1's long sleeves bulged at the forearm".
+- All 21 long-sleeve tops of Skate 1, the shop's 11 and its pros' 10, on a man and a woman: the sleeve is taken in to Skate 3's thinner forearm (`take_in_sleeves`) and bends as
+  Skate 3's long tee; on a pro's top only the sleeves change (`sleeves_as`). Every other Skate 1 top is the same to the byte. Eric's and Freeway's wide open cuffs are Skate 1's own.
+- Checked without the game: ctest `collar_fit` (three new numbers, all 21 fail with the old code), drawn in the game's own stances, skin through the cuffs, a review by a second reader (shop tops only).
+- NOT checked yet: the full build, the running game, `waist_fit`, the full test run. They wait in the shared queue for a free PC.
+- Open: the pros' tops keep a ledge round the waist on a heavy skater (it was there before). Eric's T-shirt through his shirt, and wearing it open: its own chat (`claude/eric-shirt-open-e8b406`).
+- State: committed on the branch, NOT pushed; the user said "push everything u havnt already", the hub pushes it once it has been seen in the game.
+
 THE PARK EDITOR ON EVERY MAP (2026-12-29, branch `claude/park-editor-anywhere-95b464`, worktree `.claude\worktrees\park-editor-anywhere-95b464`, side session of Core: S3CE;
   user: "make it so da park edita is the objekt droppa now in out of parks", 2026-12-29: "push"). research/CITY_PARK_EDITOR.md.
 - LB + B outside a park opens the whole skate.Park editor (catalogue, free camera, snapping, sizes, styles, colours, groups), not the props-only dropper. What is built is kept per
