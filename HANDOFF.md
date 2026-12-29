@@ -22,6 +22,11 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+CRACKLING SOUND WITH THE GAME IN FRONT (2026-12-29, branch `sound-crackle` on CE main 43e1782f, worktree `.CLAUDE WORKSPACES\skate3-ce-online-hardening`,
+  CE main session; user: "got a user whos audio is bugged asf", "It crackles", "Merge it"; merged into CE main 2026-12-29)
+- Once the sound has run dry, the game keeps 85 ms of it ready instead of 43 ms until it is closed. research/SOUND_PROGRESS.md, log 2026-12-29.
+- NOT checked: on the player's PC. Whether it is their cause is not known (their log's `ran dry K times` says it).
+
 PACK ITEMS' NORMAL MAPS: GONE CLOSE UP, BUMPS LIT AS DENTS, OWN LIGHT LEVEL (2026-12-29, branch `pbr-normals` on CE main 43e1782f, worktree
   `.CLAUDE WORKSPACES\skate3-ce-pbr-normals`, session "Cosmetics"; user: "if you get too close it smooths and its normal map strenth is way too
   high and the lighting shading is off, work on that first", "Merge it"; merged into CE main 2026-12-29)
