@@ -9114,7 +9114,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // on without them until it is ready.
     std::uint32_t ray_set_waited = 0;
     void wait_for_ray_set(bool loading) {
-        if (!rays_wanted || (map_drawn_off & ray_set_key) || ray_set_waited == frame_off || gave_up(frame_off, false)) return;
+        // (the nearest kept set may have rays and lack something else of the frame's, its lamps by night)
+        if (!rays_wanted || ((map_drawn_off & ray_set_key) && !map_variant_in_use_nearest) || ray_set_waited == frame_off || gave_up(frame_off, false)) return;
         ray_set_waited = frame_off;
         const auto its = [&](const MapPending& p) { return !p.base && !p.later && p.off == frame_off; };
         if (std::none_of(map_pending.begin(), map_pending.end(), its)) start_map_set(frame_off, false, programs_for(frame_off));
@@ -9308,6 +9309,14 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                       << " KB, scratch " << (ray_scratch.size >> 10) << " KB\n";
         }
     }
+    // 1 under a sky picture with no bright side to it, closed cloud (Overcast.exr 0.06, every other shipped sky over 0.3), 0 under one with a side the sun is on
+    static float ray_sky_cloudy() {
+        const HostLighting l = host_lighting();
+        if (!l.sky) return 0.f;
+        const auto level = [&](std::size_t k) { return 0.2126f * l.sh[k][0] + 0.7152f * l.sh[k][1] + 0.0722f * l.sh[k][2]; };
+        const float sideways = 0.488603f * std::hypot(level(2), level(3)) / std::max(0.282095f * level(0), 1e-6f);
+        return 1.f - std::clamp((sideways - 0.1f) / 0.2f, 0.f, 1.f);
+    }
     // Between the depth pre-pass and the world pass, outside both: the depth is read, then given back as an attachment.
     template <class Mark> void record_rays(VkCommandBuffer cb, const FrameParams& p, std::uint32_t what, VkExtent2D internal, const Mark& mark) {
         double m[16], inv[16];
@@ -9319,7 +9328,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         }
         RayPush push{};
         if (invert4(m, inv)) for (int i = 0; i < 16; ++i) push.ivp[i] = static_cast<float>(inv[i]);
-        push.camera[0] = p.camera_position.x, push.camera[1] = p.camera_position.y, push.camera[2] = p.camera_position.z, push.camera[3] = ray_sun_softness * (1.f + 5.f * std::clamp(weather_now.overcast, 0.f, 1.f)); // (==== weather ==== through clouds)
+        push.camera[0] = p.camera_position.x, push.camera[1] = p.camera_position.y, push.camera[2] = p.camera_position.z, push.camera[3] = ray_sun_softness * (1.f + 9.f * std::max(std::clamp(weather_now.overcast, 0.f, 1.f), ray_sky_cloudy())); // (==== weather ==== through clouds)
         push.size[0] = static_cast<float>(internal.width), push.size[1] = static_cast<float>(internal.height), push.size[2] = ray_open_reach, push.size[3] = p.exposure * p.world_exposure * p.user_exposure;
         push.what[0] = what;
         const VkImage scene_depth = msaa_image ? park_depth_image : depth_image;
