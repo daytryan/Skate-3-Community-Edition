@@ -418,6 +418,7 @@ void publish() {
     l.baked_reflections = g.baked_reflections && !g.live_reflections; // ==== reflection source ====
     l.fog = std::clamp(g.fog, 0, 3);
     l.light_bloom = std::clamp(g.light_bloom, 0.f, 2.f);
+    l.picture_bloom = std::clamp(g.picture_bloom, 0.f, 2.f); // ==== picture bloom ====
     l.fog_look.density = std::clamp(g.fog_look.density, 0.1f, 5.f);
     l.fog_look.start = std::clamp(g.fog_look.start, 0.f, 500.f);
     l.fog_look.brightness = std::clamp(g.fog_look.brightness, 0.f, 2.f);

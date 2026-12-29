@@ -36,6 +36,17 @@ ONLINE EDGES ON EVERY COMPETITION MAP, AND IN PARTY PLAY (2026-12-29, branch `cl
   `cross=`, the Spawn on Player line. NOT checked: a skater RIDING out over an edge in the game, playback of demos with an edge and of old PB demos, ctest,
   mods_check, V.0.5.4 and this version in one session (read in the code only), by hand. The jobs for these wait in the shared queue.
 
+BLOOM IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/overhaul-bloom-5d340b`, worktree `.claude\worktrees\overhaul-bloom-5d340b`, side session of Core: S3CE; user:
+  "also pls add a bloom effect to the graphics overhaul", then "push"). Design, the numbers and how they were found: research/OVERHAUL_BLOOM.md.
+- Game Settings > Mods > Graphics Overhaul > Bloom: Bloom (off by default) and Bloom Strength 1 to 10; the Replay Editor's Graphics tab has it too. Everything bright in the picture
+  glows softly; it takes the place of the game's own small bloom while it is on. Presets without the setting leave it as the player has it. The old "Light Bloom" row (the lamps'
+  halos) is called Light Halos now, same setting.
+- Pushed at the user's word BEFORE it was built with ray tracing's main in it and with the last strength. Built and run before that (ea9c76c1): University, DownTown, Industrial and the
+  Skate 1 and 2 maps with Bloom on, three of them with the Vulkan validation layers and no message; `mods_builtin` and `picture_bloom` passed.
+- NOT checked yet, queued on the branch: a build of this state; its tests, `replay_studio_tests` too; that the picture with Bloom off is the same as before; the new strength in the game
+  (tuned on saved pictures only); ray tracing with it; HDR, Classic Look, the Vulkan 1.2 mode, 4:3 and ultrawide; the cost at 2560 x 1440.
+- NOT checked and not queued: AMD and Intel cards, custom maps, Render Video, by hand.
+
 RAY TRACING IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/ray-tracing-7eb622`, worktree `.claude\worktrees\ray-tracing-7eb622`, side session of Core: S3CE; user: "i want
   you to work on ray tracing in the graphics overhaul", then path tracing, everything made to glow gives light, the weather, "allow low med high for raycount ect", "re work all the current
   presets ... make it a toggle in the presets", more presets; after playing it: "its good", "just push it to main"). Design, passes, numbers, test aids: research/RAY_TRACING.md.
