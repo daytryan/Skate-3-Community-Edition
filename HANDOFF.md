@@ -22,6 +22,14 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+A PICKED WHITE ON CLOTHES IS THE GAME'S OWN WHITE (2026-12-29, branch `true-white` from CE main ba3d31ef, worktree `.CLAUDE WORKSPACES\skate3-ce-online-hardening`,
+  the CE main session; user: "small bug, when adjusting colors bright white is actually not fully white")
+- The game tints its white clothes 2.5 (the clothes are painted grey); a picked colour stopped at 1, so `#FFFFFF` was seen at 63 % of that. Picked colours
+  on hats, tops, socks and pants with a colour mask now rise to 2.5 at full brightness; dark ones hardly change, bright ones saved before get brighter.
+  research/modding/CUSTOM_COSMETICS.md "White clothing is white"; code: `cac::clothing_tint`, assets/src/create_skater.cpp.
+- Checked: a picked white gives the same tint line as the game's white preset (`custom_cosmetics`, on the game's own data), and the related Edit Skater
+  and save tests. NOT checked: a picture in the game, the whole test run. skate 3 cpp has no colour sliders: nothing to fix there. Not merged.
+
 TEAM LOGOS WITHOUT THE BLACK BOX (2026-12-29, branch `team-logo-alpha` from CE main 906660bf, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`, session
   "Online", a side session of the CE main session; user: "teams logos arent transparent on team challenges, they are meant to be")
 - The red and the blue team's logo stood on a black box, squashed, on the results card and in the banners. The port loaded Edit Skater's thumbnail of the
