@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -24,6 +25,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace city_layer {
@@ -35,6 +37,7 @@ struct Built { std::uint64_t id = 0; sa::ParkRows placed{}; }; // a built prop's
 struct Layer { sa::SavedPark park; std::vector<Built> props; Streets streets; }; // props: one per park.objects, in its order
 
 inline constexpr std::uint32_t kMagic = 0x53334354u, kVersion = 1; // "S3CT"
+inline constexpr std::size_t kMost = 1000; // pieces, and props (the budget: 748 and 48)
 
 inline std::vector<std::uint8_t> encode(const Layer& layer) {
     std::vector<std::uint8_t> out;
@@ -74,13 +77,23 @@ inline Layer decode(std::span<const std::uint8_t> bytes) {
         s.deleted = take(1) != 0;
         take_rows(s.rows);
     }
-    const auto finite = [](const auto& values) { // the collision world takes no other numbers: the map would not load again
-        for (const float v : values) if (!std::isfinite(v)) throw std::runtime_error("city layer: a number in it is broken");
+    // It can come from anybody (a demo has one in it): no more than any budget lets a player build, and numbers the collision world takes
+    // (it takes no NaN or infinity: the map would not load again).
+    if (layer.park.terrain.size() > kMost || layer.park.objects.size() > kMost) throw std::runtime_error("city layer: more pieces than can be built");
+    const auto sound = [](const auto& values, float most = 1e5f) {
+        for (const float v : values) if (!(std::abs(v) <= most)) throw std::runtime_error("city layer: a number in it is broken");
     };
-    for (const auto& p : layer.park.terrain) { finite(p.position); finite(p.rotation); finite(p.tint); }
-    for (const auto& o : layer.park.objects) { finite(o.position); finite(o.rotation); }
-    for (const auto& p : layer.props) for (const auto& row : p.placed) finite(row);
-    for (const auto& [id, s] : layer.streets) for (const auto& row : s.rows) finite(row);
+    for (const auto& p : layer.park.terrain) { sound(p.position); sound(p.rotation, 1.1f); sound(p.tint); }
+    for (const auto& o : layer.park.objects) { sound(o.position); sound(o.rotation, 1.1f); }
+    for (const auto& p : layer.props) for (const auto& row : p.placed) sound(row);
+    for (const auto& [id, s] : layer.streets) for (const auto& row : s.rows) sound(row);
+    sound(layer.park.start_matrix);
+    const auto& doors = layer.park.teleporters; // u32 4, then per teleporter 12 floats and a byte for each end (park_session::teleport_slots)
+    for (std::size_t end = 0; end < 8 && doors.size() >= 4 + 49 * (end + 1); ++end) {
+        std::array<float, 12> rows{};
+        for (std::size_t k = 0; k < 12; ++k) { std::uint32_t v = 0; for (std::size_t b = 0; b < 4; ++b) v = v << 8 | doors[4 + 49 * end + 4 * k + b]; rows[k] = std::bit_cast<float>(v); }
+        sound(rows);
+    }
     return layer;
 }
 
@@ -89,6 +102,7 @@ inline std::filesystem::path path(const std::string& stem) { return folder / (st
 
 inline std::string written_stem;                   // the map `written` belongs to
 inline std::vector<std::uint8_t> written;          // what its file holds (no write when nothing changed)
+inline std::string problem;                        // for the player: his file could not be read (shown once, then cleared)
 inline std::set<std::string> untouchable;         // maps whose file is there but could not be read or set aside: nothing is written over it
 
 // nullopt: nothing built on this map yet. A broken file is set aside as <map>.city.bad; one that is locked just now or from a newer version
@@ -102,6 +116,11 @@ inline std::optional<Layer> load(const std::string& stem) {
     bool broken = false;
     try {
         skate3::io::ifstream in(file, std::ios::binary);
+        for (int waited = 0; !in.is_open() && waited < 20; ++waited) { // (a virus scanner or a sync program may hold it for a moment, as SKATER.P's)
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            in.clear();
+            in.open(file, std::ios::binary);
+        }
         if (!in) throw std::runtime_error("it cannot be opened");
         std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
         if (in.bad()) throw std::runtime_error("it cannot be read");
@@ -117,6 +136,8 @@ inline std::optional<Layer> load(const std::string& stem) {
         for (int n = 2; skate3::io::exists(bad, ec); ++n) { bad = file; bad += ".bad" + std::to_string(n); }
         if (broken) skate3::io::rename(file, bad, ec);
         if (!broken || ec) untouchable.insert(stem);
+        problem = untouchable.count(stem) ? "What you built on this map could not be read. The file is left as it is, and nothing you build here now is saved."
+                                          : "What you built on this map could not be read. The file is kept beside the new one, and you start without it.";
         std::cout << "CITY_LAYER " << file.string() << " unreadable (" << e.what() << "): " << (untouchable.count(stem) ? "left as it is, nothing built on this map is saved now" : "kept as " + bad.filename().string()) << '\n';
         return std::nullopt;
     }

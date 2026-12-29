@@ -706,7 +706,7 @@ inline const skate3::assets::SkateMap* append_item_vertices(skate3::viewer::Debu
 inline std::uint32_t ghost_vertex_first = 0, ghost_vertex_end = 0;
 inline std::vector<sa::ParkPiece> ghosts_drawn;
 inline bool ghosts_uploaded = false; // the last dynamic props upload came from append_geometry
-// HOST (frame rate, dmo-frame-drops 2026-11-17): each placed object's vertex range in the last upload, the technique it was drawn with,
+// HOST (frame rate, dmo-frame-drops 2026-11-17): each placed object's (and piece's) vertex range in the last upload, the technique it was drawn with,
 // and the viewer it went to. A park object whose DMO body moves (rocking under the skater, pushed, falling) is redrawn by rewriting
 // only its vertices (move_objects_in_place) instead of a full upload of the park and every prop.
 struct ObjectDrawn { std::uint32_t first{}, end{}; ItemTechnique technique{}; };
@@ -763,8 +763,12 @@ inline std::size_t append_geometry(skate3::viewer::DebugViewer& viewer, std::vec
     };
     const auto& shown = shown_instead ? *shown_instead : park;
     send_city_pieces(viewer, pieces_apart ? std::span<const sa::ParkPiece>(shown.pieces) : std::span<const sa::ParkPiece>{});
-    if (!pieces_apart) for (const auto& p : shown.pieces) if (!(is_hidden && is_hidden(p.serial))) add(p.id, p.rows, p.tint, technique(p.serial));
     objects_drawn.clear();
+    if (!pieces_apart) for (const auto& p : shown.pieces) if (!(is_hidden && is_hidden(p.serial))) {
+        const auto first = static_cast<std::uint32_t>(vertices.size());
+        add(p.id, p.rows, p.tint, technique(p.serial));
+        if (vertices.size() > first && !shown_instead) objects_drawn[p.serial] = {first, static_cast<std::uint32_t>(vertices.size()), technique(p.serial)};
+    }
     objects_drawn_viewer = &viewer;
     for (const auto& o : shown.objects) if (!(is_hidden && is_hidden(o.serial))) {
         const auto first = static_cast<std::uint32_t>(vertices.size());
@@ -823,6 +827,28 @@ inline bool move_objects_in_place(skate3::viewer::DebugViewer& viewer, std::span
         if (!append_item_vertices(viewer, vertices, o->id, o->rows, {1.f, 1.f, 1.f}, technique)) return false;
         if (vertices.size() != drawn->second.end - drawn->second.first) return false;
         if (!viewer.update_dynamic_prop_vertices(drawn->second.first, vertices)) return false;
+    }
+    return true;
+}
+// ==== city layer ==== HOST (frame rate): the cursor came onto an item or left it: normal and highlight are drawn alike (vk_renderer.cpp, the props'
+// ranges), the technique is in the vertex, so only those items' vertices are written again and not the several hundred objects of the
+// map. False: a full upload is needed (another technique, or as in move_objects_in_place).
+inline bool highlight_in_place(skate3::viewer::DebugViewer& viewer, const std::map<std::uint32_t, ItemTechnique>& were) {
+    if (!ghosts_uploaded || objects_drawn_viewer != &viewer) return false;
+    std::vector<sa::SkateVertex> vertices;
+    for (const auto* list : {&were, &std::as_const(item_techniques)}) for (const auto& entry : *list) {
+        const auto drawn = objects_drawn.find(entry.first);
+        if (drawn == objects_drawn.end()) return false;
+        const auto now = item_techniques.find(entry.first);
+        const auto technique = now == item_techniques.end() ? ItemTechnique::normal : now->second;
+        if (technique == drawn->second.technique) continue;
+        if (technique > ItemTechnique::highlight || drawn->second.technique > ItemTechnique::highlight) return false;
+        const auto* p = park.piece(entry.first);
+        const auto* o = park.object(entry.first);
+        vertices.clear();
+        if (!(p ? append_item_vertices(viewer, vertices, p->id, p->rows, p->tint, technique) : o ? append_item_vertices(viewer, vertices, o->id, o->rows, {1.f, 1.f, 1.f}, technique) : nullptr)) return false;
+        if (vertices.size() != drawn->second.end - drawn->second.first || !viewer.update_dynamic_prop_vertices(drawn->second.first, vertices)) return false;
+        drawn->second.technique = technique;
     }
     return true;
 }

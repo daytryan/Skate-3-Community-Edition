@@ -630,6 +630,9 @@ std::vector<Triangle> fuse_park_collision(std::span<const ParkFusePiece> pieces,
     std::vector<Vec3> pos;
     std::vector<Tri> tris;
     std::vector<Ground> ground(pieces.size());
+    std::array<float, 3> lo{}, hi{}; // own_ground: the piece's box in model space, over all its meshes (they follow each other with the same rows)
+    bool boxed = false;
+    std::uint32_t first_mesh = 0;
     for (std::uint32_t mesh_index = 0; mesh_index < pieces.size(); ++mesh_index) {
         const auto data = pieces[mesh_index].clustered_mesh;
         const auto& r = pieces[mesh_index].rows;
@@ -637,8 +640,7 @@ std::vector<Triangle> fuse_park_collision(std::span<const ParkFusePiece> pieces,
         const auto table = be32(data, 52), count = be32(data, 64);
         const float granularity = std::bit_cast<float>(be32(data, 56));
         const std::uint8_t group_width = data[62], surface_width = data[63];
-        std::array<float, 3> lo{}, hi{}; // the mesh's box in model space (own_ground)
-        bool boxed = false;
+        if (mesh_index != 0 && pieces[mesh_index - 1].rows != r) { boxed = false; first_mesh = mesh_index; }
         for (std::uint32_t c = 0; c < count; ++c) {
             const auto cl = be32(data, table + 4 * c);
             const auto cluster = data.subspan(cl);
@@ -683,7 +685,8 @@ std::vector<Triangle> fuse_park_collision(std::span<const ParkFusePiece> pieces,
             for (std::size_t i = 0; i < 3; ++i) for (const float s : {-1.f, 1.f}) if (s * r[i][1] < side * r[axis][1]) { axis = i; side = s; }
             const float reach = side < 0.f ? lo[axis] : hi[axis];
             const Vec3 up{-side * r[axis][0], -side * r[axis][1], -side * r[axis][2]};
-            ground[mesh_index] = {up, dot(up, {r[3][0] + r[axis][0] * reach, r[3][1] + r[axis][1] * reach, r[3][2] + r[axis][2] * reach}), true};
+            const Ground plane{up, dot(up, {r[3][0] + r[axis][0] * reach, r[3][1] + r[axis][1] * reach, r[3][2] + r[axis][2] * reach}), true};
+            for (auto k = first_mesh; k <= mesh_index; ++k) ground[k] = plane;
         }
     }
     return fuse_core(std::move(pos), std::move(tris), tol, stats, true, ground);

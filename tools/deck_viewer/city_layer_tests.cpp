@@ -63,6 +63,14 @@ int main() {
         expect(refused(bad), "a prop with a broken turn is refused");
         bad = layer; bad.streets.begin()->second.rows[3][0] = endless;
         expect(refused(bad), "a street object at no place is refused");
+        bad = layer; bad.park.terrain[0].rotation[1] = 1e30f;
+        expect(refused(bad), "a turn that is no turn is refused");
+        bad = layer; bad.park.terrain[0].position[0] = 1e7f;
+        expect(refused(bad), "a piece far off any map is refused");
+        bad = layer; bad.park.terrain.assign(city_layer::kMost + 1, layer.park.terrain[0]);
+        expect(refused(bad), "more pieces than can be built are refused");
+        bad = layer; bad.park.teleporters.assign(524, 0); bad.park.teleporters[4 + 98 + 49 + 36] = 0x7F; bad.park.teleporters[4 + 98 + 49 + 37] = 0xC0;
+        expect(refused(bad), "a teleporter that leads nowhere is refused");
         { std::ofstream f(city_layer::path("Town"), std::ios::binary | std::ios::trunc); f << "broken"; }
         expect(!city_layer::load("Town"), "a damaged file gives no layer");
         expect(std::filesystem::exists(folder / "Town.city.bad"), "the damaged file is kept aside");

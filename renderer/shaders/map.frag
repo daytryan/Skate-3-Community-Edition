@@ -2754,6 +2754,10 @@ void main() {
         vec3 direct = vec3(ndl > 0.0 ? 0.33 * ndl * host_world_shadow(world_position, hn) : 0.0), indirect = vec3(0.12);
         host_weather_overcast(direct, indirect);
         weather_light = direct.r + indirect.r;
+        // The cascades cap the light, as in the city's own programs (min(lightmap^2, s + 0.09)): the park program's 0.2 .. 1 on top of a white
+        // lightmap would darken the shade a second time.
+        if (s3_frame.flags.x != 0u) weather_light = min(weather_light, s3_environment_csm(world_position) + 0.09);
+        s3_host_dynamic_lighting = true;
         lightmap = vec3(sqrt(weather_light * city_piece));
         s3_host_pc.extra.z = floatBitsToUint(uintBitsToFloat(pc.extra.z) * weather_light * city_piece);
     }
@@ -3878,7 +3882,7 @@ void main() {
                                                            : (level < 0.0 ? vec3(1.0, 0.0, 0.0) : vec3(clamp(level * 2.0, 0.0, 1.0)));
             const float flash = s3_frame.host_weather.w;
             // the characters, props and the world's unlightmapped pieces (trees' own programs) take the overcast as a whole
-            const bool own_light = !world_receiver || (m.y == 0u && !host_dynamic && !host_emissive_material);
+            const bool own_light = !world_receiver || (m.y == 0u && !host_dynamic && !host_emissive_material && city_piece == 0.0); // (==== city layer ==== has it in its light)
             const float character_light = own_light ? mix(1.0, s3_frame.host_weather_light.z, s3_frame.host_weather.y) : 1.0;
             if (flash > 0.0 || character_light != 1.0) {
                 const float facing = 0.3 + 0.7 * max(dot(wn, s3_frame.host_weather_flash.xyz), 0.0);
