@@ -22,6 +22,13 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+THE CHALLENGE MAPS SHOW EACH PLACE'S OWN MAP (2026-12-29, GitHub PR 21 by daytryan, branch `old-maps`, merged by the CE main session;
+  user: "get the prs from github got some new stuff"; merged into CE main 2026-12-29)
+- The Challenge Map, the Online Challenge Map and Party Play's show the map of the picked row's world: Skate 1, Skate 2 and its DLC, the Skate 3 DLC,
+  skate.School, a park's screenshot, Skate It (put together from its Quickplay menu). Read from the player's own data; without it the city map, as before.
+- `MissionHost::map_view`, `ChallengeMapModel::MapView`, `tools/deck_viewer/old_city_maps.hpp`. Tests: `old_city_maps`, `challenge_map_panel`, `online_places`.
+- Read whole before the merge. NOT checked: in the game by us; online with other players.
+
 CRACKLING SOUND WITH THE GAME IN FRONT (2026-12-29, branch `sound-crackle` on CE main 43e1782f, worktree `.CLAUDE WORKSPACES\skate3-ce-online-hardening`,
   CE main session; user: "got a user whos audio is bugged asf", "It crackles", "Merge it"; merged into CE main 2026-12-29)
 - Once the sound has run dry, the game keeps 85 ms of it ready instead of 43 ms until it is closed. research/SOUND_PROGRESS.md, log 2026-12-29.
