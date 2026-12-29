@@ -31,8 +31,8 @@ TEAM LOGOS WITHOUT THE BLACK BOX (2026-12-29, branch `team-logo-alpha` from CE m
   (skate3_startup_viewer) had the same mistake: fixed, it reads all 42 (its logo picker not looked at). Start-up costs the same: 1.9 ms to open the archive.
 - Checked: full build; ctest 308 of 308. New test in skate3_hud_colour_check: fails on the old loader, passes now. All 16 logos on the results card and a turn's
   banner of each team, drawn by the real Vulkan renderer in software (SwiftShader), no validation message.
-- NOT checked: a team challenge in the game itself (the user was playing). skate 3 cpp's main loads the same thumbnails: not changed there.
-- State: committed on `team-logo-alpha`, not merged, not pushed.
+- NOT checked: a team challenge in the game itself (the user was playing).
+- State: merged into CE main on "CE and cpp", not pushed. skate 3 cpp's career loads the same thumbnails: the same fix goes there next (branch `team-logo-alpha`).
 
 PLAYTEST 951463 (2026-12-28, CE main b8a11eb8; user: "make sure everything is main, and all upstream is pulled once online is done were gonna make a playtest").
   Replaces 373976, which is release V.0.5.3.
