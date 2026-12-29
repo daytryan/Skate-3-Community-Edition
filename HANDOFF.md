@@ -22,6 +22,27 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+QUICK EXPORT: EVERY FRAME RATE, AND A NAME FOR THE VIDEO (2026-12-29, branch `quick-export-names` on CE main 5514beb5, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, session "bug shi"; user: "allow to quick export to rename it, and also allow quick export to be all
+  the fps values not just 30 60")
+- Regular replay editor: Quick Export's rows are Export, Frame Rate (24, 30, 60, 120, 144, 240: left / right in place), Quality and Cancel; the last
+  choice stays while the game runs. Advanced Editor: a button for each of the six. One list for both and for Render Video (`render_rates`,
+  replay/demo render_settings.hpp), so Render Video has 24 now.
+- A finished video opens the game's naming box, "Name Video", on the file's name, in both editors (the Advanced Editor has no text field: the regular
+  editor under it draws the box, `EditorScreen::name_video`). A / Enter renames the file, B / Esc keeps the name; "Video saved" comes after it.
+- `History::rename_clip` names demos and videos: the same rules, the file's own ending (typed or not), never over another file.
+- Fixed with it: the game's lines for the player (a replay's sound is ready) were taken by the regular editor hidden under the Advanced Editor and never
+  shown; that editor shows them now.
+- A size and rate H.264 cannot hold (above about 2560x1440 at 144 or 1920x1080 at 240) becomes H.265, as Render Video's: docs/DEMOS.md "Encoders".
+- Checked, on CE main ba3d31ef: full build without a warning, ctest 308 of 308, none skipped. New tests: the popup's rows and every rate, naming (kept,
+  refused, under the Advanced Editor), the files' names (replay/tests); the popup and the box on the game's own movie (mods_check). In the game, hidden,
+  2560x1440, one ride of 5.9 s: 60 fps (name kept with Esc), 144 fps (typed, Enter) and, from the Advanced Editor, 240 fps (typed, A): the files have that
+  rate, the ride's length and its sound, and no frame repeats another. The 240 fps one is H.265.
+- NOT checked: a real pad and window, 4K, a PC without an H.265 encoder (it says which rates work), a hand-typed name in another alphabet.
+- Main moved on after that (the controller hotkeys, the white on clothes, the launcher's Reel: 5514beb5). Only HANDOFF.md and docs/DEMOS.md in
+  common; the joined code is not built.
+- State: merged into CE main (user: "Merge it"), not pushed. Community Edition only (skate 3 cpp has no Quick Export).
+
 THE LAUNCHER'S REEL SHOWS YOUR VIDEOS, AND EXPORTS THEM (2026-12-29, branch `reel-videos` from CE main 906660bf, worktree `.CLAUDE WORKSPACES\skate3-ce-reel-videos`, a side
   session of the CE main session; user: "under reels in the launcher show the videos you have exported allow you to export from the launcher, show thumbnails of the videos and
   put videos next to pbs for the filters")

@@ -446,7 +446,7 @@ Whichever way a clip is verified, everything a tick reads that is not recorded m
   writes; the paced track is the ramp with no frame lost or repeated, exactly as long as asked; then back on the device.
   NOT checked by ear: the test runs never play sound, so the wrapped device path in a real game is for the user to hear.
 - The export settings: a "Render Video" screen on the game's own Game Settings movie (`replay/demo` `render_settings.hpp`:
-  Resolution 1280x720 / 1920x1080 / 2560x1440 / 3840x2160, Frame Rate 30 / 60 / 120 / 144 / 240, Quality slider 10..100,
+  Resolution 1280x720 / 1920x1080 / 2560x1440 / 3840x2160, Frame Rate 24 / 30 / 60 / 120 / 144 / 240, Quality slider 10..100,
   Show (until 2026-12-26 HUD On / Off), Sound, File Name, a label saying where videos go, Render). Two new kinds of settings row (`HostSettingRow`):
   `activate` (an `option` that acts on A) and `typed` (a `selector` whose A opens the text entry popup over the list, the
   one text-entry framework; `OptionsScreen::text_popup`, `PauseMenuHost::settings_entry_`). A typed name keeps letters,

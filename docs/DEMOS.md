@@ -152,9 +152,12 @@ Render Video has its own choice (Show, below).
 
 Every Replay Editor's menu also has **Quick Export** (under **Export...** when there is more to export to): the clip between the two heads, played once inside the game and written
 into `videos\` as an .mp4, as you see it when you play it (your cameras, speeds, shake and effects; the HUD and the controller
-as their switches say; no menus), with the ride's sound. Pick 30 or 60 frames a second (and Normal or High quality); the screen
-shows how far it is, **B** / **Esc** cancels, and at the end it says the file's name. Slow motion is real extra frames. A
-replay loaded from a file may still be making its sound: the editor says so, and picking again exports without it.
+as their switches say; no menus), with the ride's sound. Left and right change **Frame Rate** (24, 30, 60, 120, 144 or 240 frames a
+second) and **Quality** (Normal or High); **Export** starts it. The screen shows how far it is, and **B** / **Esc** cancels. At the
+end **Name Video** opens on the file's name (the date and time): type your own and press **Enter** or **A**, or keep it with
+**Esc** or **B**; then the editor says where the video is. The Advanced Editor's Quick Export (**Ctrl+E**) has the same rates and
+asks for a name too. Slow motion is real extra frames. A replay loaded from a file may still be making its sound: the editor says
+so, and picking again exports without it.
 
 Every Replay Editor's menu also has **Controller: Off / Xbox / PlayStation**, the controller cam: a
 controller in the bottom right corner showing what was pressed at the moment on screen (buttons and bumpers light up,
