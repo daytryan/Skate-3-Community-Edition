@@ -143,7 +143,25 @@ struct HostLighting {
         // change of the weather, its intensity or its wetness is there at once (WeatherSystem::update), as at a new scene
         bool fade = true;
     } weather;
+    // ==== ray tracing ==== (the Graphics Overhaul's Ray Tracing page; research/RAY_TRACING.md, vk_renderer.cpp "ray tracing") each off by
+    // default; on a card or driver without it (host_ray_tracing_missing) none does anything.
+    struct Rays {
+        bool shadows = false;   // the sun's shadows
+        bool lamps = false;     // the street lamps' shadows
+        bool occlusion = false; // corners and what stands close together darken
+        bool reflections = false; // glass, shiny walls and wet ground show what really stands before them
+        bool glow = false;      // Emissive Lights: signs, neon, Christmas lights and the arrows light what stands round them
+        bool path = false;      // Path Tracing: all of the above, and the sky's light followed from surface to surface (with Dynamic Lighting)
+        int quality = 1;        // 0 low, 1 medium, 2 high: how many rays a pixel (vk_renderer.cpp ray_qualities)
+        bool any() const { return shadows || lamps || occlusion || reflections || glow || path; }
+        bool operator==(const Rays&) const = default;
+    } rays;
 };
+// ==== ray tracing ==== why this PC has none: "" when it has. Set once, by the renderer when it makes its device.
+inline std::mutex& host_ray_tracing_mutex() { static std::mutex m; return m; }
+inline std::string& host_ray_tracing_missing_storage() { static std::string s; return s; }
+inline std::string host_ray_tracing_missing() { std::scoped_lock lock(host_ray_tracing_mutex()); return host_ray_tracing_missing_storage(); }
+inline void set_host_ray_tracing_missing(std::string why) { std::scoped_lock lock(host_ray_tracing_mutex()); host_ray_tracing_missing_storage() = std::move(why); }
 // Street Lamps' Auto: how far a custom sky has turned the day into night, 0 (day) .. 1 (night). The light level is the sky's over the
 // retail day's (map.frag host_sky_level); each Sky Brightness step down halves it, so -2 is a grey day, -3 dusk and -4 night. The
 // lamps come on below 0.2 (a fifth under -2, so a day picture a little dark in itself is still day there) and are fully lit from 0.08
