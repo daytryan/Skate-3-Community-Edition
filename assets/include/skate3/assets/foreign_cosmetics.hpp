@@ -225,6 +225,10 @@ std::size_t drop_hidden_layers(CasPartGeometry& top, float hidden = 0.85f);
 // in full within 10 cm of it, fading to none at `reach`. Returns the vertices moved more than 1 mm, the largest and average move.
 struct GarmentRetarget { std::size_t moved = 0; float largest = 0.f, average = 0.f; };
 GarmentRetarget retarget_garment(CasPartGeometry& garment, const CasPartGeometry& from, const CasPartGeometry& to, float match = 0.06f, float reach = 0.25f);
+// ==== sleeves ==== (user 2026-12-29: "fix these arms look ass whats with the big bulge") Skate 1's forearm is 5 to 6 mm thicker than Skate 3's:
+// a Skate 1 sleeve stood twice as far off Skate 3's and ballooned over its cuff. The sleeves of `top` moved as retarget_garment moves them from
+// `made_on` to `worn_on` (each game's arms from the shoulder down), from halfway down the upper arm to the cuff, in full from the elbow on. Returns the points moved.
+std::size_t take_in_sleeves(CasPartGeometry& top, const CasPartGeometry& made_on, const CasPartGeometry& worn_on);
 // ==== marquee items ==== a marquee hat or cut made over its own character's head (every pro has his own) put on Skate 3's head `to`
 // (user 2026-12-02: "stuff doesn't fit especially like hats": the skater's forehead came through the front of some caps, other caps'
 // crowns sat inside his head under the hat hair). As fit_skate1_headwear, the whole part moves as one (moved point by point, by the

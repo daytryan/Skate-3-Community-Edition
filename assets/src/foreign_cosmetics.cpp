@@ -2029,6 +2029,45 @@ GarmentRetarget retarget_garment(CasPartGeometry& garment, const CasPartGeometry
     return out;
 }
 
+// ==== sleeves ====
+std::size_t take_in_sleeves(CasPartGeometry& top, const CasPartGeometry& made_on, const CasPartGeometry& worn_on) {
+    if (!top.model.skin || !made_on.model.skin || top.model.skin->joints.size() != top.model.vertices.size()) return 0;
+    const auto joint = [&](std::string_view name) { // its place in the bind pose (column-major, a rigid move)
+        const auto& s = *made_on.model.skin;
+        for (std::size_t j = 0; j < s.joint_names.size() && j < s.inverse_bind.size(); ++j)
+            if (lower(s.joint_names[j]) == name) {
+                const auto& b = s.inverse_bind[j];
+                return std::optional(V3{-(b[0] * b[12] + b[1] * b[13] + b[2] * b[14]), -(b[4] * b[12] + b[5] * b[13] + b[6] * b[14]), -(b[8] * b[12] + b[9] * b[13] + b[10] * b[14])});
+            }
+        return std::optional<V3>();
+    };
+    const std::array<std::optional<V3>, 2> shoulder{joint("leftarm"), joint("rightarm")}, elbow{joint("leftforearm"), joint("rightforearm")}, wrist{joint("lefthand"), joint("righthand")};
+    for (const auto* of : {&shoulder, &elbow, &wrist})
+        if (!(*of)[0] || !(*of)[1]) return 0;
+    auto moved = top;
+    retarget_garment(moved, made_on, worn_on);
+    const auto& skin = *top.model.skin;
+    std::vector<char> arm(skin.joint_names.size());
+    for (std::size_t j = 0; j < arm.size(); ++j) arm[j] = (has(skin.joint_names[j], "arm") || has(skin.joint_names[j], "hand")) && !has(skin.joint_names[j], "shoulder");
+    std::size_t count = 0;
+    for (std::size_t v = 0; v < top.model.vertices.size(); ++v) {
+        auto& at = top.model.vertices[v].position;
+        const std::size_t side = (at[0] > 0.f) == ((*elbow[0])[0] > 0.f) ? 0 : 1;
+        const auto way = [&](const V3& from, const V3& to) { return dot(sub(V3{at[0], at[1], at[2]}, from), sub(to, from)) / dot(sub(to, from), sub(to, from)); };
+        const auto smooth = [](float x) { x = std::clamp(x, 0.f, 1.f); return x * x * (3.f - 2.f * x); };
+        // (the cuff stays where it is: the games' wrists are as thick as each other)
+        float share = smooth((way(*shoulder[side], *elbow[side]) - 0.5f) / 0.5f) * smooth((0.95f - way(*elbow[side], *wrist[side])) / 0.25f);
+        float on_arm = 0.f; // (the hem is as far along as the wrist, but no sleeve)
+        for (std::size_t k = 0; k < 4; ++k)
+            if (skin.joints[v][k] < arm.size() && arm[skin.joints[v][k]]) on_arm += skin.weights[v][k];
+        share *= std::min(on_arm, 1.f);
+        if (share <= 0.f) continue;
+        for (std::size_t k = 0; k < 3; ++k) at[k] += share * (moved.model.vertices[v].position[k] - at[k]);
+        ++count;
+    }
+    return count;
+}
+
 std::size_t transfer_skin_weights(CasPartGeometry& top, std::span<const CasPartGeometry* const> body, float full, float none, const std::function<float(std::size_t)>& most) {
     if (!top.model.skin || top.model.vertices.empty()) return 0;
     auto& skin = *top.model.skin;

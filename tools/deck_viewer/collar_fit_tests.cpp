@@ -6,6 +6,8 @@
 // reshaped for Skate 3's body first, assets::retarget_garment: not to be held against their own mesh.) And at the waist (user, same day: "it kinda bulges out under the arms"): no hem more
 // than a little wider than its own or the trousers' (fitted over a loose undershirt that is not worn, up to 2 cm), and no ledges there on a
 // heavy skater (each point swelled as the nearest of chest, arm and trousers); and the back of the hem stays with the hips. PROVISIONAL: the limits, between the old numbers and the new.
+// ==== sleeves ==== (user 2026-12-29: "whats with the big bulge") A long sleeve stands no further off Skate 3's forearm than Skate 1 made it stand off its own,
+// thicker one (assets::take_in_sleeves; 3 to 8 mm without), and does not go with the hand before the cuff (4 to 8 % of it when it bent as the hand's top edge).
 // Usage: skate3_collar_fit_tests <game data> <repo root>. A third word: every top's numbers. Skate 1 through SKATE1_DATA; without it skipped (77).
 #include "skate3/io/long_path.hpp"
 #include "cas_live_skater.hpp"
@@ -37,6 +39,42 @@ std::size_t first_of(const assets::SkaterModel& m, std::string_view material) { 
     while (i < m.indices.size() && m.materials[m.vertices[m.indices[i]].material - 1].name != material) ++i;
     return i;
 }
+// ==== sleeves ==== the forearm, both sides, from 15 to `to` of the way to the wrist: how far its points are from the bone (mean, mm), and how much goes with the hand (%)
+struct Bone { V3 elbow, wrist; };
+std::array<Bone, 2> forearms(const assets::SkaterModel& arm) {
+    std::array<Bone, 2> out{};
+    const auto place = [&](std::string name) {
+        for (std::size_t j = 0; j < arm.skin->joint_names.size(); ++j)
+            if (arm.skin->joint_names[j] == name) {
+                const auto& b = arm.skin->inverse_bind[j];
+                return V3{-(b[0] * b[12] + b[1] * b[13] + b[2] * b[14]), -(b[4] * b[12] + b[5] * b[13] + b[6] * b[14]), -(b[8] * b[12] + b[9] * b[13] + b[10] * b[14])};
+            }
+        throw std::runtime_error("no joint " + name);
+    };
+    for (std::size_t s = 0; s < 2; ++s) out[s] = {place(s ? "RightForeArm" : "LeftForeArm"), place(s ? "RightHand" : "LeftHand")};
+    return out;
+}
+struct Forearm { float off = 0.f, hand = 0.f; };
+Forearm forearm(const assets::SkaterModel& m, std::size_t first, std::size_t count, const std::array<Bone, 2>& bones, float to) {
+    Forearm out;
+    std::size_t points = 0;
+    for (std::size_t t = first; t < first + count; ++t) {
+        const auto v = m.indices[t];
+        const auto& p = m.vertices[v].position;
+        for (const auto& [e, w] : bones) {
+            const V3 d{w[0] - e[0], w[1] - e[1], w[2] - e[2]}, q{p[0] - e[0], p[1] - e[1], p[2] - e[2]};
+            const float along = (q[0] * d[0] + q[1] * d[1] + q[2] * d[2]) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+            const float off = length({q[0] - along * d[0], q[1] - along * d[1], q[2] - along * d[2]});
+            if (along < 0.15f || along > to || off > 0.12f) continue;
+            ++points;
+            out.off += off;
+            for (std::size_t k = 0; k < 4; ++k)
+                if (m.skin->joint_names[m.skin->joints[v][k]].find("Hand") != std::string::npos) out.hand += m.skin->weights[v][k];
+        }
+    }
+    if (points < 60) throw std::runtime_error("no forearm");
+    return {1000.f * out.off / static_cast<float>(points), 100.f * out.hand / static_cast<float>(points)};
+}
 } // namespace
 
 int main(int argc, char** argv) try {
@@ -51,7 +89,7 @@ int main(int argc, char** argv) try {
     cas.open_sources = [] { return assets::cas_sources(); };
     if (!cas.ensure_loaded()) { say("FAIL the part database"); return 1; }
 
-    struct Job { const assets::CasDbModel* model; CasLiveSkater::Request request; std::array<float, 4> is{}; std::string error; }; // is: collar, hem, ledges, thighs (the messages below)
+    struct Job { const assets::CasDbModel* model; CasLiveSkater::Request request; std::array<float, 6> is{}; std::string error; }; // is: collar, hem, ledges, thighs, sleeves, hands (the messages below)
     std::vector<Job> jobs;
     std::set<std::string> seen;
     for (const int i : cas.parts.by_slot[cac::outer_torso]) {
@@ -65,6 +103,15 @@ int main(int argc, char** argv) try {
         std::erase_if(jobs.back().request.parts, [](const auto& q) { return q.slot != "OuterTorso" && q.slot != "Rostral" && q.slot != "Arm" && q.slot != "Pants"; });
     }
     if (jobs.empty()) { say("SKIPPED no Skate 1 (SKATE1_DATA)"); return 77; }
+
+    // ==== sleeves ==== each game's own arms, from the shoulder down
+    std::array<assets::SkaterModel, 2> arms;
+    for (const auto& [id, m] : live.db()->models) {
+        const auto from = assets::foreign_model_source(id);
+        if (m.slot != "Arm" || m.attribute("ArmModelType") != "shoulder" || m.attribute("Gender") != "male" || (from != CosmeticSource::skate1 && from != CosmeticSource::skate3)) continue;
+        if (const auto bytes = assets::cas_sources()->read(assets::cas_model_path(m))) arms[from == CosmeticSource::skate3] = assets::read_model_geometry(*bytes, m, "Arm", false).model;
+    }
+    if (!arms[0].skin || !arms[1].skin) { say("FAIL no arms"); return 1; }
 
     std::atomic<std::size_t> next = 0;
     std::vector<std::thread> workers;
@@ -109,14 +156,20 @@ int main(int argc, char** argv) try {
                                 thighs += worn.skin->weights[worn.indices[first + t]][k];
                     }
                 jobs[j].is[3] = points ? 100.f * thighs / static_cast<float>(points) : 0.f;
+                if (jobs[j].model->attribute("ArmModelRequired") == "wrist") { // ==== sleeves ====
+                    const auto theirs = forearms(arms[0]), ours = forearms(arms[1]);
+                    const auto off = [](const assets::SkaterModel& m, std::size_t at, std::size_t n, const std::array<Bone, 2>& bones) { return forearm(m, at, n, bones, 0.6f).off; };
+                    jobs[j].is[4] = (off(worn, first, made.indices.size(), ours) - off(arms[1], 0, arms[1].indices.size(), ours)) - (off(made, 0, made.indices.size(), theirs) - off(arms[0], 0, arms[0].indices.size(), theirs));
+                    jobs[j].is[5] = forearm(worn, first, made.indices.size(), ours, 0.8f).hand;
+                }
             } catch (const std::exception& e) { jobs[j].error = e.what(); }
         });
     for (auto& w : workers) w.join();
-    constexpr std::array<float, 4> most{2.f, 6.f, 25.f, 12.f};
-    constexpr std::array<const char*, 4> says{" cm2 of its collar and chest folded over", " mm its hem is wider", " cm2 of ledges on a heavy skater", " % of its back hem goes with the thighs"};
+    constexpr std::array<float, 6> most{2.f, 6.f, 25.f, 12.f, 2.5f, 4.f};
+    constexpr std::array<const char*, 6> says{" cm2 of its collar and chest folded over", " mm its hem is wider", " cm2 of ledges on a heavy skater", " % of its back hem goes with the thighs", " mm its sleeves stand further off the forearm than made", " % of its forearm goes with the hand"};
     int failures = 0;
-    std::array<float, 4> worst{};
-    const auto numbers = [&](const std::array<float, 4>& is) {
+    std::array<float, 6> worst{};
+    const auto numbers = [&](const std::array<float, 6>& is) {
         std::string out;
         for (std::size_t k = 0; k < is.size(); ++k) out += (k ? ", " : "") + std::to_string(is[k]) + says[k];
         return out;
