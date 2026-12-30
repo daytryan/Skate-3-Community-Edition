@@ -117,6 +117,11 @@ User, 2026-12-29, in a San Vanelona tunnel at night with Path Tracing: "yo this 
 
   Test aid: `SKATE3_RAY_QUALITY=0..2`.
 
+Rough surfaces (user's screenshot, 2026-12-29: the kerb and the asphalt of San Vanelona showed the cafe's awning and the street lamps as clear as glass, weather off): one exact mirror ray for
+every material with a reflection, where the game's cube maps were soft by themselves. Now only glass and wet ground get that ray. Everything else gets one of 16 directions in a cone of 0.12
+round it, a different one for each pixel of 4 x 4 (`ray_mirror.frag`; distance written negative), and `s3_read_rays` takes the mean of 4 x 4, which has all 16 in it: no noise, no history,
+the same one ray a pixel. What finds the sky counts as the game's own reflection, by its share (`s3_ray_mirror.a`). The one width for all materials is HOST: nothing in the game says how rough one is.
+
 ## 7. Rendered videos
 
 User, 2026-12-29: "get it in the render video thing". Render Video (the Replay Editor's, the Advanced Editor's too) has a row Ray Tracing: As in Game (what the game or the edit has), Off, Low, Medium,

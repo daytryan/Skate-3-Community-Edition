@@ -20,7 +20,9 @@ layout(push_constant) uniform Push {
     vec4 size;  // xy the picture in pixels, w the frame's exposure (map.frag pc.extra.y x .z)
     uvec4 what;
 } pc;
-layout(location = 0) out vec4 result; // rgb the reflection (display values, as the cubes'), a the distance of the surface that shows it, 0 none
+// rgb the reflection (display values, as the cubes'), a the distance of the surface that shows it, 0 none. Negative: a rough surface, whose reflection is the
+// mean of 4 x 4 pixels (map.frag s3_read_rays); r -1 there: this pixel's ray found the sky
+layout(location = 0) out vec4 result;
 
 vec3 tone(vec3 x) { // map.frag tone_out
     const vec3 t = clamp(1.0 - x, 0.0, 1.0);
@@ -57,6 +59,8 @@ void main() {
     const float far = min(length(h.xyz) * along, 400.0);
     const float slope = fwidth(far);
     const vec3 view = normalize(h.xyz);
+    const bool itself = (pc.what.x & 256u) != 0u;
+    bool rough = false;
     RayHit seen = ray_find(pc.camera.xyz, view, far, RAY_GLASS, 0.0005);
     if (!seen.found) {
         if (depth <= 1e-6) return;
@@ -67,12 +71,25 @@ void main() {
         seen.distance += far - back;
         const bool wet = (s3_frame.host_weather_ground.y > 0.0 || s3_frame.host_weather_extra.w > 0.0) && seen.normal.y > 0.7;
         if (!seen.shiny && !wet && (pc.what.x & 256u) == 0u) return; // (256, SKATE3_RAYS alone: every surface as a mirror would show it, beside the real picture)
+        rough = !wet && !itself;
     }
-    const vec3 mirrored = reflect(view, seen.normal);
-    const bool itself = (pc.what.x & 256u) != 0u;
+    vec3 mirrored = reflect(view, seen.normal);
+    if (rough) {
+        // Stone, asphalt, tiles are no mirrors (user, 2026-12-29: the kerb showed the cafe's awning as clear as glass): one of 16 directions in a cone of
+        // 0.12 round the mirror's, another for each pixel of 4 x 4, so their mean has no noise. What touches the surface stays clear, what is far off is soft.
+        const uvec2 cell = uvec2(gl_FragCoord.xy) & 3u;
+        const float k = float(cell.x + 4u * cell.y), turn = 2.39996 * k, wide = 0.12 * sqrt((k + 0.5) / 16.0);
+        const vec3 side = normalize(cross(mirrored, abs(mirrored.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+        mirrored += (side * cos(turn) + cross(side, mirrored) * sin(turn)) * wide;
+        mirrored = normalize(mirrored + seen.normal * max(0.01 - dot(mirrored, seen.normal), 0.0)); // (never into the surface)
+    }
+    const float shows = (rough ? -1.0 : 1.0) * seen.distance / length(h.xyz);
     const RayHit there = itself ? seen : ray_find(seen.place, mirrored, 300.0, RAY_ALL, 0.002);
-    if (!there.found) return;
-    if (there.glow > 0.0) { result = vec4(veiled(tone(there.colour * there.glow * pc.size.w), mirrored, there.distance), seen.distance / length(h.xyz)); return; }
+    if (!there.found) {
+        if (rough) result = vec4(-1.0, 0.0, 0.0, shows);
+        return;
+    }
+    if (there.glow > 0.0) { result = vec4(veiled(tone(there.colour * there.glow * pc.size.w), mirrored, there.distance), shows); return; }
     vec3 light = ray_lamp_light(there.place, there.normal);
     const vec3 baked = s3_frame.host_light.x == 0.0 ? ray_baked(there) : vec3(-1.0);
     if (baked.x >= 0.0) light += baked * ((ray_own_sky() ? host_sky_level() : 1.0) * mix(1.0, s3_frame.host_weather_light.z, s3_frame.host_weather.y)); // without Dynamic Lighting: the lightmap's light, the sun in it
@@ -88,5 +105,5 @@ void main() {
     // what the world's own programs make of the same light: their overlays, details and terms dim the bare picture x light, each by its own amount. HOST, measured
     // (SKATE3_RAYS=272 beside the picture itself, University by day and by night): sunlit ground 0.35, trees 0.43, walls 0.29 .. 0.48, the median pixel 0.6.
     const float shown = 0.45;
-    result = vec4(veiled(tone(there.colour * light * (pc.size.w * shown)), mirrored, there.distance), seen.distance / length(h.xyz));
+    result = vec4(veiled(tone(there.colour * light * (pc.size.w * shown)), mirrored, there.distance), shows);
 }

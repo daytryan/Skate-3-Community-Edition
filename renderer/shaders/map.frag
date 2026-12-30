@@ -312,7 +312,7 @@ layout(set = 0, binding = 30) uniform texture2D host_ray_bounce;
 layout(set = 0, binding = 31) uniform texture2D host_ray_mirror;
 layout(set = 0, binding = 32) uniform texture2D host_ray_glow;
 vec4 s3_ray_glow = vec4(0.0); // the light of what glows round here (signs, Christmas lights, the arrows: host_neon_light's too), a 1: known here
-vec4 s3_ray_mirror = vec4(0.0); // what this surface reflects (display values), a 1: known here
+vec4 s3_ray_mirror = vec4(0.0); // what this surface reflects (display values), a the share of it known here (the rest is sky: the game's own reflection)
 vec3 s3_ray = vec3(-1.0);
 float s3_ray_flash = 1.0; // ==== weather ==== how much of the lightning's light reaches this pixel
 vec4 s3_ray_bounce = vec4(0.0); // the light from everywhere but the sun and the lamps (Path Tracing), a 1: known here
@@ -331,13 +331,21 @@ void s3_read_rays() {
 #else
     if ((s3_frame.host_rays.x & 16u) != 0u) {
         // (one ray a pixel: leaves and wire in it are single specks, so the mean of the pixels round this one)
-        vec4 sum = vec4(0.0);
-        for (int k = 0; k < 9; ++k) {
-            const vec4 mirror = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(ivec2(gl_FragCoord.xy) + ivec2(k % 3, k / 3) - 1, ivec2(0), last), 0);
-            if (k == 4 && (mirror.a <= 0.0 || abs(mirror.a - here) > slack)) { sum = vec4(0.0); break; }
-            if (mirror.a > 0.0 && abs(mirror.a - here) <= 2.0 * slack) sum += vec4(mirror.rgb, 1.0) * (k == 4 ? 4.0 : (k & 1) == 1 ? 2.0 : 1.0);
+        const vec4 own = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(ivec2(gl_FragCoord.xy), ivec2(0), last), 0);
+        if (own.a != 0.0 && abs(abs(own.a) - here) <= slack) { // (most of a picture reflects nothing: one look, not nine)
+            const bool rough = own.a < 0.0; // (ray_mirror.frag: 16 directions over 4 x 4 pixels, all of them in any 4 x 4)
+            const int wide = rough ? 4 : 3;
+            vec4 sum = vec4(0.0);
+            float all = 0.0;
+            for (int k = 0; k < wide * wide; ++k) {
+                const vec4 mirror = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(ivec2(gl_FragCoord.xy) + ivec2(k % wide, k / wide) - 1, ivec2(0), last), 0);
+                if (mirror.a == 0.0 || (mirror.a < 0.0) != rough || abs(abs(mirror.a) - here) > 2.0 * slack) continue;
+                const float w = rough ? 1.0 : k == 4 ? 4.0 : (k & 1) == 1 ? 2.0 : 1.0;
+                all += w;
+                if (mirror.r >= 0.0) sum += vec4(mirror.rgb, 1.0) * w;
+            }
+            if (sum.a > 0.0) s3_ray_mirror = vec4(sum.rgb / sum.a, sum.a / all);
         }
-        if (sum.a > 3.5) s3_ray_mirror = vec4(sum.rgb / sum.a, 1.0);
     }
 #endif
     const ivec2 beside[5] = ivec2[5](ivec2(0), ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
@@ -1985,8 +1993,10 @@ float host_probe_reach(vec3 p) { return 1.0 - smoothstep(45.0, 70.0, distance(p,
 vec3 s3_probe_kept_r = vec3(0.0), s3_probe_kept_hit, s3_probe_kept_from;
 float s3_probe_kept_layer, s3_probe_kept_cover = -1.0;
 vec4 s3_host_cube(vec4 game, vec3 r, float live_weight) {
-    if (s3_rays && s3_ray_mirror.a > 0.0) return vec4(s3_ray_mirror.rgb, 1.0) * (s3_host_live_reflect ? live_weight : 1.0); // ==== ray tracing ====
-    if (!s3_host_live_reflect && !s3_host_baked_reflect) return game;
+    // ==== ray tracing ==== what the rays found, over the sky's share of the game's own
+    const vec4 traced = vec4(s3_ray_mirror.rgb, 1.0) * (s3_host_live_reflect ? live_weight : 1.0);
+    if (s3_rays && s3_ray_mirror.a >= 1.0) return traced;
+    if (!s3_host_live_reflect && !s3_host_baked_reflect) return s3_rays ? mix(game, traced, s3_ray_mirror.a) : game;
     r = normalize(r);
     const bool probes = s3_on(OFF_PROBES) && s3_frame.host_probe_grid.w != 0.0;
     if (probes && (s3_probe_kept_cover < 0.0 || dot(r, s3_probe_kept_r) < 0.9999)) {
@@ -2002,7 +2012,8 @@ vec4 s3_host_cube(vec4 game, vec3 r, float live_weight) {
         seen = textureLod(samplerCube(host_reflect_map, samplers[2]),
                           covered && !picture ? mix(r, normalize(s3_probe_kept_hit - s3_eye), s3_probe_kept_cover) : r, 0.0);
     if (picture) seen = mix(seen, vec4(host_probe_lit(s3_probe_kept_hit, s3_probe_kept_from, s3_probe_kept_layer, 0.0), 1.0), s3_probe_kept_cover);
-    return s3_host_live_reflect ? seen * live_weight : seen;
+    if (s3_host_live_reflect) seen *= live_weight;
+    return s3_rays ? mix(seen, traced, s3_ray_mirror.a) : seen;
 }
 #ifdef SKATE3_NATIVE_WORLD
 // HOST water appearance, deliberately layered over the retail material. Use
@@ -2542,6 +2553,7 @@ void main() {
     // HOST (Custom Cosmetics PBR): the surface's tangent frame (T = dP/du, B = dP/dv) and the uv gradients, from the uniform block
     // below; the PBR branch's normal and emissive lookups use them.
     vec3 pbr_t = vec3(0.0), pbr_b = vec3(0.0), pbr_normal = vec3(0.0), pbr_emissive = vec3(0.0);
+    float pbr_side = 1.0;
     vec2 pbr_uv_dx = vec2(0.0), pbr_uv_dy = vec2(0.0);
     const bool pbr_material = s3_slim == 0u && (m2.w & FLAG_HOST_PBR) != 0u && (m2.w & FLAG_DYNAMIC_LIT) != 0u && m3.z != 0u;
     vec3 n = normalize(world_normal);
@@ -2617,9 +2629,10 @@ void main() {
         vec2 du1 = dFdx(uv), du2 = dFdy(uv);
         vec3 tt = cross(dp2, n0) * du1.x + cross(n0, dp1) * du2.x;
         vec3 bb = cross(dp2, n0) * du1.y + cross(n0, dp1) * du2.y;
-        tt *= -inversesqrt(max(dot(tt, tt), 1e-12));
-        bb *= inversesqrt(max(dot(bb, bb), 1e-12));
+        tt *= -inversesqrt(max(dot(tt, tt), 1e-30)); // (close up a pixel is a fraction of a mm: 1e-12 shrank the frame, so the normal maps, away)
+        bb *= inversesqrt(max(dot(bb, bb), 1e-30));
         pbr_t = -tt; pbr_b = bb; pbr_uv_dx = du1; pbr_uv_dy = du2;
+        pbr_side = dot(cross(dp1, dp2), n0) > 0.0 ? 1.0 : -1.0; // (screen y points down: seen from in front, both point against the uv's)
         vec2 nm = normal_texel.xy * 2.0 - 1.0;
         char_n = normalize(nm.x * tt + nm.y * bb + n0 * sqrt(clamp(1.0 - dot(nm, nm), 0.0, 1.0)));
     }
@@ -3138,27 +3151,30 @@ void main() {
         // occlusion / roughness / metallic (m2.z: R / G / B) and emissive (the strip). Metal / roughness GGX (Smith-Schlick, Schlick
         // Fresnel) under the scene's sun (its cascade shadow) and a sky / ground ambient with a split-sum environment term, in the
         // squared space the game lights in, then the game's exposure and tone chain like the native programs. The tail of main()
-        // (sky tint, lamps, neon, fog) treats it as any skater pixel. Light levels are HOST display choices, not retail data.
+        // (sky tint, lamps, neon, fog) treats it as any skater pixel. Light levels are HOST display choices, not retail data, set so
+        // that plain grey trousers come out as bright as the game's own program draws them.
         const uint pbr_flags = s3_pbr_word(m3.z, 1);
         // ==== hex colours ==== (HOST) the item's whole-item tint: strip word 5 (assets pbr_strip_tint_word: RGBA8, A 255 = on)
         const vec4 pbr_tint = unpackUnorm4x8(s3_pbr_word(m3.z, 5));
         const vec3 pbr_base = pbr_tint.a > 0.5 ? base * pbr_tint.rgb : base;
         vec3 nn = n;
+        float spread = 0.0; // how far the map's normals part within the pixel: the smaller mips hold their mean, which is shorter
         if ((pbr_flags & 1u) != 0u && m2.y != 0u && dot(pbr_t, pbr_t) > 0.5 && dot(pbr_b, pbr_b) > 0.5) {
             vec3 tn = normal_texel * 2.0 - 1.0;
             if ((pbr_flags & 2u) != 0u) tn.y = -tn.y; // an OpenGL map: green points up the image (-v here)
-            const vec3 mapped = pbr_t * tn.x + pbr_b * tn.y + n * tn.z;
+            const vec3 mapped = (pbr_t * tn.x + pbr_b * tn.y) * pbr_side + n * tn.z;
             if (dot(mapped, mapped) > 1e-8) nn = normalize(mapped);
+            spread = max(1.0 / max(length(tn), 0.1) - 1.005, 0.0); // (0.005: what 8 bits round)
         }
         if (!gl_FrontFacing) nn = -nn;
         pbr_normal = nn;
         vec3 sun_dir = s3_frame.host_sun.y < 0.0 ? -s3_frame.host_sun.xyz : s3_frame.host_sun.xyz;
         sun_dir = dot(sun_dir, sun_dir) > 1e-6 ? normalize(sun_dir) : normalize(vec3(0.35, 0.85, 0.40));
         dynamic_sun = sun_dir;
-        const vec3 sun_colour = host_source_colour(vec3(1.0, 0.95, 0.86), s3_lit_view ? s3_frame.host_sun_temperature : vec4(0.0)) * 0.55;
-        const vec3 sky_light = vec3(0.22, 0.24, 0.28), ground_light = vec3(0.10, 0.09, 0.08);
+        const vec3 sun_colour = host_source_colour(vec3(1.0, 0.95, 0.86), s3_lit_view ? s3_frame.host_sun_temperature : vec4(0.0)) * 0.47;
+        const vec3 sky_light = vec3(0.147, 0.16, 0.187), ground_light = vec3(0.067, 0.06, 0.053);
         const vec3 orm = (pbr_flags & 4u) != 0u && m2.z != 0u ? masks : vec3(1.0, 0.8, 0.0);
-        const float occlusion = orm.r, roughness = clamp(orm.g, 0.045, 1.0), metallic = clamp(orm.b, 0.0, 1.0);
+        const float occlusion = orm.r, roughness = sqrt(sqrt(min(pow(clamp(orm.g, 0.045, 1.0), 4.0) + 2.0 * spread, 1.0))), metallic = clamp(orm.b, 0.0, 1.0);
         const vec3 albedo_linear = pbr_base * pbr_base;
         const vec3 f0 = mix(vec3(0.04), albedo_linear, metallic);
         const vec3 v = to_camera;
@@ -3175,16 +3191,22 @@ void main() {
         const vec3 specular = distribution * geometry * fresnel / max(4.0 * ndv * ndl, 1e-4);
         // the sun's cascade shadow (the static world and the actors in its atlas), offset along the normal against self-shadowing
         const float shadow = s3_frame.flags.x != 0u ? s3_environment_csm(world_position + n * 0.03) : 1.0;
-        const vec3 direct = ((1.0 - fresnel) * (1.0 - metallic) * albedo_linear + specular * 3.14159265) * sun_colour * (ndl * shadow);
-        // ambient: the sky / ground hemisphere for the diffuse, along the reflection for the specular (Karis' analytic split sum)
+        // no sun on a bump of a side turned from it (Chiang et al. 2019, "Taming the Shadow Terminator")
+        const vec3 shape = gl_FrontFacing ? n : -n;
+        const float turned = min(max(dot(shape, sun_dir), 0.0) / max(ndl * max(dot(shape, nn), 1e-3), 1e-4), 1.0);
+        const vec3 direct = ((1.0 - fresnel) * (1.0 - metallic) * albedo_linear + specular * 3.14159265) * sun_colour
+                          * (ndl * shadow * turned * (1.0 + turned - turned * turned));
+        // ambient: the sky / ground hemisphere for the diffuse, along the reflection for the specular (Karis' analytic split sum), none of it
+        // from behind the surface
         const vec3 reflected_dir = reflect(-v, nn);
+        const float horizon = min(1.0 + dot(reflected_dir, shape), 1.0);
         const vec3 ambient_diffuse = mix(ground_light, sky_light, nn.y * 0.5 + 0.5);
-        const vec3 ambient_specular = mix(ground_light, sky_light, reflected_dir.y * 0.5 + 0.5);
+        const vec3 ambient_specular = mix(ground_light, sky_light, reflected_dir.y * 0.5 + 0.5) * (horizon * horizon);
         const vec4 r = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
         const float a004 = min(r.x * r.x, exp2(-9.28 * ndv)) * r.x + r.y;
         const vec2 env = vec2(-1.04, 1.04) * a004 + r.zw;
         const vec3 ambient = ((1.0 - metallic) * albedo_linear * ambient_diffuse + (f0 * env.x + env.y) * ambient_specular) * occlusion;
-        lit = tone_out((direct + ambient) * exposure * s3_frame.host_exposure.x);
+        lit = tone_out((direct + ambient) * exposure * uintBitsToFloat(pc.extra.z)); // the native programs' frame exposure
         // emissive: added after the scene's light (end of main()), so a sky or night does not dim it
         const uint emissive_local = s3_pbr_word(m3.z, 2);
         if ((pbr_flags & 8u) != 0u && emissive_local != 0u) {
