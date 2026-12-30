@@ -22,6 +22,21 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+RAY TRACED LIGHT SHAFTS, AND THE RAYS MADE FASTER (2026-12-30, branch `claude/rt-light-shafts-596c67`, worktree `.claude\worktrees\rt-light-shafts-596c67`,
+  side session of Core: S3CE; user: "real light shafts would be cool"; "just use as many agents as u want and deep dive on it because the i want the rtx running a lot better")
+- Light shafts: with God Rays and any ray tracing on, rays find the light in the air (`ray_shafts.frag`; research/RAY_TRACING.md 8). No new row. Written, NOT BUILT, numbers in the shader not tuned.
+- Speed: six reports on the rays, each checked by a second reader, then a review of the joined commit. Reports, verdicts, review and the measuring plan are in the hub's notes folder,
+  `rt-deep-dive\` (VERDICTS.md, REVIEW.md, plan\README.md: every switch with its hex value). Holds the speed chat's first batch too (entry below).
+- In: half the paths by better spread numbers, settled tiles rest every other frame, weak paths end by chance; five 3 x 3 smoothing steps, no full-size smoothing pass, passes in groups; one surface
+  search for 2 x 2 reflection pixels; the map's triangles and leaves in 32 bytes (not over 4 M triangles); lamps' list walked once; the map's structures built in portions and kept for a minute.
+- A switch each: `PerfBit`, now 64 bits, SKATE3_PERF_OFF / SKATE3_PERF_ON / a sweep's off= / on=. OFF by default because they change the picture: 1000000000 (wet ground by the last frame), 2000000000
+  (rough reflections at a quarter).
+- Checked: every shader compiles (map.frag's variants too); the changed C++ compiled alone with the build's own flags (/W4 /WX), without a warning. NOTHING was built whole, run, timed or looked at.
+- TRAPS: old timings in the ray tracing chat's logs are from a card at under half its speed, some at 1600 x 900: no absolute figure from them. A build here has no Skate 1 / 2 shader programs unless configured with
+  SKATE1_RENDER_BIG / SKATE2_RENDER_BIG (`build/job_all.sh` does): San Vanelona is then drawn another way than players see it. An old ray_*.spv in a sweep folder reads wild addresses.
+- Next: build, plan\valid.json, then sweep.json and looks.json, keep what wins, all tests, docs, pictures to driifty.
+- Not pushed.
+
 RAY TRACING FASTER (2026-12-29, branch `claude/rt-speed-and-rr-732d33`, worktree `.claude\worktrees\rt-speed-and-rr-732d33`, side session of
   Core: S3CE; user: "anything to improve prof would be good"; "i dont want frame gen or upscale"; "okay scrap ray recon just optimise the rtx")
 - Decided: no upscaler (FSR, XeSS, DLSS), no frame generation, no Ray Reconstruction. The whole task is speed. What was looked up: research/UPSCALING.md.
