@@ -10095,7 +10095,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             !god_ray_pipeline || !god_ray_composite_pipeline || !dof_images[0] || !dof_images[1] || (samples != VK_SAMPLE_COUNT_1_BIT && !park_depth_image)) return;
         // at night (a dark custom sky, the street lamps lit) the shafts come from the lamps instead
         const auto byte = [](float v) { return static_cast<std::uint32_t>(std::clamp(v, 0.f, 1.f) * 255.f + 0.5f); };
-        if (rays_drawn && ray_shaft_pipeline && !(rays_wanted & 512u)) begin_traced_shafts(p, l, byte(l.god_rays * 0.5f) << 24);
+        if (rays_drawn && ray_shaft_pipeline && !(rays_wanted & 512u)) begin_traced_shafts(p, byte(l.god_rays * 0.5f) << 24);
         if (l.street_lamps != 0 && l.sky && host_lamp_dusk(l) > 0.5f) return fit_lamp_rays(p, l);
         // ==== map bend ==== the air is marched straight through the unbent map's shadows: only while the camera is where it stays flat
         if (const MapBend& b = p.map_bend; b.on() && std::abs((p.camera_position.x - b.centre.x) * b.across[0] + (p.camera_position.z - b.centre.z) * b.across[1]) > b.start) return;
@@ -10191,22 +10191,20 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                       << god_ray_map.runs.size() << " draws, " << triangles << " triangles\n";
         }
     }
-    // ==== ray traced shafts ==== the numbers all of them share (ray_shafts.frag Push, in the god rays' own); what glows and the lightning need neither
+    // ==== ray traced shafts ==== the numbers all of them share (ray_shafts.frag Push, in the god rays' own); the lightning needs neither
     // sun nor lamps. The lamp rays' pipelines blur and blend (lamp_rays_now), by day with no lamp in their list.
-    void begin_traced_shafts(const FrameParams& p, const HostLighting& l, std::uint32_t tint) {
+    void begin_traced_shafts(const FrameParams& p, std::uint32_t tint) {
         shafts_traced = true;
         static constexpr float sun_steps[4] = {4.f, 6.f, 10.f, 16.f}, lamp_rays[4] = {1.f, 2.f, 4.f, 6.f}; // by Ray Quality
         const auto q = static_cast<std::size_t>(std::clamp(ray_quality, 0, 3));
-        const bool hazy = l.fog > 0 || weather_now.amount > 0.f;
-        const float signs = (rays_wanted & 32u) && !ray_emitters.empty() && hazy && l.sky ? host_lamp_dusk(l) : 0.f;
         const float flash = weather_now.flash > 0.02f ? std::min(weather_now.flash, 1.f) : 0.f;
         const float rows[3][4] = {{p.camera_position.x, p.camera_position.y, p.camera_position.z, sun_steps[q]},
-                                  {0.f, ray_sun_softness * (1.f + 9.f * std::max(std::clamp(weather_now.overcast, 0.f, 1.f), ray_sky_cloudy())), signs, flash}, // (record_rays')
+                                  {0.f, ray_sun_softness * (1.f + 9.f * std::max(std::clamp(weather_now.overcast, 0.f, 1.f), ray_sky_cloudy())), 0.f, flash}, // (record_rays')
                                   {0.f, 0.f, 0.f, lamp_rays[q]}};
         std::memcpy(god_ray_push.rows, rows, sizeof rows);
         std::memcpy(&god_ray_push.b[3], &tint, sizeof tint);
         lamp_ray_data = {};
-        god_rays_now = lamp_rays_now = signs > 0.f || flash > 0.f;
+        god_rays_now = lamp_rays_now = flash > 0.f;
         static bool said = false;
         if (!said) { said = true; std::cout << "GOD_RAYS traced: " << sun_steps[q] << " steps, " << lamp_rays[q] << " rays a lamp\n"; }
     }

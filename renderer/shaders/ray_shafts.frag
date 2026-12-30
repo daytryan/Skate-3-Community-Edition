@@ -8,19 +8,18 @@
 // HOST (Community Edition; not TU3) ==== ray traced shafts ==== (research/RAY_TRACING.md 8; vk_renderer.cpp fit_god_ray_frame, record_half_post):
 // the Graphics Overhaul's God Rays while ray tracing is drawn. Takes the place of the first, half-size stage of god_rays.frag and lamp_rays.frag:
 // rays instead of their shadow maps, so what moves (the skater, boards, other players, dropped objects) cuts the light too, however far off, and
-// what glows and the lightning light the haze. lamp_rays.frag's own stages follow: the blur that adds the 4 x 4 block up, then the blend.
+// the lightning lights the haze. (Signs and bulbs do not: a few rays a pixel made a cloud of crawling blotches round every string of lights; driifty, 2026-12-30.) lamp_rays.frag's own stages follow: the blur that adds the 4 x 4 block up, then the blend.
 // Nothing depends on the frame's number: a still camera gives a still picture, a rendered video the game's own.
 #include "frame_block.glsl"
 #include "host_lamp_reach.glsl"
 #include "ray_scene.glsl"
-#include "ray_emitters.glsl"
 layout(set = 3, binding = 0) uniform sampler2D scene_depth; // full size, single-sampled
 struct Lamp { vec4 at, axis, right, up, colour; };          // lamp_rays.frag's
 layout(set = 3, binding = 3) uniform Lamps { Lamp lamp[16]; uvec4 count; } lamps;
 layout(push_constant) uniform Push {
     mat4 inverse_view_projection; // clip -> world position round the camera
     vec4 camera;                  // its place, w: the steps along a view ray
-    vec4 what;                    // x the sun's share (0 none), y the sun's half width (tangent), z the glowing things' share, w the lightning's share
+    vec4 what;                    // x the sun's share (0 none), y the sun's half width (tangent), z unused, w the lightning's share
     vec4 sun;                     // xyz away from it, w the rays a lamp gets
     vec2 size;                    // the full size in pixels
     float stage;
@@ -96,39 +95,6 @@ vec3 lamp_air(vec3 dir, float distance) {
     }
     return sum;
 }
-// The light of signs, neon and the other glowing things (ray_glow.frag's) on the haze
-vec3 glow_air(vec3 dir, float distance) {
-    const int rays = int(pc.sun.w);
-    const float reach = min(distance, 60.0);
-    vec3 sum = vec3(0.0);
-    for (int r = 0; r < rays; ++r) {
-        float pick = fract((turn * 7.0 + 0.5) / 16.0 + 0.61803399 * float(r));
-        const float u = (float(r) + (turn + 0.5) / 16.0) / float(rays), t = reach * u * u; // (more of them near; its weight 2 u)
-        const vec3 p = pc.camera.xyz + dir * t;
-        const int first = glow_cell(p);
-        float total = 0.0;
-        int chosen = -1;
-        for (int k = 0; first >= 0 && k < GLOW_KEPT; ++k) {
-            const uint i = glow_in_cell(first, k);
-            if (i == 0u) break;
-            const float w = min(glow_from(i - 1u, p, normalize(ray_emitters[i - 1u].at.xyz - p)), 1.0);
-            if (w <= 0.0) continue;
-            total += w;
-            const float share = w / total;
-            if (pick < share) chosen = int(i - 1u), pick /= share;
-            else pick = (pick - share) / (1.0 - share);
-        }
-        if (chosen < 0) continue;
-        const vec3 to = glow_place(uint(chosen), p, pick, turn * 2.3999632) - p;
-        const float far = length(to);
-        if (far > 0.12 && ray_blocked(p, to / far, 0.0, far - 0.1, RAY_ALL, 2.0)) continue;
-        const vec3 colour = glow_colour(uint(chosen));
-        const float top = max(max(colour.r, colour.g), max(colour.b, 1e-4));
-        sum += sqrt(colour / top) * (min(top, 2.0) * total * 2.0 * u); // (display values, as the lamps' colours are)
-    }
-    return sum * reach / float(rays);
-}
-
 void main() {
     const int order[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
     const ivec2 own = ivec2(gl_FragCoord.xy), full = min(own * 2, ivec2(pc.size) - 1);
@@ -146,6 +112,5 @@ void main() {
     }
     if (pc.what.w > 0.0) light += vec3(0.8, 0.85, 1.0) * (lit_air(dir, distance, s3_frame.host_weather_flash.xyz, 0.004, 0.05 + 0.1 * thick) * pc.what.w * (sky ? 0.1 : 0.3));
     if (lamps.count.x > 0u) light += lamp_air(dir, distance) * (1.0 + thick);
-    if (pc.what.z > 0.0 && thick > 0.0) light += glow_air(dir, distance) * (thick * pc.what.z);
     result = vec4(light, distance);
 }
