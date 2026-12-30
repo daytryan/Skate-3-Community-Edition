@@ -66,12 +66,12 @@ void main() {
         if (depth <= 1e-6) return;
         // the pre-pass's own surface, by a ray that starts just before it
         const float back = 0.02 + 0.004 * far + min(slope, 0.5 * far); // (4x: the depth is the pixel's first sample's)
-        seen = ray_find(pc.camera.xyz + view * (far - back), view, 2.0 * back, RAY_STILL, 0.0005);
+        const bool wet = s3_frame.host_weather_ground.y > 0.0 || s3_frame.host_weather_extra.w > 0.0;
+        // (256, SKATE3_RAYS alone: every surface as a mirror would show it, beside the real picture)
+        seen = ray_find(pc.camera.xyz + view * (far - back), view, 2.0 * back, RAY_STILL, 0.0005, (pc.what.x & 256u) != 0u ? 0 : wet ? 2 : 1);
         if (!seen.found) return;
         seen.distance += far - back;
-        const bool wet = (s3_frame.host_weather_ground.y > 0.0 || s3_frame.host_weather_extra.w > 0.0) && seen.normal.y > 0.7;
-        if (!seen.shiny && !wet && (pc.what.x & 256u) == 0u) return; // (256, SKATE3_RAYS alone: every surface as a mirror would show it, beside the real picture)
-        rough = !wet && !itself;
+        rough = !(wet && seen.normal.y > 0.7) && !itself;
     }
     vec3 mirrored = reflect(view, seen.normal);
     if (rough) {

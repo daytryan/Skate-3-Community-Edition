@@ -22,6 +22,22 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+RAY TRACING FASTER (2026-12-29, branch `claude/rt-speed-and-rr-732d33`, worktree `.claude\worktrees\rt-speed-and-rr-732d33`, side session of
+  Core: S3CE; user: "anything to improve prof would be good"; "i dont want frame gen or upscale"; "okay scrap ray recon just optimise the rtx")
+- Decided: no upscaler (FSR, XeSS, DLSS), no frame generation, no Ray Reconstruction. The whole task is speed. What was looked up: research/UPSCALING.md.
+- Written, NOT BUILT, NOT MEASURED: the paths' and the glowing things' light smoothed in one go (perf bit 4000), fewer rays where the frames before have plenty (8000), a cut-out triangle read
+  at one go, the reflections' surface test before its picture. `SKATE3_PERF_SWEEP="name:rays=<folder>"` tries other ray shaders by turns in one run.
+- Written after that, NOT BUILT either: skaters that are not shown (a map's challenge skaters: 31 MB of shapes fitted anew every frame at University and DownTown, under 1 MB without them)
+  stay out of the rays' scene; its tables and light lists are on the card, not in the PC's memory; no ray for a light too weak to see beside the sky's; map.frag looks once for a reflection where
+  it looked nine times.
+- From the ray tracing chat's old logs, 2560 x 1440, San Vanelona at night in rain, 20.5 ms a frame: the world pass 5.7 (4.2 without rays), sun and lamp rays 2.9, paths 2.7, reflections 2.2,
+  smoothing 1.2, glow 1.2, structures 0.6.
+- Merged `claude/ray-tracing-7eb622` (01663e84): stone, asphalt and tiles reflect softly, no longer like glass (map.frag s3_read_rays and s3_host_cube are that chat's version; a negative
+  alpha in the reflection picture is a rough surface). The shaders compile; the C++ is still not built.
+- Merged main d399b437 (online: a joiner's skater is swapped in the background): `take_model_ranges` also clears `actor_unshown`, and the rays read the kept index lists. Not built.
+- Next: the queued build and measuring run (scratch plan1.json), then the dearest part first, pictures before and after.
+- Not pushed.
+
 NO MORE STUTTER WHEN ANOTHER PLAYER'S SKATER COMES IN (2026-12-30, on CE main f61944e0, from the Skate 2 Rust port's side)
 - Before: about a second after "<name> has joined pre-game lobby" the joiner's skater was put into the scene in one frame, 86 to 181 ms in a player's log,
   again for each item of his that came later. Now a worker makes it ready while the game goes on and the frames copy its textures; the swap costs the game
