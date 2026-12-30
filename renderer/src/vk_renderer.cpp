@@ -1130,6 +1130,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         perf_mirror_share = 0x400000000, // a 2 x 2 of pixels looks for its surface once
         perf_mirror_wet = 0x800000000,   // wet ground sends a ray only where it reflects
         perf_mirror_seen = 0x1000000000, // the last frame's picture where it saw what the ray found; the wet ground's march left out there (another picture: off)
+        perf_ray_same = 0x4000000000, // a pixel's second sun and lamp ray only where the 2 x 2 round it did not all find the same with their first (ray_light.frag; a rendered video sends all)
+        perf_ray_few = 0x8000000000, // High: one path and one glowing thing a pixel where the frames before have plenty, as Medium has it (it keeps its third bounce)
         perf_mirror_quarter = 0x2000000000 // a rough surface sends one ray for 2 x 2 pixels (a softer picture: off)
     };
     static std::string perf_env(const char* name) {
@@ -9775,13 +9777,16 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         static_assert([] { for (const RayQuality& q : ray_qualities) if (!q.rays || 4 % q.rays) return false; return true; }(), "ray_light.frag's a holds quarters");
         RayQuality quality = ray_qualities[ray_quality];
         const bool even = (perf & perf_ray_even) != 0u;
+        if ((perf & perf_ray_few) && ray_quality < 3) quality.few = quality.few_picks = 1;
         if (even && ray_quality < 3) quality.paths = std::max(quality.paths / 2u, 1u); // (one path by the better numbers leaves less noise than two did)
         push.what[2] = quality.rays;
         const bool idle = !(what & 71u) && (perf & perf_ray_idle); // 71: the sun, the lamps, the occlusion, the lightning
         if (idle) // (ray_blur.frag names it, and reads nothing of it)
             image_barrier(cb, ray_images[0], VK_IMAGE_ASPECT_COLOR_BIT, fs, 0, VK_IMAGE_LAYOUT_UNDEFINED, fs, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         else {
+            push.what[1] = (perf & perf_ray_same) && ray_quality < 3 ? 1 : 0;
             draw(0, pipe.light, 0, whole);
+            push.what[1] = 0;
             passes.back().mark = 33u;
             group = 1;
         }
@@ -10195,7 +10200,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // sun nor lamps. The lamp rays' pipelines blur and blend (lamp_rays_now), by day with no lamp in their list.
     void begin_traced_shafts(const FrameParams& p, std::uint32_t tint) {
         shafts_traced = true;
-        static constexpr float sun_steps[4] = {4.f, 6.f, 10.f, 16.f}, lamp_rays[4] = {1.f, 2.f, 4.f, 6.f}; // by Ray Quality
+        static constexpr float sun_steps[4] = {4.f, 6.f, 8.f, 16.f}, lamp_rays[4] = {1.f, 2.f, 2.f, 6.f}; // by Ray Quality
         const auto q = static_cast<std::size_t>(std::clamp(ray_quality, 0, 3));
         const float flash = weather_now.flash > 0.02f ? std::min(weather_now.flash, 1.f) : 0.f;
         const float rows[3][4] = {{p.camera_position.x, p.camera_position.y, p.camera_position.z, sun_steps[q]},
