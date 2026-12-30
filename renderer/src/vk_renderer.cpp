@@ -1069,7 +1069,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             if (previous >= 0) {
                 const double ms = static_cast<double>(t - previous_t) * static_cast<double>(limits.timestampPeriod) * 1e-6;
                 passes_ms[n] += ms; passes_from[n] = static_cast<std::uint32_t>(previous);
-                if (sweep_tag[frame]) sweep_windows[sweep_tag[frame]].passes[n] += ms; // ==== squeeze ====
+                if (sweep_tag[frame]) sweep_windows[sweep_tag[frame]].passes[n] += std::fmod(ms, 102.4); // ==== squeeze ==== (now and then the card stands still for 102.4 ms or a few of them: the frame's median drops that, these are sums)
             }
             previous = static_cast<std::int32_t>(n);
             previous_t = t;
@@ -1108,7 +1108,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         perf_lamp_paint = 0x200,  // painted lamps left out of the glow pass while they are off
         perf_glow_box = 0x400,    // the painted glow's passes only where it is on the screen
         perf_paced = 0x800,       // at most every 1 / 150 s, not every frame: the live reflection cube a face, the scene meter
-        perf_ray_keep = 0x20000000, // ==== ray tracing ==== the map's structures kept for a minute with every row of it off (prepare_rays; a whole run's: SKATE3_PERF_OFF)
+        perf_ray_keep = 0x80000, // ==== ray tracing ==== the map's structures kept for a minute with every row of it off (prepare_rays; a whole run's: SKATE3_PERF_OFF)
         perf_overlap = 0x2000,    // the host builds the next frame while this one is drawn (FrameParams::inputs_taken)
         perf_ray_steps = 0x10000, // ==== ray tracing ==== the smoothing by steps of 3 x 3 pixels and one step more, not of 5 x 5 (ray_smooth.frag)
         perf_ray_blur_once = 0x10000000, // the rays' light blurred in one pass, not across, then down (ray_blur.frag)
@@ -9063,7 +9063,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 std::cout << "RAY_TRACING world: a triangle does not fit its 32 bytes, the rays read this map's vertices\n";
                 tris.clear();
             }
-        }
+        } else if (perf_bits & perf_ray_tris) std::cout << "RAY_TRACING world: " << all.size() / 3 << " triangles, too many to pack: the rays read this map's vertices\n";
         ray_world_generation = map_geometry_generation;
         ray_materials.assign(material, material + map_materials.count);
         ray_world_scale = 1.f;
@@ -12786,6 +12786,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 std::cout << "; sky " << map_slim_programs[4] << '\n';
             }
             const auto program_of = [&](std::size_t r, bool park) -> std::uint32_t {
+                // (map.frag `native_world`: without the flag a row's program never runs, Skate 2's materials in a build without its programs)
+                if ((perf_bits & perf_census_flag) && r + 1 < data.materials.size() && !(data.materials[r + 1].flags & visual_material_flags::native_world)) return 0u;
                 const std::uint32_t w24 = bank[r * row + 24], w26 = bank[r * row + 26], w27 = bank[r * row + 27];
                 return !park ? w24 : w26 == 1u ? w27 : w26 == 2u && w27 ? w27 : w24;
             };
@@ -12799,8 +12801,6 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 std::map<std::uint32_t, std::uint64_t> weight; // a program -> the triangles its materials shade
                 std::uint64_t total = 0;
                 for (std::size_t r = 0; r < bank_rows; ++r) {
-                    // (map.frag `native_world`: without the flag a row's program never runs, Skate 2's materials in a build without its programs)
-                    if ((perf_bits & perf_census_flag) && r + 1 < data.materials.size() && !(data.materials[r + 1].flags & visual_material_flags::native_world)) continue;
                     if (const std::uint32_t id = program_of(r, park != 0)) {
                         named[(id >> 5) & 7u] |= 1u << (id & 31u);
                         weight[id] += triangles[r + 1];
@@ -15812,7 +15812,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 if (map_slim_own[4] && (perf & perf_sky)) return 7;
             } else if (slim && r.plain && (!r.alpha || slim_cut))
                 return r.plain > 1 && map_slim_own[r.plain - 2u] && (perf & perf_program_slim) ? r.plain + 1 : 2;
-            return map_lean_pipeline && !r.full && (perf & perf_lean_rest) ? 0 : 1;
+            return map_lean_pipeline && !r.full && ((perf & perf_lean_rest) || !(perf_bits & perf_lean_rest)) ? 0 : 1; // (off for a whole run: as compile_map_pipelines chose, the old way; off in a sweep's try: the whole shader)
         };
         const bool grouped = depth_prepass_drawn && world_culled && (perf & perf_group);
         if (p.show_map && map_opaque_indices) {

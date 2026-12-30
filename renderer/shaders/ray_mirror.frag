@@ -211,7 +211,7 @@ void main() {
     const RayHit there = itself ? ray_find(pc.camera.xyz, view, 1.001 * u.distance + 0.01, u.what == 1u ? RAY_GLASS : RAY_STILL, 0.0005)
                                 : ray_find(surface + u.normal * (0.004 + (u.what == 1u ? 0.001 * u.distance : 0.0)), mirrored, 300.0, RAY_ALL, 0.002);
     if (!there.found) {
-        if (rough) result = vec4(-1.0, 0.0, 0.0, shows);
+        if (rough || u.what == 1u) result = vec4(-1.0, 0.0, 0.0, shows); // (a pane too: "its ray found the sky" is not "it had no ray")
         return;
     }
     const vec4 before = before_too && !itself ? seen_before(there.place, there.normal) : vec4(0.0);

@@ -371,7 +371,7 @@ void s3_read_rays() {
         if (own.a == 0.0 && quarter) own = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(px & ~1, ivec2(0), last), 0);
         const bool mine = own.a != 0.0 && abs(abs(own.a) - here) <= slack;
         // (most of a picture reflects nothing: one look, not nine. The edge of a pane, or of a rough surface with one ray in four pixels, may have no ray of its own)
-        if (mine || quarter || ((s3_frame.host_rays.x & 1024u) != 0u && materials[3u * material].z == 2u)) {
+        if (mine ? own.a < 0.0 || own.r >= 0.0 : quarter || ((s3_frame.host_rays.x & 1024u) != 0u && materials[3u * material].z == 2u)) {
             const bool rough = mine ? own.a < 0.0 : materials[3u * material].z != 2u; // (ray_mirror.frag: 16 directions over 4 x 4 pixels, all of them in any 4 x 4)
             // (every other pixel: 8 x 8 pixels round this one, the outer two columns or rows half each where it is one of theirs, so that the mean moves with the pixel)
             const bool sparse = rough && quarter;
@@ -382,7 +382,7 @@ void s3_read_rays() {
             for (int k = 0; k < wide.x * wide.y; ++k) {
                 const ivec2 at = ivec2(k % wide.x, k / wide.x);
                 const vec4 mirror = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(from + (sparse ? 2 * at : at), ivec2(0), last), 0);
-                if (mirror.a == 0.0 || (mirror.a < 0.0) != rough || abs(abs(mirror.a) - here) > nearby) continue;
+                if (mirror.a == 0.0 || (mirror.a < 0.0) != rough || (mine && !rough && mirror.r < 0.0) || abs(abs(mirror.a) - here) > nearby) continue;
                 const float w = sparse ? (odd.x == 0 && (at.x & 3) == 0 ? 0.5 : 1.0) * (odd.y == 0 && (at.y & 3) == 0 ? 0.5 : 1.0) : rough ? 1.0 : k == 4 ? 4.0 : (k & 1) == 1 ? 2.0 : 1.0;
                 all += w;
                 if (mirror.r >= 0.0) sum += vec4(mirror.rgb, 1.0) * w;
@@ -3961,7 +3961,7 @@ void main() {
                             for (int k = 0; k < 4; ++k) {
                                 const vec2 at = moved + soft * vec2(k == 0 ? 1.0 : k == 1 ? -1.0 : 0.3, k == 2 ? 1.0 : k == 3 ? -1.0 : 0.3);
                                 const vec4 t = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(ivec2(at), ivec2(0), size - 1), 0);
-                                if (t.a > 0.0 && abs(t.a - here) < 0.15 * here + 0.3) mirror += vec4(t.rgb, 1.0);
+                                if (t.a > 0.0 && t.r >= 0.0 && abs(t.a - here) < 0.15 * here + 0.3) mirror += vec4(t.rgb, 1.0);
                             }
                         }
                         // (4096: they show the last frame's picture where it has what they found, ray_mirror.frag seen_before. Where all four looks know it nothing below is worked out)
