@@ -20,7 +20,7 @@ layout(push_constant) uniform Push {
     vec4 size;          // xy the picture in pixels, z the occlusion's reach (m), w unused
     uvec4 what;         // x as s3_frame.host_rays.x, z the rays a pixel
 } pc;
-layout(location = 0) out vec4 result;
+layout(location = 0) out vec4 result; // a: the three in one byte, for ray_blur.frag's looks at four pixels at once
 
 vec3 place_of(ivec2 px, float depth, out float distance) { // round the camera; distance: along the view, as gl_FragCoord.w has it
     const vec4 p = pc.clip_to_world * vec4((vec2(px) + 0.5) / pc.size.xy * 2.0 - 1.0, depth, 1.0);
@@ -42,7 +42,7 @@ vec2 disc(float k, float n) { // the k-th of n points spread evenly over a disc
     return r * vec2(cos(a), sin(a));
 }
 
-void main() {
+void trace() {
     result = vec4(1.0);
     const ivec2 px = ivec2(gl_FragCoord.xy);
     const float depth = texelFetch(scene_depth, px, 0).r;
@@ -83,26 +83,29 @@ void main() {
         // One of the lamps in reach, each as likely as the share of the light it gives here (as map.frag host_lamp_light has it): over the
         // block, how many of the picked ones are seen is the share of that light that arrives.
         const vec3 lamp_base = host_source_colour(vec3(1.0, 0.78, 0.52), s3_frame.host_lamp_temperature), world = pc.camera.xyz + p;
-        float total = 0.0;
+        float total = 0.0, lights[64]; // each lamp's, for the pick below; -1: out of reach
+        int count = 0;
         const uvec2 mask = host_lamp_cell(world);
         uvec2 lamps = mask;
         while ((lamps.x | lamps.y) != 0u) {
             const int i = host_next_light(lamps);
             vec3 l;
             const float reach = host_lamp_reach(i, world, l);
-            if (reach > 0.0) total += reach * max((dot(n, l) + 0.4) / 1.4, 0.0) * dot(host_lamp_colour(i, lamp_base), vec3(0.2126, 0.7152, 0.0722));
+            const float light = reach > 0.0 ? reach * max((dot(n, l) + 0.4) / 1.4, 0.0) * dot(host_lamp_colour(i, lamp_base), vec3(0.2126, 0.7152, 0.0722)) : -1.0;
+            total += max(light, 0.0);
+            lights[count++] = light;
         }
         if (total > 0.0) result.g = 0.0;
         for (int k = 0; total > 0.0 && k < rays; ++k) {
             float left_over = total * (mod(turn * 5.0 + 3.0, 16.0) + (float(k) + 0.5) * each) / 16.0;
             vec3 to = vec3(0.0);
             lamps = mask;
+            count = 0;
             while ((lamps.x | lamps.y) != 0u) {
                 const int i = host_next_light(lamps);
-                vec3 l;
-                const float reach = host_lamp_reach(i, world, l);
-                if (reach <= 0.0) continue;
-                left_over -= reach * max((dot(n, l) + 0.4) / 1.4, 0.0) * dot(host_lamp_colour(i, lamp_base), vec3(0.2126, 0.7152, 0.0722));
+                const float light = lights[count++];
+                if (light < 0.0) continue;
+                left_over -= light;
                 to = s3_frame.host_lamps[i].xyz - at;
                 if (left_over <= 0.0) break;
             }
@@ -122,4 +125,8 @@ void main() {
         }
         result.b = open;
     }
+}
+void main() {
+    trace();
+    result.a = dot(floor(result.rgb * vec3(4.0, 4.0, 8.0) + 0.5), vec3(1.0, 5.0, 25.0)) / 255.0; // (1, 2 or 4 rays a pixel: quarters, for b eighths; vk_renderer.cpp ray_qualities)
 }
