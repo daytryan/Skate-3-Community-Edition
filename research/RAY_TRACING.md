@@ -122,6 +122,10 @@ every material with a reflection, where the game's cube maps were soft by themse
 round it, a different one for each pixel of 4 x 4 (`ray_mirror.frag`; distance written negative), and `s3_read_rays` takes the mean of 4 x 4, which has all 16 in it: no noise, no history,
 the same one ray a pixel. What finds the sky counts as the game's own reflection, by its share (`s3_ray_mirror.a`). The one width for all materials is HOST: nothing in the game says how rough one is.
 
+Skate 1's and Skate 2's own shaders: every build of this branch before 2026-12-30 was configured without `SKATE1_RENDER_BIG` / `SKATE2_RENDER_BIG` (SHADER_LEAN.md 38), so San Vanelona and the
+Skate 1 maps were judged and measured with map.frag's stand-in, not as players see them. University and DownTown are not touched by it. To look at again there: the reflections' brightness (0.45),
+the tunnel, the presets. A right build says `WORLD_PROGRAMS ... without one: none` in a San Vanelona run.
+
 ## 7. Rendered videos
 
 User, 2026-12-29: "get it in the render video thing". Render Video (the Replay Editor's, the Advanced Editor's too) has a row Ray Tracing: As in Game (what the game or the edit has), Off, Low, Medium,
