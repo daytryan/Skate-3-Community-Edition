@@ -5,7 +5,7 @@ struct RayEmitter {
     vec4 at;     // xyz its middle, w its size (m2; a point's: 0)
     vec4 facing; // xyz the way it shines, 0 all round; w its light: what a surface square on to it, 1 m off, gets
     vec4 colour; // rgb (brightness 1), a its picture's texture (bits; 0 none: the colour alone)
-    vec4 uv;     // xy where on that picture, z how much of it (0..1)
+    vec4 uv;     // xy where on that picture, zw how much of it, across and down (0..1)
 };
 layout(set = 2, binding = 4, std430) readonly buffer RayEmitters { RayEmitter ray_emitters[]; };
 const int GLOW_CELLS = 48, GLOW_KEPT = 24; // vk_renderer.cpp ray_glow_cells, ray_glow_kept
@@ -38,7 +38,7 @@ float glow_from(uint i, vec3 p, vec3 n) {
     const vec3 to = e.at.xyz - p;
     const float d2 = dot(to, to);
     const vec3 l = to * inversesqrt(max(d2, 1e-6));
-    const float away = dot(e.facing.xyz, e.facing.xyz) > 0.0 ? max(0.05 + 0.95 * dot(-l, e.facing.xyz), 0.0) : 1.0;
+    const float away = max(1.0 - length(e.facing.xyz) + dot(-l, e.facing.xyz), 0.0); // (its facing is as long as its light goes to the front: 0.95 a lit board's, 0.5 a neon's, 0 a point's)
     const float reach = 900.0 * e.facing.w; // (vk_renderer.cpp: as far as it gives 1 / 900)
     const float edge = clamp(1.0 - (d2 * d2) / (reach * reach), 0.0, 1.0);
     // (a point is fairy lights: by day they are next to nothing, as the location arrows are, map.frag host_neon_scale)
@@ -49,13 +49,19 @@ vec3 glow_colour(uint i) { // what its part of its picture looks like from afar
     const RayEmitter e = ray_emitters[i];
     const uint picture = floatBitsToUint(e.colour.a);
     if (picture == 0u) return e.colour.rgb;
-    const ivec2 size = textureSize(sampler2D(textures[nonuniformEXT(picture)], samplers[0]), 0);
-    const vec3 texel = textureLod(sampler2D(textures[nonuniformEXT(picture)], samplers[0]), e.uv.xy, log2(max(float(max(size.x, size.y)) * e.uv.z, 1.0))).rgb;
-    return e.colour.rgb * texel * texel;
+    // (in 4 x 4 pieces, each squared by itself: thin letters on black, squared as one, gave a fifth of their light)
+    const vec2 size = vec2(textureSize(sampler2D(textures[nonuniformEXT(picture)], samplers[0]), 0)) * e.uv.zw;
+    const float lod = log2(max(max(size.x, size.y) * 0.25, 1.0));
+    vec3 sum = vec3(0.0);
+    for (int k = 0; k < 4; ++k) {
+        const vec3 texel = textureLod(sampler2D(textures[nonuniformEXT(picture)], samplers[0]), e.uv.xy + (vec2(k & 1, k >> 1) - 0.5) * 0.5 * e.uv.zw, lod).rgb;
+        sum += texel * texel;
+    }
+    return e.colour.rgb * sum * 0.25;
 }
 vec3 glow_place(uint i, vec3 from, float r, float a) { // somewhere on it (r 0..1, a an angle): a big sign's shadow is soft
     const RayEmitter e = ray_emitters[i];
-    const vec3 axis = dot(e.facing.xyz, e.facing.xyz) > 0.0 ? e.facing.xyz : normalize(e.at.xyz - from);
+    const vec3 axis = normalize(dot(e.facing.xyz, e.facing.xyz) > 0.0 ? e.facing.xyz : e.at.xyz - from);
     const vec3 t = normalize(cross(abs(axis.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), axis)), b = cross(axis, t);
     const float far = sqrt(r) * sqrt(e.at.w / 3.14159265) * 0.8;
     return e.at.xyz + t * (far * cos(a)) + b * (far * sin(a));

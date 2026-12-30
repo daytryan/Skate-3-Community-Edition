@@ -9233,9 +9233,14 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             if (part.area < 1e-4) continue;
             RayEmitter e;
             const double facing = std::sqrt(part.facing[0] * part.facing[0] + part.facing[1] * part.facing[1] + part.facing[2] * part.facing[2]);
+            // Neon letters and other small signs stand off their wall and shine to all sides, so the wall round them is lit too (user, 2026-12-30: "make da signs light up as
+            // well"); a big lit board shines to the front. HOST: from 1.5 to 6 m2 the one becomes the other
+            const float board = std::clamp((static_cast<float>(part.area) - 1.5f) / 4.5f, 0.f, 1.f), front = 0.5f + 0.45f * board;
+            const float off = facing > 0.3 * part.area ? (1.f - board) * std::min(0.3f * std::sqrt(static_cast<float>(part.area)), 0.25f) : 0.f; // m
             for (int k = 0; k < 3; ++k) {
-                e.at[k] = static_cast<float>(part.at[k] / part.area);
-                e.facing[k] = facing > 0.3 * part.area ? static_cast<float>(part.facing[k] / facing) : 0.f;
+                const float ahead = facing > 0.3 * part.area ? static_cast<float>(part.facing[k] / facing) : 0.f;
+                e.at[k] = static_cast<float>(part.at[k] / part.area) + ahead * off;
+                e.facing[k] = ahead * front;
                 e.colour[k] = 1.f;
             }
             e.at[3] = static_cast<float>(part.area);
@@ -9250,7 +9255,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             e.facing[3] = ray_glow_gain * ray_world_scale * std::min(bright, 4.f) * lamp * static_cast<float>(part.area) / 3.14159265f;
             std::memcpy(&e.colour[3], &picture, sizeof(float));
             for (int k = 0; k < 2; ++k) e.uv[k] = static_cast<float>(part.uv[k] / part.area);
-            e.uv[2] = std::clamp(std::max(part.high[0] - part.low[0], part.high[1] - part.low[1]), 0.f, 1.f);
+            for (int k = 0; k < 2; ++k) e.uv[2 + k] = std::clamp(part.high[k] - part.low[k], 0.f, 1.f);
             to.push_back(e);
         }
     }
@@ -9286,6 +9291,11 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             const auto all = ray_emitters.empty() ? std::span(&none, 1) : std::span<const RayEmitter>(ray_emitters);
             upload(ray_emitter_buffer, all.data(), all.size_bytes(), static_cast<std::uint32_t>(all.size()), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
             std::cout << "RAY_TRACING emissive lights: " << ray_world_emitters.size() << " of the map, " << ray_decor_emitters.size() << " of the decorations, " << ray_point_emitters.size() << " points\n";
+            static const float listed = [] { char* e = nullptr; std::size_t n = 0; const float r = _dupenv_s(&e, &n, "SKATE3_RAY_EMITTERS") == 0 && e ? static_cast<float>(std::atof(e)) : 0.f; std::free(e); return r; }();
+            if (listed > 0.f) // HOST test aid (SKATE3_RAY_EMITTERS=<metres>): the map's glowing things that near the camera
+                for (const RayEmitter& e : ray_world_emitters)
+                    if (length(Vec3{e.at[0], e.at[1], e.at[2]} - camera) < listed)
+                        std::printf("RAY_EMITTER at %.2f,%.2f,%.2f facing %.2f,%.2f,%.2f area %.2f light %.3f picture %.2fx%.2f\n", e.at[0], e.at[1], e.at[2], e.facing[0], e.facing[1], e.facing[2], e.at[3], e.facing[3], e.uv[2], e.uv[3]);
         } else if (ray_glow_grid.size() > 2 && std::memcmp(ray_glow_grid.data(), corner, sizeof corner) == 0) return;
         ++ray_glow_serial;
         constexpr std::size_t cells = std::size_t{ray_glow_cells} * ray_glow_cells;
