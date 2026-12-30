@@ -22,6 +22,32 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+NO MORE STUTTER WHEN ANOTHER PLAYER'S SKATER COMES IN (2026-12-30, on CE main f61944e0, from the Skate 2 Rust port's side)
+- Before: about a second after "<name> has joined pre-game lobby" the joiner's skater was put into the scene in one frame, 86 to 181 ms in a player's log,
+  again for each item of his that came later. Now a worker makes it ready while the game goes on and the frames copy its textures; the swap costs the game
+  thread about 1 ms (`DebugViewer::begin_extra_actor_swap` / `extra_actor_swap`, `VulkanRenderer::begin_model_swap` .. `finish_model_swap`).
+- The old way (`replace_extra_actors`) stays for the PB ghost and as the fall-back. `SKATE3_LIVE_SWAP=now` is the A/B.
+- `skate3_online_probe` can send a look (`--look-pro`, `--look-text`, `--look-file`, `--look-every`), to try joins without a second game.
+- Checked: full build; ctest 297 of 297, with a new one (`online_looks`). Hidden games on a local server: the frame a skater comes in took 59 to 95 ms before, under
+  12 ms after (a normal one is 7 ms there), with ray tracing too. Vulkan validation with synchronisation checks: silent, and it does report two faults put in on purpose. Two CE games: the joiner's skater, clothes
+  and custom board are right in the pictures. Design and numbers: research/ONLINE.md, last section.
+- NOT checked: on the real server with other people; an AMD or Intel card; more than three players at once; San Vanelona and custom maps.
+- Open: 14 to 42 ms in one frame as a round's opening scene or a turn ends (`post_lab`; there before this change).
+- Correction to the entry below: the frame of about 130 ms at a joiner's pack board was a second swap, not the wheels. The validation layer was off in its runs.
+
+NO MORE FREEZE WHEN A PLAYER JOINS A RUNNING CHALLENGE (2026-12-30, on CE main 1423eced, from the Skate 2 Rust port's side)
+- Before: at every round load (someone joins a running challenge, or the host starts one) every player's game read the challenge database and every mission
+  group's places again on the game thread: 545 to 690 ms in one frame. Now a worker reads them once, on joining a game, and every load takes them from
+  there (`online_challenge::Host::game_data`, about 50 MB kept). Read again when the DLC packs change.
+- Received custom items are checked, decoded and cached on a worker too (`online_items::Exchange`): 1 ms instead of about 160 for 18 MB from the cache.
+- Checked: full build; ctest 296 of 296, with a new one for the round loads (`online_round_load_retail`: `load`, `load_custom` and `load_skate1` give what reading
+  the files again gives; it fails when a part is left out). Hidden games on a local server, joins into a running Spot Battle: longest frame 605 to 608 ms
+  before, 41 to 42 ms after (33 ms is a normal frame there), the battle goes on in the right round. A custom item between two games: received, and from the cache.
+  Numbers: research/ONLINE.md, last section.
+- NOT checked: on the real server, with other people, rounds of custom maps and Skate 1 in the running game (their loads only in the test).
+- Open: the joiner's skater still costs one frame of 70 to 130 ms as he appears (`replace_extra_actors`, `update_visual_model`: every actor's lists are built
+  again and the new textures go up in one go), and one of about 130 ms when his board is a pack item ("wheels roll" in the log). San Vanelona's own challenges (`load_skate2_own`) still read their files at every load.
+
 PLAYTEST 825969 (2026-12-29, CE main 44a25bd1; user: "if everything weve done today is in main, including upstream, ... build the playtest, do it fast").
   Replaces 951463, which is release V.0.5.4.
 - Everything merged after 951463: the entries between this one and PLAYTEST 951463. Notes since V.0.5.4: build-dist\discord-825969.md.
