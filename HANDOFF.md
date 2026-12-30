@@ -50,7 +50,8 @@ RAY TRACING FASTER (2026-12-29, branch `claude/rt-speed-and-rr-732d33`, worktree
 - Merged `claude/ray-tracing-7eb622` (01663e84): stone, asphalt and tiles reflect softly, no longer like glass (map.frag s3_read_rays and s3_host_cube are that chat's version; a negative
   alpha in the reflection picture is a rough surface). The shaders compile; the C++ is still not built.
 - Merged main d399b437 (online: a joiner's skater is swapped in the background): `take_model_ranges` also clears `actor_unshown`, and the rays read the kept index lists. Not built.
-- Next: the queued build and measuring run (scratch plan1.json), then the dearest part first, pictures before and after.
+- NOT MEASURED YET: next is the measuring on `claude/rt-light-shafts-596c67`, which holds all of this; the run of its own (plan1.json) was taken out of the queue. Plan: that chat's rt-deep-dive\plan\README.md, and
+  speed-chat-extra.json in rt-deep-dive\ (ray tracing off, tables on the card or not).
 - Not pushed.
 
 NO MORE STUTTER WHEN ANOTHER PLAYER'S SKATER COMES IN (2026-12-30, on CE main f61944e0, from the Skate 2 Rust port's side)
