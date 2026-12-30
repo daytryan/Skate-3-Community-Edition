@@ -35,7 +35,9 @@ RAY TRACED LIGHT SHAFTS, AND THE RAYS MADE FASTER (2026-12-30, branch `claude/rt
 - TRAPS: old timings in the ray tracing chat's logs are from a card at under half its speed, some at 1600 x 900: no absolute figure from them. A build here has no Skate 1 / 2 shader programs unless configured with
   SKATE1_RENDER_BIG / SKATE2_RENDER_BIG (`build/job_all.sh` does): San Vanelona is then drawn another way than players see it. An old ray_*.spv in a sweep folder reads wild addresses.
 - Next: build, plan\valid.json, then sweep.json and looks.json, keep what wins, all tests, docs, pictures to driifty.
-- Not pushed.
+- PUSH: driifty's OK for this branch, in its own chat, 2026-12-30: "can u make it go faster pls and then push the fix": so after the build, the measuring, the pictures and every test, merged into main, main
+  alone, never forced. It takes along what waits on `claude/ray-tracing-7eb622` (the presets' second round, softer reflections, Render Video's Ray Tracing row): driifty was told.
+- Not pushed yet.
 
 RAY TRACING FASTER (2026-12-29, branch `claude/rt-speed-and-rr-732d33`, worktree `.claude\worktrees\rt-speed-and-rr-732d33`, side session of
   Core: S3CE; user: "anything to improve prof would be good"; "i dont want frame gen or upscale"; "okay scrap ray recon just optimise the rtx")
