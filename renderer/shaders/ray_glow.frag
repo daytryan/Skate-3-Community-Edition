@@ -19,7 +19,7 @@ layout(push_constant) uniform Push {
     mat4 clip_to_world;
     vec4 camera;
     vec4 size;
-    uvec4 what; // y the frame's number, z the lights a pixel picks
+    uvec4 what; // y the frame's number, z the lights a pixel picks (the upper half: where the frames before have plenty)
 } pc;
 layout(location = 0) out vec4 result; // rgb the light, a the pixel's distance
 
@@ -61,7 +61,8 @@ void main() {
     const ivec2 own = ivec2(gl_FragCoord.xy);
     const float turn = float(order[(own.y & 3) * 4 + (own.x & 3)]);
     // one pass over them all, for each of the picks: a light takes it from the ones before with its share of the light so far. Another pick every frame.
-    const int picks = clamp(int(pc.what.z), 1, 4);
+    int picks = clamp(int(pc.what.z & 0xffffu), 1, 4);
+    if (picks > int(pc.what.z >> 16) && ray_seen(vec3((vec2(px) + 0.5) / pc.size.xy * 2.0 - 1.0, texelFetch(scene_depth, px, 0).r), distance, true) >= RAY_PLENTY) picks = max(int(pc.what.z >> 16), 1);
     const float begin = turn + fract(52.9829189 * fract(dot(vec2(own >> 2), vec2(0.06711056, 0.00583715)))) + 9.8885438 * float(pc.what.y & 1023u); // (16 x the golden ratio's part)
     float pick[4], total = 0.0;
     int chosen[4]; // an emitter, or 1000000 + an arrow's point
@@ -87,7 +88,7 @@ void main() {
             if (pick[j] < share) chosen[j] = 1000000 + k, pick[j] /= share;
             else pick[j] = (pick[j] - share) / (1.0 - share);
     }
-    if (total < 1e-5) return;
+    if (total < glow_unseen()) return;
     const vec3 at = world + n * (0.004 + 0.0012 * distance);
     for (int j = 0; j < picks; ++j) {
         if (chosen[j] < 0) continue;
