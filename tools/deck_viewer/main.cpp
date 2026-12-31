@@ -18129,7 +18129,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
             std::shared_ptr<const pb_ghost::Track> track;std::string track_key; // the track and the session it is of
             std::future<pb_ghost::Track> loading;std::string loading_key,loading_label;
             bool rival=false,loading_rival=false; // ==== compare against ==== another player's run: its label is orange
-            std::vector<int> map;bool board_read=false;board_wheel_spin::Rig wheel_rig;board_wheel_spin::State wheels;std::size_t board_slots=0;
+            std::vector<int> map;replay::math::Rig rig;bool board_read=false;board_wheel_spin::Rig wheel_rig;board_wheel_spin::State wheels;std::size_t board_slots=0;
             std::string label;bool on=true,drawn=false;std::chrono::steady_clock::time_point read_at{};
             std::future<online_looks::Built> look_building;std::string look_shown; // its own look: the demo's skater (the recipe the pair shows)
         };
@@ -25034,7 +25034,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                     const auto& nis_body=lab.body();
                     if(story_nis->replay&&reel_end&&menu){ // the recorded run at the scene's clock (the scene ends on the recording's last frame)
                         const double length=track.length>0.?track.length:1.;
-                        reel_sample=menu->replay_sample_at((std::max)(menu->replay_first_time(),*reel_end-length+(std::min)(length,story_nis->time)));}
+                        reel_sample=menu->replay_sample_at(viewer,(std::max)(menu->replay_first_time(),*reel_end-length+(std::min)(length,story_nis->time)));}
                     const assets::trick_guide::Avatars nis_avatars{reel_sample?std::array<float,3>{reel_sample->hips.x,reel_sample->hips.y,reel_sample->hips.z}
                         :std::array<float,3>{std::bit_cast<float>(nis_body[4]),std::bit_cast<float>(nis_body[5])+0.921f,std::bit_cast<float>(nis_body[6])}};
                     auto shot=assets::trick_guide::evaluate(track,track.length>0.?(std::min)(1.,story_nis->time/track.length):0.,nis_avatars);
@@ -25777,6 +25777,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         if(g.map.empty()){
                             const auto names=viewer.extra_actor_joint_names(pb_ghost_first);
                             g.map=pb_ghost::joint_map(g.track->joints,names,viewer.extra_actor_joint_parents(pb_ghost_first));
+                            g.rig=replay::math::skin_rig(names,viewer.extra_actor_joint_parents(pb_ghost_first),viewer.extra_actor_inverse_bind(pb_ghost_first),g.track->joints);
                             const auto posed=static_cast<std::size_t>(std::count_if(g.map.begin(),g.map.end(),[](int r){return r>=0;}));
                             std::cout<<"PB_GHOST skin: "<<posed<<'/'<<names.size()<<" joints posed by the demo's "<<(g.track->joints.empty()?"own order":std::to_string(g.track->joints.size())+" recorded joints")<<'\n';
                             if(!posed)g.map={-2};} // (nothing to pose it with: not tried again for this track)
@@ -25793,7 +25794,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                         // the frame's skater shows tick (ticks - 2 + alpha) of the history (the recording's stamp: a capture after n ticks is tick n - 1)
                         const double tick=static_cast<double>(g.track->from)+(static_cast<double>(history.ticks())-2.0+static_cast<double>(alpha))-static_cast<double>(g.live_from);
                         pb_ghost::Pose pose;
-                        if(g.began_here&&g.map.front()!=-2&&(g.track->to<0||tick<static_cast<double>(g.track->to))&&pb_ghost::pose_at(*g.track,tick,g.map,pose)){
+                        if(g.began_here&&g.map.front()!=-2&&(g.track->to<0||tick<static_cast<double>(g.track->to))&&pb_ghost::pose_at(*g.track,tick,g.map,g.rig,pose)){
                             viewer.set_extra_actor_poses(pb_ghost_first,std::move(pose.palette)); // (the pose first: a look is kept only for a drawn instance)
                             viewer.set_extra_actor_poses(pb_ghost_first+1,board_wheel_spin::palette(g.wheel_rig,pose.board,{online_play::identity(),online_play::identity()},g.wheels,g.board_slots)); // (its track keeps the deck only: level trucks)
                             viewer.set_extra_actor_look(pb_ghost_first,{1.f,0.f,0.f},{0.f,0.f,1.f},.5f);
@@ -28392,7 +28393,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 if(lw_system)menu->replay_editor().extras=[&](skate3::viewer::DebugViewer& v,const replay::Sample& s,const FreeFlyCamera& c){ // ==== living world ==== the population at the playhead
                     const auto* cur=dynamic_cast<const LivingWorldReplay*>(s.extra.get());if(!cur)return;
                     const auto* prev=dynamic_cast<const LivingWorldReplay*>(s.extra_prev.get());
-                    lw_system->pose_replay(v,prev?&prev->frame:nullptr,cur->frame,s.extra_percent,{c.position.x,c.position.y,c.position.z},replay::math::joint_blend);};
+                    lw_system->pose_replay(v,prev?&prev->frame:nullptr,cur->frame,s.extra_percent,{c.position.x,c.position.y,c.position.z},replay::math::placement_blend);};
                 menu->replay_frame(viewer,test?replay_test_pad:pad_state.Gamepad,test||found_slot>=0,options.screenshot?1.0/60.0:frame_seconds);
                 menu->replay_editor().extras=nullptr;
                 cigarette_smoke::show(viewer,viewer::host::PauseMenuHost::cas_session().record.smoke); // ==== cigarette smoke ==== at the replayed head
