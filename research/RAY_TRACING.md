@@ -220,4 +220,11 @@ another place; soft surfaces took it by share. Now a ray that meets nothing show
 - **No fixed cube map anywhere** (user, 2026-12-31: "auto turn off the cubemap reflections"): what no ray answers for (characters, dropped objects, a shiny surface behind glass) shows the live cube while traced
   reflections are on, whichever source is picked (`live` where the frame's cube face is picked). Pools and the sea (`water_surface`: "water." and "ocean.default") stay the picked source's (`host_reflect.w`); waterfalls and other flowing water read a cube without being marked so, and show the live one. Enhancements > Reflections reads Ray Traced then, grey; the
   picked source is kept. For Live nothing changes; with Baked or Game Cube Maps the live cube's face is the price, 0.3 to 0.6 ms a frame.
+- **One reflection in a puddle**: `host_weather_ssr` still ran over the rays' answer, so with Live and Baked a lamp post stood there twice, the second one blocky and beside the first. `known` is now `mirror.a > 0`.
+- **Characters** never had a cube map: the game's own character programs, glasses included, have no cube look-up (`character_native.glsl`); only map.frag's stand-in for glass (family 13) has.
+- **Measured** (hidden runs, builds 839055b0 before, 12a59b0d this fix alone, 74575864 with everything of the day). The three sources against each other, share of pixels off by more than 8 of 255: University's square
+  1.9 % before, 0.1 % after; San Vanelona under the bridge 3.7 %, 0.2 %. What is left moves by itself (leaves, clouds). Frame time on the graphics card, 2560x1440, High, Live, steady part of one run each:
+  University 13.5 / 12.9 / 12.5 ms, University after rain 13.1 / 13.1 / 12.9, San Vanelona 12.8 / 12.7 / 13.0; about 0.3 ms of noise and more in the first number, so: no cost seen, and no gain claimed.
+  A ride at 4 m/s in San Vanelona, 25 frames: second difference 42.01 before, 42.03 after. Rays off, before against after: Industrial 0.002 of 255 apart, University 0.00 where nothing moves, San Vanelona 0.9 to 1.4
+  (at most a step or two everywhere; the same build twice is 0.7 apart there).
 - `ray_mirror.frag` marks nothing any more: a pixel with a distance has its whole reflection. An old `ray_mirror.spv` in a sweep folder still writes -1 and shows black.

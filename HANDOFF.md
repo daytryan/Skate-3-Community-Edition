@@ -38,9 +38,10 @@ NO CUBE MAP UNDER RAY TRACED REFLECTIONS (2026-12-31, branch `claude/rt-cube-map
   next update", then "push")
 - Where a reflection's ray met nothing, the reflection source's cube map (Live, Baked or Game) stayed there, with a second, wrong street in it. Now that ray shows the sky: a cube of the
   map's sky alone, drawn as the scene draws it (`ray_sky_image`, `record_reflection` with `sky`, `sky_cube_faces`). Glass, soft surfaces and wet ground. No new setting. research/RAY_TRACING.md 10.
-- PUSHED TO MAIN AT THE USER'S WORD BEFORE THE BUILD WAS DONE: when it went up only `ray_mirror.frag` had been compiled, by itself. The full build was running; no test, no picture and no timing yet.
-  A playtest or release from main waits for that result, which goes in here.
-- Still a cube map, by reading the code: a shiny surface behind a pane of glass, dropped objects and characters, the sea, what is over 400 m away.
+- On main, built and tested with the rest of the day's ray tracing (74575864: 297 of 297). Also in it: a lamp post stood in a puddle twice (the wet ground's march over the last picture lay on the rays' answer).
+- Looked at in hidden pictures: University's glass tower, glass roof and puddles, day and night, San Vanelona, Industrial: Live, Baked and Game are nearly the same picture now. No cost measured: 12.5 to 13.0 ms a frame
+  against 12.8 to 13.5 before (2560x1440, High, one run each, about 0.3 ms of noise). A moving camera flickers no more than before. Ray tracing off: the same picture. Numbers: research/RAY_TRACING.md 10.
+- Not looked at: rain falling, lightning, HDR, Render Video, a shiny dropped object (the three tried are dull).
 - For `claude/rt-speed-3`: `ray_mirror.frag` writes no -1 any more and `s3_ray_mirror.a` is 0 or 1; its `lone` and `beside` lines meet these. An old `ray_mirror.spv` in a sweep shows black.
 
 SKATE 1'S LONG SLEEVES (2026-12-29, branch `claude/s1-shirt-collars-d63a3c`, a side session of "Core: S3CE"; user, with a picture: "fix these arms look ass
