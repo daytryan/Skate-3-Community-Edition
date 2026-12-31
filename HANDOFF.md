@@ -22,6 +22,17 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+THE ERIC SHIRT: NO T-SHIRT THROUGH IT, AND WORN OPEN (2026-12-29, branch `claude/eric-shirt-open-e8b406`, a side session of "Core: S3CE"; user, with two pictures: "fix this and make it
+  openable pls"). research/CREATE_A_SKATER.md "The undershirt came through".
+- Skate 3's undershirt goes behind the Skate 1 / Skate 2 top worn over it (`tuck_undershirt`, `trim_undershirt`): Eric, Alex Chalmers, Fabio, Seb, Jerry Hsu and Skate 2's ten open tops. Skate 1's
+  pros' tops and Skate 2's open ones swell with Body Shape as Skate 3's long tee: no ledges, no belly through the front.
+- Edit Clothing > Wear Style on the Eric Shirt: Option 2 is worn open, on Skate 3's own open shirt, with the Undershirt row. Not Skate 1's other 23 button shirts (their pictures are laid out differently).
+- Merged with the sleeves (`claude/s1-shirt-collars-d63a3c`, fefda7fc), their work untouched; their `collar_fit` leaves the open style out. `foreign_cosmetics_build_version` 12.
+- Checked with single files built against another worktree's libraries: ctests `undershirt_fit` (new) and `collar_fit`, all tops before and after drawn and looked at, Skate 3's own the same to the bit.
+- On main 79ec4c49 (2026-12-31): the changed files compile without a warning; ctests `undershirt_fit`, `collar_fit` and `waist_fit` pass, linked with the ray tracing worktree's libraries.
+- NOT checked yet, queued in the shared queue (`build/eric/all.sh`): the full build, the full test run, pictures in the running game, the Wear Style and Undershirt rows in Edit Skater, a ride (the open shirt's cloth).
+- State: on main by the user's word (2026-12-31, "fire just push now"), before its full build and before it was seen in the game.
+
 RAY TRACING, THIRD ROUND OF SPEED-UPS (2026-12-31, branch `claude/ray-tracing-7eb622`; side session of Core: S3CE; user: "push any new optimisations", "push it")
 - Built and tested whole (3a0cae2a, 2026-12-31 14:32): full build without an error, ctest 297 of 297. That is also the first whole test of what went to main unbuilt today: no cube map under ray traced
   reflections (issue 37), Skate 1's sleeves with the trick name fix, the speed-ups below. The wet ground's second lamp post (issue 37) is repaired in it: no march through the screen where the rays know the answer.
