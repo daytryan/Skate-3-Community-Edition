@@ -312,7 +312,7 @@ layout(set = 0, binding = 30) uniform texture2D host_ray_bounce;
 layout(set = 0, binding = 31) uniform texture2D host_ray_mirror;
 layout(set = 0, binding = 32) uniform texture2D host_ray_glow;
 vec4 s3_ray_glow = vec4(0.0); // the light of what glows round here (signs, Christmas lights, the arrows: host_neon_light's too), a 1: known here
-vec4 s3_ray_mirror = vec4(0.0); // what this surface reflects (display values), a the share of it known here (the rest is sky: the game's own reflection)
+vec4 s3_ray_mirror = vec4(0.0); // what this surface reflects (display values), the sky too, a 1: known here
 vec3 s3_ray = vec3(-1.0);
 float s3_ray_flash = 1.0; // ==== weather ==== how much of the lightning's light reaches this pixel
 vec4 s3_ray_bounce = vec4(0.0); // the light from everywhere but the sun and the lamps (Path Tracing), a 1: known here
@@ -371,23 +371,21 @@ void s3_read_rays() {
         if (own.a == 0.0 && quarter) own = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(px & ~1, ivec2(0), last), 0);
         const bool mine = own.a != 0.0 && abs(abs(own.a) - here) <= slack;
         // (most of a picture reflects nothing: one look, not nine. The edge of a pane, or of a rough surface with one ray in four pixels, may have no ray of its own)
-        if (mine ? own.a < 0.0 || own.r >= 0.0 : quarter || ((s3_frame.host_rays.x & 1024u) != 0u && materials[3u * material].z == 2u)) {
+        if (mine || quarter || ((s3_frame.host_rays.x & 1024u) != 0u && materials[3u * material].z == 2u)) {
             const bool rough = mine ? own.a < 0.0 : materials[3u * material].z != 2u; // (ray_mirror.frag: 16 directions over 4 x 4 pixels, all of them in any 4 x 4)
             // (every other pixel: 8 x 8 pixels round this one, the outer two columns or rows half each where it is one of theirs, so that the mean moves with the pixel)
             const bool sparse = rough && quarter;
             const ivec2 odd = px & 1, wide = sparse ? 5 - odd : ivec2(rough ? 4 : 3), from = sparse ? px - 4 + odd : px - 1;
             const float nearby = 2.0 * slack + (sparse ? 2.0 * steep : 0.0);
             vec4 sum = vec4(0.0);
-            float all = 0.0;
             for (int k = 0; k < wide.x * wide.y; ++k) {
                 const ivec2 at = ivec2(k % wide.x, k / wide.x);
                 const vec4 mirror = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(from + (sparse ? 2 * at : at), ivec2(0), last), 0);
-                if (mirror.a == 0.0 || (mirror.a < 0.0) != rough || (mine && !rough && mirror.r < 0.0) || abs(abs(mirror.a) - here) > nearby) continue;
+                if (mirror.a == 0.0 || (mirror.a < 0.0) != rough || abs(abs(mirror.a) - here) > nearby) continue;
                 const float w = sparse ? (odd.x == 0 && (at.x & 3) == 0 ? 0.5 : 1.0) * (odd.y == 0 && (at.y & 3) == 0 ? 0.5 : 1.0) : rough ? 1.0 : k == 4 ? 4.0 : (k & 1) == 1 ? 2.0 : 1.0;
-                all += w;
-                if (mirror.r >= 0.0) sum += vec4(mirror.rgb, 1.0) * w;
+                sum += vec4(mirror.rgb, 1.0) * w;
             }
-            if (sum.a > 0.0) s3_ray_mirror = vec4(sum.rgb / sum.a, sum.a / all);
+            if (sum.a > 0.0) s3_ray_mirror = vec4(sum.rgb / sum.a, 1.0);
         }
     }
 #endif
@@ -2036,10 +2034,8 @@ float host_probe_reach(vec3 p) { return 1.0 - smoothstep(45.0, 70.0, distance(p,
 vec3 s3_probe_kept_r = vec3(0.0), s3_probe_kept_hit, s3_probe_kept_from;
 float s3_probe_kept_layer, s3_probe_kept_cover = -1.0;
 vec4 s3_host_cube(vec4 game, vec3 r, float live_weight) {
-    // ==== ray tracing ==== what the rays found, over the sky's share of the game's own
-    const vec4 traced = vec4(s3_ray_mirror.rgb, 1.0) * (s3_host_live_reflect ? live_weight : 1.0);
-    if (s3_rays && s3_ray_mirror.a >= 1.0) return traced;
-    if (!s3_host_live_reflect && !s3_host_baked_reflect) return s3_rays ? mix(game, traced, s3_ray_mirror.a) : game;
+    if (s3_rays && s3_ray_mirror.a > 0.0) return vec4(s3_ray_mirror.rgb, 1.0) * (s3_host_live_reflect ? live_weight : 1.0); // ==== ray tracing ==== (no cube map under it)
+    if (!s3_host_live_reflect && !s3_host_baked_reflect) return game;
     r = normalize(r);
     const bool probes = s3_on(OFF_PROBES) && s3_frame.host_probe_grid.w != 0.0;
     if (probes && (s3_probe_kept_cover < 0.0 || dot(r, s3_probe_kept_r) < 0.9999)) {
@@ -2056,7 +2052,7 @@ vec4 s3_host_cube(vec4 game, vec3 r, float live_weight) {
                           covered && !picture ? mix(r, normalize(s3_probe_kept_hit - s3_eye), s3_probe_kept_cover) : r, 0.0);
     if (picture) seen = mix(seen, vec4(host_probe_lit(s3_probe_kept_hit, s3_probe_kept_from, s3_probe_kept_layer, 0.0), 1.0), s3_probe_kept_cover);
     if (s3_host_live_reflect) seen *= live_weight;
-    return s3_rays ? mix(seen, traced, s3_ray_mirror.a) : seen;
+    return seen;
 }
 #ifdef SKATE3_NATIVE_WORLD
 // HOST water appearance, deliberately layered over the retail material. Use
@@ -3961,7 +3957,7 @@ void main() {
                             for (int k = 0; k < 4; ++k) {
                                 const vec2 at = moved + soft * vec2(k == 0 ? 1.0 : k == 1 ? -1.0 : 0.3, k == 2 ? 1.0 : k == 3 ? -1.0 : 0.3);
                                 const vec4 t = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(ivec2(at), ivec2(0), size - 1), 0);
-                                if (t.a > 0.0 && t.r >= 0.0 && abs(t.a - here) < 0.15 * here + 0.3) mirror += vec4(t.rgb, 1.0);
+                                if (t.a > 0.0 && abs(t.a - here) < 0.15 * here + 0.3) mirror += vec4(t.rgb, 1.0);
                             }
                         }
                         // (4096: they show the last frame's picture where it has what they found, ray_mirror.frag seen_before. Where all four looks know it nothing below is worked out)
@@ -3971,10 +3967,10 @@ void main() {
                             const bool water = puddle > 0.5;
                             seen = host_weather_ssr(world_position + wn * 0.02, r, water ? 0.0 : mix(0.03, 0.0, puddle), water ? 16 : 10, water ? 1.28 : 1.45, found);
                         }
-                        // where the ray leaves the picture: the live cube (Live Reflections), else the clouds (not looked up where the
-                        // picture has the whole of it)
-                        vec3 away = known ? 0.25 * mirror.rgb : vec3(0.0);
-                        if (!known && found < 1.0 && (s3_frame.host_weather_parts.x & 1024u) == 0u) {
+                        // where the ray leaves the picture: what the rays found, the sky too (==== ray tracing ====), else the live cube (Live
+                        // Reflections), else the clouds (not looked up where the picture has the whole of it)
+                        vec3 away = mirror.rgb / max(mirror.a, 1.0);
+                        if (mirror.a == 0.0 && found < 1.0 && (s3_frame.host_weather_parts.x & 1024u) == 0u) {
                             // ==== baked reflections ==== the world there by the nearest probe (sharp in standing water, softer on the
                             // rest): with Live Reflections the live cube's picture of the point the probe's distances give (this frame's
                             // light, lamps and all, seen from the camera; before, the cube was read along r as if the ground were at the
@@ -3999,8 +3995,6 @@ void main() {
                                 away = s3_host_live_reflect ? textureLod(samplerCube(host_reflect_map, samplers[2]), r, 1.0 + 3.0 * (1.0 - puddle)).rgb
                                                             : host_weather_clouds(s3_frame.host_weather_fog.rgb, r);
                             if (baked) away = mix(away, probe.rgb, probe.a);
-                            // ==== ray tracing ==== the rays' instead (the picture itself first, it has everything in it)
-                            if (mirror.a > 0.0) away = mix(away, mirror.rgb / mirror.a, mirror.a * 0.25);
                         }
                         lin = mix(lin, host_tone_in(mix(away, seen, found)), clamp(strength, 0.0, 1.0));
                     }
@@ -4130,7 +4124,7 @@ void main() {
     if (s3_rays && (s3_frame.host_rays.x & 256u) != 0u && s3_ray_mirror.a > 0.0) { out_colour = vec4(s3_ray_mirror.rgb, 1.0); return; } // ==== ray tracing ==== (SKATE3_RAYS 256: ray_mirror.frag)
     if (s3_on(OFF_ATMOSPHERE) && s3_lit_view) { // HOST mod Atmosphere: light bloom, then fog (the fog veils it)
         const vec3 view = sky_pixel ? sky_view : world_position - s3_eye;
-        if (s3_frame.host_atmos.z > 0.0 && host_lamps_on > 0.0 && !glow_card) // (a card is added: the halo is behind it already)
+        if (s3_frame.host_atmos.z > 0.0 && host_lamps_on > 0.0 && !glow_card && pc.camera_position.w >= 0.0) // (a card is added: the halo is behind it already; -1, the rays' sky: from where the camera stands)
             colour += host_light_halo(view, host_lamps_on * s3_frame.host_atmos.z, sky_pixel);
         if (!sky_pixel) {
             if (s3_frame.host_atmos.x != 0.0 || host_weather_hazy()) {

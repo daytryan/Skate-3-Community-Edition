@@ -9,12 +9,13 @@
 // HOST (Community Edition; not TU3) ==== ray tracing ==== (research/RAY_TRACING.md) Reflections: what the shiny surface at a pixel reflects, for the
 // world pass's own look-ups of a reflection (map.frag s3_host_cube, the wet ground). First which surface that is: a pane of glass in front of the
 // pre-pass's surface (in no depth: the glass is drawn later), else that surface itself where its material has a reflection in the game, or where it
-// is wet ground. Then one mirror ray, and what it finds as the game would draw it. Where it finds the sky the game's own reflection stays.
+// is wet ground. Then one mirror ray, and what it finds as the game would draw it; where it finds nothing, the sky (ray_sky), never a cube map under it.
 #include "frame_block.glsl"
 #include "host_lamp_reach.glsl"
 #include "ray_scene.glsl"
 #include "ray_shade.glsl"
 layout(set = 2, binding = 1) uniform sampler2D scene_depth;
+layout(set = 2, binding = 9) uniform samplerCube ray_sky; // the sky alone, as the scene draws it: clouds, haze, exposure and all (vk_renderer.cpp record_reflection `sky`)
 layout(push_constant) uniform Push {
     mat4 clip_to_world;
     vec4 camera;
@@ -23,7 +24,7 @@ layout(push_constant) uniform Push {
                 // reflects, 4096 the last frame's picture where it saw what the ray found, 8192 a rough surface sends one ray for 2 x 2 pixels
 } pc;
 // rgb the reflection (display values, as the cubes'), a the distance of the surface that shows it, 0 none. Negative: a rough surface, whose reflection is the
-// mean of 4 x 4 pixels (8 x 8 with 8192; map.frag s3_read_rays); r -1 there: this pixel's ray found the sky
+// mean of 4 x 4 pixels (8 x 8 with 8192; map.frag s3_read_rays)
 layout(location = 0) out vec4 result;
 
 vec3 tone(vec3 x) { // map.frag tone_out
@@ -210,8 +211,8 @@ void main() {
     const float shows = (rough ? -1.0 : 1.0) * u.distance / length(h.xyz);
     const RayHit there = itself ? ray_find(pc.camera.xyz, view, 1.001 * u.distance + 0.01, u.what == 1u ? RAY_GLASS : RAY_STILL, 0.0005)
                                 : ray_find(surface + u.normal * (0.004 + (u.what == 1u ? 0.001 * u.distance : 0.0)), mirrored, 300.0, RAY_ALL, 0.002);
-    if (!there.found) {
-        if (rough || u.what == 1u) result = vec4(-1.0, 0.0, 0.0, shows); // (a pane too: "its ray found the sky" is not "it had no ray")
+    if (!there.found) { // (under the horizon, past the map's edge or over the sea, which no ray meets: the horizon's, as map.frag ocean_sky; the dome is dark there)
+        result = vec4(textureLod(ray_sky, vec3(mirrored.x, max(mirrored.y, 0.0175 * length(mirrored.xz)), mirrored.z), 0.0).rgb, shows);
         return;
     }
     const vec4 before = before_too && !itself ? seen_before(there.place, there.normal) : vec4(0.0);
