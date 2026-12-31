@@ -22,6 +22,15 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+NO CUBE MAP UNDER RAY TRACED REFLECTIONS (2026-12-31, branch `claude/rt-cube-maps-3d1578`, side session of Core: S3CE; GitHub issue 37; user: "can u fix this pls before the
+  next update", then "push")
+- Where a reflection's ray met nothing, the reflection source's cube map (Live, Baked or Game) stayed there, with a second, wrong street in it. Now that ray shows the sky: a cube of the
+  map's sky alone, drawn as the scene draws it (`ray_sky_image`, `record_reflection` with `sky`, `sky_cube_faces`). Glass, soft surfaces and wet ground. No new setting. research/RAY_TRACING.md 10.
+- PUSHED TO MAIN AT THE USER'S WORD BEFORE THE BUILD WAS DONE: when it went up only `ray_mirror.frag` had been compiled, by itself. The full build was running; no test, no picture and no timing yet.
+  A playtest or release from main waits for that result, which goes in here.
+- Still a cube map, by reading the code: a shiny surface behind a pane of glass, dropped objects and characters, the sea, what is over 400 m away.
+- For `claude/rt-speed-3`: `ray_mirror.frag` writes no -1 any more and `s3_ray_mirror.a` is 0 or 1; its `lone` and `beside` lines meet these. An old `ray_mirror.spv` in a sweep shows black.
+
 DROP DEMOS ON THE LAUNCHER (2026-12-31, branch `claude/launcher-drag-demos-bc5d15` on CE main 33f8ca94, side session of the CE main session;
   user: "add drag in demos into the launcher")
 - `.s3demo` files dropped anywhere on the launcher's window are copied into the game's demos folder and picked on the Reel page (`reel.add`, `ReelPage.add`,
