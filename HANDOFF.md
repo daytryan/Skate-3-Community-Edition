@@ -22,11 +22,43 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+DROP DEMOS ON THE LAUNCHER (2026-12-31, branch `claude/launcher-drag-demos-bc5d15` on CE main 33f8ca94, side session of the CE main session;
+  user: "add drag in demos into the launcher")
+- `.s3demo` files dropped anywhere on the launcher's window are copied into the game's demos folder and picked on the Reel page (`reel.add`, `ReelPage.add`,
+  `MainWindow.dropEvent`); saved replays (`.s3replay`) too. A taken name gets a number, one that is there already (same contents, any name, PBs too) is only
+  picked, and a file that is no demo or has no end line is refused. The copy gets today's date, so it is on top here and in the game's My Replays.
+- The game needs no change: `reel_list` (replay/studio/src/reel.cpp) reads the folder each time My Replays opens, by extension and header, newest date first.
+- `demo_header`: a damaged "profile" line can no longer hang the launcher or give a raw Python message.
+- Checked: test_reel, test_mods_ui, test_custom_maps (57 pass, two of them new); pictures of the launcher from a scratch folder. The whole launcher suite on the merge with
+  b903d5d8: 420 of 420, with the test app at Windows' standard 3 lines a wheel notch.
+- TRAPS: test_wheel fails on a PC whose Windows wheel setting is not 3 lines (driifty's is 10; the same on main without this change): open, the test should set
+  it itself. QT_QPA_PLATFORM=offscreen has no Windows fonts, so four window-size tests fail in it: run the suite without it.
+- NOT checked: a real drag from Explorer by hand; a dropped demo opened in the running game; the packed launcher.exe (not built). On main by the user's word ("Yes, push it").
+
+RAY TRACING, SECOND PART: FASTER, LIGHT SHAFTS, SOFTER REFLECTIONS, PRESETS (2026-12-31, branch `claude/ray-tracing-7eb622`, holds `claude/rt-light-shafts-596c67` and
+  `claude/rt-speed-and-rr-732d33`; side session of Core: S3CE; user: "push what we got and look for more places to optimise while keeping it looking good and no fuzz")
+- Faster: University by the lights, High, 2560 x 1440: 36.0 ms a frame with every new way off, 21.2 with them, before the last two (about 3.4 ms more, each tried alone). A switch each (`PerfBit`,
+  SKATE3_PERF_OFF / _ON): the table and what may cost time (40000) in research/RAY_TRACING.md 9. Decided: no upscaler, no frame generation, no Ray Reconstruction (research/UPSCALING.md).
+- Light shafts: with God Rays and any ray tracing on, rays find the light in the air (`ray_shafts.frag`; section 8). driifty's test: "the fuzzing is really bad" = the signs' and bulbs' light in the air:
+  taken out, "its gone good shit". A mean over the whole picture does not show such fuzz: section 8 says how to look.
+- Small signs light the wall round them (4817c621, "make da signs light up as well"). A stronger light was tried and refused ("okay stop i like the old more"). OPEN: whether "the old" is 4817c621's signs
+  (what is in) or the dark ones before it; asked, not answered. For the dark ones: revert 4817c621's two files.
+- Stone, asphalt and tiles reflect softly, no longer like glass ("Yes, that"). Render Video has a Ray Tracing row up to Ultra (section 7). Presets after a second round of judging; Wide Sky for Big Sky.
+- Checked (839055b0, with main dcc7a95c in it): the full build, the first of everything pushed on 12-31 (bloom's last change, the Replay Editor's Skater row, replays' hands and legs); ctest 296 of 296.
+  Rays off against a build from before ray tracing (a locked camera; University by day, by night, in rain, with the Graphics Overhaul off, DownTown): no more apart than two runs of the old build are
+  (what sways, twinkles and falls). driifty's street in San Vanelona with their own settings: no glass on dry ground. San Vanelona's own programs were in the build (WORLD_PROGRAMS without one: none).
+- NOT checked: an AMD or Intel card, Vulkan 1.2, HDR, Party Play, Skate 1 and custom maps by picture; shafts by day and in rain, snow and storm; the rays-off check has no San Vanelona (no build from before
+  ray tracing has Skate 1's and 2's shader programs); a last look at all 25 presets in DownTown comes after the push.
+- TRAPS: a build here has no Skate 1 / 2 shader programs unless configured with SKATE1_RENDER_BIG / SKATE2_RENDER_BIG; a hidden run in San Vanelona needs SKATE1_DATA and SKATE2_DATA (the ISOs); an old ray_*.spv in
+  a sweep folder reads wild addresses. Reports of both hunts for speed: the hub's notes folder, `rt-deep-dive\`.
+- Next, on `claude/rt-speed-3` (compiled alone, not built or measured): Industrial's sea mirrored once and only while in sight, the Christmas trees' depth first, rough reflections by one ray for 2 x 2 pixels, the
+  signs' list walked with less work. Kept only if measured faster and without fuzz.
+
 HANDS AND LEGS KEEP THEIR LENGTH IN REPLAYS (2026-12-31, branch `claude/replay-stretched-hands-6683c8` on main 33f8ca94, worktree
   `.claude\worktrees\replay-stretched-hands-6683c8`, side session of Core: S3CE; user, with a picture of a palm drawn at twice its length: "also in
   replay this happens"; "right push"; on GitHub main since dcc7a95c, with the entry of the Skater row)
-- ON MAIN BUT NOT BUILT OR RUN YET (51b731cc). Build, tests and before / after pictures are in the queued job `replay-skater` (branch
-  `claude/replay-skater-toggle-a184f5` has this merged). The same maths in Python on the user's demos is all that is checked.
+- On main and built: the ray tracing branch's full build with it in (839055b0), ctest 296 of 296, `replay_recorder_tests` with the new checks among them.
+- NOT checked: by picture in the game, so that the flaps on the jeans are gone is by the numbers only (user: "push the fix idc that much ab testing").
 - Before: a replay blended two recorded poses' skin matrices as they are. Between two ticks a fast-turning joint left its bone (four fingers 9 to
   15 cm too far out, a hand up to 83 cm off), and the thigh / shoulder helper joints lost their scale per axis on the ticks too (up to 32 cm: the
   flaps on the jeans, by the numbers). Now each joint is blended on its parent and composed again, as TU3 does (0x8278CB00).
