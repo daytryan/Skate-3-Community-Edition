@@ -22,44 +22,24 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
-RAY TRACED LIGHT SHAFTS, AND THE RAYS MADE FASTER (2026-12-30, branch `claude/rt-light-shafts-596c67`, worktree `.claude\worktrees\rt-light-shafts-596c67`,
-  side session of Core: S3CE; user: "real light shafts would be cool"; "just use as many agents as u want and deep dive on it because the i want the rtx running a lot better")
-- Light shafts: with God Rays and any ray tracing on, rays find the light in the air (`ray_shafts.frag`; research/RAY_TRACING.md 8). No new row. Built and tried by driifty.
-- driifty's test, 2026-12-30: "the fuzzing is really bad ... insane arround the lights" = the signs' and bulbs' light in the air; taken out (4bcaf180): "its gone good shit".
-- Small signs light the wall round them (4817c621, "make da signs light up as well"). Then "the signs need more glow" (tried, never shown), then "okay stop i like the old more": the stronger glow is
-  taken back. OPEN: whether "the old" is 4817c621's signs or the dark ones before it; asked, not answered. For the dark ones: revert 4817c621's two files.
-- Speed: six reports on the rays, each checked by a second reader, then a review of the joined commit. Reports, verdicts, review and the measuring plan are in the hub's notes folder,
-  `rt-deep-dive\` (VERDICTS.md, REVIEW.md, plan\README.md: every switch with its hex value). Holds the speed chat's first batch too (entry below).
-- In: half the paths by better spread numbers, settled tiles rest every other frame, weak paths end by chance; five 3 x 3 smoothing steps, no full-size smoothing pass, passes in groups; one surface
-  search for 2 x 2 reflection pixels; the map's triangles and leaves in 32 bytes (not over 4 M triangles); lamps' list walked once; the map's structures built in portions and kept for a minute.
-- A switch each: `PerfBit`, now 64 bits, SKATE3_PERF_OFF / SKATE3_PERF_ON / a sweep's off= / on=. OFF by default because they change the picture: 1000000000 (wet ground by the last frame), 2000000000
-  (rough reflections at a quarter).
-- Measured at one place (University, High, 1440p): 21.2 ms with the new ways, 36.0 without, before the last two; the table and what may cost time (40000): research/RAY_TRACING.md 9.
-- Checked: every shader and `skate3_deck_viewer` build without a warning; moving and still pictures compared at University. NOT run here: ctest, the full build, valid.json / sweep.json / looks.json, San Vanelona's timings,
-  shafts by day and in rain, snow and storm, a rendered video, the rays-off same-picture check.
-- TRAPS: old timings in the ray tracing chat's logs are from a card at under half its speed, some at 1600 x 900: no absolute figure from them. A build here has no Skate 1 / 2 shader programs unless configured with
-  SKATE1_RENDER_BIG / SKATE2_RENDER_BIG (`build/job_all.sh` does): San Vanelona is then drawn another way than players see it. An old ray_*.spv in a sweep folder reads wild addresses.
-- 2026-12-31: the ray tracing chat (`claude/ray-tracing-7eb622`, now at 4817c621 too) builds, tests and pushes this, and does the further speed work (its message: driifty told it "push what we got and look for more places to optimise"). This branch pushes and builds nothing more.
-- PUSH: driifty's OK for this branch, in its own chat, 2026-12-30: "can u make it go faster pls and then push the fix": so after the build, the measuring, the pictures and every test, merged into main, main
-  alone, never forced. It takes along what waits on `claude/ray-tracing-7eb622` (the presets' second round, softer reflections, Render Video's Ray Tracing row): driifty was told.
-- Not pushed yet.
-
-RAY TRACING FASTER (2026-12-29, branch `claude/rt-speed-and-rr-732d33`, worktree `.claude\worktrees\rt-speed-and-rr-732d33`, side session of
-  Core: S3CE; user: "anything to improve prof would be good"; "i dont want frame gen or upscale"; "okay scrap ray recon just optimise the rtx")
-- Decided: no upscaler (FSR, XeSS, DLSS), no frame generation, no Ray Reconstruction. The whole task is speed. What was looked up: research/UPSCALING.md.
-- Written, NOT BUILT, NOT MEASURED: the paths' and the glowing things' light smoothed in one go (perf bit 4000), fewer rays where the frames before have plenty (8000), a cut-out triangle read
-  at one go, the reflections' surface test before its picture. `SKATE3_PERF_SWEEP="name:rays=<folder>"` tries other ray shaders by turns in one run.
-- Written after that, NOT BUILT either: skaters that are not shown (a map's challenge skaters: 31 MB of shapes fitted anew every frame at University and DownTown, under 1 MB without them)
-  stay out of the rays' scene; its tables and light lists are on the card, not in the PC's memory; no ray for a light too weak to see beside the sky's; map.frag looks once for a reflection where
-  it looked nine times.
-- From the ray tracing chat's old logs, 2560 x 1440, San Vanelona at night in rain, 20.5 ms a frame: the world pass 5.7 (4.2 without rays), sun and lamp rays 2.9, paths 2.7, reflections 2.2,
-  smoothing 1.2, glow 1.2, structures 0.6.
-- Merged `claude/ray-tracing-7eb622` (01663e84): stone, asphalt and tiles reflect softly, no longer like glass (map.frag s3_read_rays and s3_host_cube are that chat's version; a negative
-  alpha in the reflection picture is a rough surface). The shaders compile; the C++ is still not built.
-- Merged main d399b437 (online: a joiner's skater is swapped in the background): `take_model_ranges` also clears `actor_unshown`, and the rays read the kept index lists. Not built.
-- NOT MEASURED YET: next is the measuring on `claude/rt-light-shafts-596c67`, which holds all of this; the run of its own (plan1.json) was taken out of the queue. Plan: that chat's rt-deep-dive\plan\README.md, and
-  speed-chat-extra.json in rt-deep-dive\ (ray tracing off, tables on the card or not).
-- Not pushed.
+RAY TRACING, SECOND PART: FASTER, LIGHT SHAFTS, SOFTER REFLECTIONS, PRESETS (2026-12-31, branch `claude/ray-tracing-7eb622`, holds `claude/rt-light-shafts-596c67` and
+  `claude/rt-speed-and-rr-732d33`; side session of Core: S3CE; user: "push what we got and look for more places to optimise while keeping it looking good and no fuzz")
+- Faster: University by the lights, High, 2560 x 1440: 36.0 ms a frame with every new way off, 21.2 with them, before the last two (about 3.4 ms more, each tried alone). A switch each (`PerfBit`,
+  SKATE3_PERF_OFF / _ON): the table and what may cost time (40000) in research/RAY_TRACING.md 9. Decided: no upscaler, no frame generation, no Ray Reconstruction (research/UPSCALING.md).
+- Light shafts: with God Rays and any ray tracing on, rays find the light in the air (`ray_shafts.frag`; section 8). driifty's test: "the fuzzing is really bad" = the signs' and bulbs' light in the air:
+  taken out, "its gone good shit". A mean over the whole picture does not show such fuzz: section 8 says how to look.
+- Small signs light the wall round them (4817c621, "make da signs light up as well"). A stronger light was tried and refused ("okay stop i like the old more"). OPEN: whether "the old" is 4817c621's signs
+  (what is in) or the dark ones before it; asked, not answered. For the dark ones: revert 4817c621's two files.
+- Stone, asphalt and tiles reflect softly, no longer like glass ("Yes, that"). Render Video has a Ray Tracing row up to Ultra (section 7). Presets after a second round of judging; Wide Sky for Big Sky.
+- Checked (839055b0, with main dcc7a95c in it): the full build, the first of everything pushed on 12-31 (bloom's last change, the Replay Editor's Skater row, replays' hands and legs); ctest 296 of 296.
+  Rays off against a build from before ray tracing (a locked camera; University by day, by night, in rain, with the Graphics Overhaul off, DownTown): no more apart than two runs of the old build are
+  (what sways, twinkles and falls). driifty's street in San Vanelona with their own settings: no glass on dry ground. San Vanelona's own programs were in the build (WORLD_PROGRAMS without one: none).
+- NOT checked: an AMD or Intel card, Vulkan 1.2, HDR, Party Play, Skate 1 and custom maps by picture; shafts by day and in rain, snow and storm; the rays-off check has no San Vanelona (no build from before
+  ray tracing has Skate 1's and 2's shader programs); a last look at all 25 presets in DownTown comes after the push.
+- TRAPS: a build here has no Skate 1 / 2 shader programs unless configured with SKATE1_RENDER_BIG / SKATE2_RENDER_BIG; a hidden run in San Vanelona needs SKATE1_DATA and SKATE2_DATA (the ISOs); an old ray_*.spv in
+  a sweep folder reads wild addresses. Reports of both hunts for speed: the hub's notes folder, `rt-deep-dive\`.
+- Next, on `claude/rt-speed-3` (compiled alone, not built or measured): Industrial's sea mirrored once and only while in sight, the Christmas trees' depth first, rough reflections by one ray for 2 x 2 pixels, the
+  signs' list walked with less work. Kept only if measured faster and without fuzz.
 
 THE REPLAY EDITOR'S SKATER ROW: THE REPLAY'S SKATER OR YOUR OWN (2026-12-31, branch `claude/replay-skater-toggle-a184f5` from CE main 33f8ca94,
   with `claude/replay-stretched-hands-6683c8` 51b731cc merged in; user: "make a toggle for use custom or replay skater when viewing a demo", "just push it").
