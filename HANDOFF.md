@@ -61,6 +61,15 @@ RAY TRACING FASTER (2026-12-29, branch `claude/rt-speed-and-rr-732d33`, worktree
   speed-chat-extra.json in rt-deep-dive\ (ray tracing off, tables on the card or not).
 - Not pushed.
 
+THE REPLAY EDITOR'S SKATER ROW: THE REPLAY'S SKATER OR YOUR OWN (2026-12-31, branch `claude/replay-skater-toggle-a184f5` from CE main 33f8ca94,
+  with `claude/replay-stretched-hands-6683c8` 51b731cc merged in; user: "make a toggle for use custom or replay skater when viewing a demo", "just push it").
+- "Skater: Replay / Mine" under HUD in the editor's menu and at the top of the Advanced Editor's Look tab, only for a demo or saved replay of another skater. It
+  swaps the drawn skater in place; Quick Export, Render Video and Export to Blender follow it; the pick lasts for the game run; leaving the editor puts this
+  game's skater back. A replay whose skater cannot be shown says why. Player text docs/DEMOS.md, design and numbers research/REPLAY_EDITOR.md section 7.
+- No bind correction: every skater's body is bound to the same skeleton (108 pros measured, a few fingers and toes up to 8 mm off), and faces are recorded as the Head's.
+- PUSHED TO MAIN BEFORE ANY BUILD, at the user's word, while they played: neither this nor the stretched hands fix has been compiled, tested or run. The build, all
+  tests and the hidden runs wait in the shared queue (job `replay-skater`). A playtest or release from main waits for that result.
+
 NO MORE STUTTER WHEN ANOTHER PLAYER'S SKATER COMES IN (2026-12-30, on CE main f61944e0, from the Skate 2 Rust port's side)
 - Before: about a second after "<name> has joined pre-game lobby" the joiner's skater was put into the scene in one frame, 86 to 181 ms in a player's log,
   again for each item of his that came later. Now a worker makes it ready while the game goes on and the frames copy its textures; the swap costs the game
