@@ -54,6 +54,20 @@ RAY TRACING, SECOND PART: FASTER, LIGHT SHAFTS, SOFTER REFLECTIONS, PRESETS (202
 - Next, on `claude/rt-speed-3` (compiled alone, not built or measured): Industrial's sea mirrored once and only while in sight, the Christmas trees' depth first, rough reflections by one ray for 2 x 2 pixels, the
   signs' list walked with less work. Kept only if measured faster and without fuzz.
 
+HANDS AND LEGS KEEP THEIR LENGTH IN REPLAYS (2026-12-31, branch `claude/replay-stretched-hands-6683c8` on main 33f8ca94, worktree
+  `.claude\worktrees\replay-stretched-hands-6683c8`, side session of Core: S3CE; user, with a picture of a palm drawn at twice its length: "also in
+  replay this happens"; "right push"; on GitHub main since dcc7a95c, with the entry of the Skater row)
+- On main and built: the ray tracing branch's full build with it in (839055b0), ctest 296 of 296, `replay_recorder_tests` with the new checks among them.
+- NOT checked: by picture in the game, so that the flaps on the jeans are gone is by the numbers only (user: "push the fix idc that much ab testing").
+- Before: a replay blended two recorded poses' skin matrices as they are. Between two ticks a fast-turning joint left its bone (four fingers 9 to
+  15 cm too far out, a hand up to 83 cm off), and the thigh / shoulder helper joints lost their scale per axis on the ticks too (up to 32 cm: the
+  flaps on the jeans, by the numbers). Now each joint is blended on its parent and composed again, as TU3 does (0x8278CB00).
+- `replay::math::blend_pose` / `skin_rig`, `EditorHost::sample`, `DebugViewer::skins`; both editors and their exports, loaded demos, the other
+  recorded skaters, the highlight reels, the PB ghost. Nothing recorded or saved changed. research/REPLAY_EDITOR.md "Two recorded poses blended".
+- "STRETCHED LIMBS" (2026-12-13): this explains it in a shown demo, not on the player's own skater in live play, who is posed another way.
+- Open: the recorded ticks themselves have an arm or leg bone 3 to 9 cm too long or short on .1 to 3.7 % of the ticks (the physical skater's joints
+  giving way), so live play has that too; whether TU3 does is not known.
+
 THE REPLAY EDITOR'S SKATER ROW: THE REPLAY'S SKATER OR YOUR OWN (2026-12-31, branch `claude/replay-skater-toggle-a184f5` from CE main 33f8ca94,
   with `claude/replay-stretched-hands-6683c8` 51b731cc merged in; user: "make a toggle for use custom or replay skater when viewing a demo", "just push it").
 - "Skater: Replay / Mine" under HUD in the editor's menu and at the top of the Advanced Editor's Look tab, only for a demo or saved replay of another skater. It
