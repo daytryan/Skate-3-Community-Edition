@@ -6,6 +6,8 @@ Date: 2026-10-31. Goal (user): implement all of Edit Skater 1:1. Labels: **V** v
 struct/enum types are from another build and misname fields, so `this` is retyped to `char *` (`cas_dump2.py`) and offsets are
 mapped by hand (below). Working notes / generated tables: `research/private/cas/` (ctor stores, option table, decompile
 extracts). Data export: `tools/cas/cas_export.py` -> `private/menu/cas/`.
+The measurements quoted below as foreign_cosmetics_tests / data test "INFO ..." (and SKATE3_MARQUEE_BOARD_DUMP) checked nothing and were taken out on
+2026-12-29; to measure again: `git show 29d1c70f:assets/tests/foreign_cosmetics_tests.cpp`.
 
 ## Front-end state (V)
 
@@ -1713,6 +1715,12 @@ nothing waits for it any more. The swap itself
   (ID_COMMON_CANCEL): the graphics as they were before the A, X or drop that opened the screen (`FeState::before_placing`), so a new one
   comes off again and one that was on goes back where it was. The clothes X takes off or puts on stay. A dropped picture goes back to the menu
   it was dropped on (several dropped at once: all of them go).
+- The way out of a shirt's graphics (2026-12-29; user: "when putting graphics onto a shirt you always get stuck on the adding graphics menu and u cant
+  exit it"). R: Shirt Graphic Location (33) has B type 0, no B: the player left through A in Adjust Graphic (Merchandise). H: since A goes back to
+  the list, 33 > 12 > 13 / 14 / 37 > 34 only led back to 33, whatever was pressed, and Edit Skater saves at its Finish alone. 33 shows B Back
+  now (type 2, as Tattoo Categories got when the tattoos' A changed), to Edit Clothing with the list's own camera. Every menu with B type 0
+  left is one whose A leaves it (the value menus). A change to what A does on an adjust screen: check the menus under it.
+  From the code alone so far: not built, not run (2026-12-29 15:55).
 
 ## What is on comes first (HOST, 2026-12-25; user: "make it so the edit skater selection thats picked always shows first if its multiselection like props show em all that are selected at the top")
 

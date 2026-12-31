@@ -221,6 +221,10 @@ int main() {
                 if (at >= 0) for (const auto& r : all.screens[static_cast<std::size_t>(at)].rows) if (r.title == title) return r;
                 throw std::runtime_error(std::string("no ") + title + " row on Better Party Play's page");
             };
+            check(row("Play Area Edge").text() == "On", "Better Party Play: Play Area Edge is on with nothing saved");
+            row("Play Area Edge").change(1);
+            check(read(priv / "mod-data" / "party-play-plus" / "storage.txt").find("edge\tb:0") != std::string::npos, "switched off, it is saved as the mod's flag");
+            row("Play Area Edge").change(1);
             check(row("Bounding Box Walls").text() == "Off", "Better Party Play: Bounding Box Walls is off with nothing saved");
             check(row("Wall Opacity").text() == "30%", "Wall Opacity starts at 30%");
             row("Wall Opacity").change(-1); row("Wall Opacity").change(-1); row("Wall Opacity").change(-1);
@@ -503,6 +507,35 @@ int main() {
             check(lit(u"Fisheye Border: On"), "which brings the Fisheye Border row below it");
             push(0x2000);
             check(!replay.popup->is_open(), "B closes the menu");
+            // ==== quick export ==== (user 2026-12-29: "allow to quick export to rename it, and also allow quick export to be all the fps values")
+            push(editor.skate_create ? 0x4000 : 0x2000);
+            push(0x0002);
+            push(0x1000);
+            check(replay.popup->is_open() && lit(u"Export"), "A on Quick Export: its popup, on Export");
+            push(0x0002);
+            push(0x0008);
+            check(lit(u"Frame Rate: 120 fps"), "down and right: 120 fps, with the highlight still on it");
+            push(0x0004);
+            push(0x0004);
+            check(lit(u"Frame Rate: 30 fps"), "left twice: 30 fps");
+            push(0x2000);
+            check(!replay.popup->is_open(), "B closes it");
+            std::string named; // the naming box on the finished video, under the Advanced Editor (this editor suppressed): typed, then the pad's A
+            const auto rename = std::exchange(replay.model.rename_video, [&](const std::string& typed) { named = typed; return "Video saved: " + typed; });
+            editor.set_suppressed(true);
+            editor.name_video("Video saved: replay-1", "replay-1");
+            for (int i = 0; i < 4; ++i) push(0);
+            check(host->typing() && host->typing() == editor.name_popup, "the naming box has the keyboard");
+            if (auto* box = host->typing()) for (const char c : std::string_view(" line")) box->type(static_cast<char32_t>(c));
+            std::vector<render::UiVertex> vertices;
+            std::vector<render::UiBatch> batches;
+            editor.render(vertices, batches);
+            check(!vertices.empty(), "the naming box is drawn, the editor under it not");
+            for (int i = 0; i < 4; ++i) push(i ? 0 : 0x1000);
+            check(named == "replay-1 line" && !editor.name_popup->is_open(), "A names the video and closes the box");
+            check(!replay.popup->is_open() && editor.take_name_line() == "Video saved: replay-1 line", "its line is the Advanced Editor's");
+            editor.set_suppressed(false);
+            replay.model.rename_video = rename;
             editor.close();
             for (int i = 0; i < 60; ++i) editor.update(1. / 60.);
             replay.other_fisheye = false;
@@ -1195,12 +1228,13 @@ int main() {
         press(assets::FeInput::right); // On
         check(render::host_lighting().weather.fade, "Weather Fade On again");
         press(assets::FeInput::up); // Random Every
-        { // a long run of it: a change every 1.2 to 2.8 minutes, never the same twice running, snow rarely
+        { // a long run of it: a change every 1.2 to 2.8 minutes, never the same twice running, snow rarely (the draws are not seeded: over
+          // a quarter of this time snow came up more than half as often as rain by chance in 1 run of 57)
             std::array<int, render::weather_kinds> picks{};
             int changes = 0, last = render::host_lighting().weather.kind;
             bool repeat = false;
             double longest = 0, since = 0;
-            for (int f = 0; f < 120000; ++f) {
+            for (int f = 0; f < 480000; ++f) {
                 mm.frame(1.0, {});
                 since += 1.0;
                 for (const auto& line : mm.take_log())
@@ -1214,9 +1248,9 @@ int main() {
                         last = now;
                     }
             }
-            std::cout << "    random weather over 120000 s: " << changes << " changes; clear " << picks[0] << ", snow " << picks[1] << ", rain "
+            std::cout << "    random weather over 480000 s: " << changes << " changes; clear " << picks[0] << ", snow " << picks[1] << ", rain "
                       << picks[2] << ", storm " << picks[3] << ", cloudy " << picks[4] << ", sunny " << picks[5] << ", after rain " << picks[6] << ", light snow " << picks[7] << '\n';
-            check(changes > 700 && changes < 1700 && longest <= 2.8 * 60 + 1 && !repeat, "Random Weather changes every 1.2 to 2.8 minutes, never to the same");
+            check(changes > 2800 && changes < 6800 && longest <= 2.8 * 60 + 1 && !repeat, "Random Weather changes every 1.2 to 2.8 minutes, never to the same");
             check(std::all_of(picks.begin(), picks.end(), [](int n) { return n > 0; }) && picks[1] * 100 < changes * 10 &&
                       picks[1] * 2 < picks[2],
                   "every weather comes up, snow rarely (under a tenth of the changes, under half as often as rain)");

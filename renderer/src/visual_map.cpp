@@ -118,8 +118,9 @@ void append_skater(VisualMapData& out, const assets::SkaterModel& skater, std::u
         // character_skin, defaultcharacter*) culls back faces in its default technique. Hair keeps its own two-pass route and
         // any other hair stays two-sided (the hair effects' pass 0 culls front faces). Bundles not named after the retail CAS slots
         // ("Retail_<slot>": living-world pedestrians and vehicles) stay unculled: their recipe material -> collection mapping is
-        // not recovered (the pedestrians' livingworld_stamp effect is unculled in TU3).
-        if (!source.hair_passes && source.name.starts_with("Retail_") && source.name.find("Hair") == std::string::npos)
+        // not recovered (the pedestrians' livingworld_stamp effect is unculled in TU3). What he wears: assets::worn_material.
+        if (!source.hair_passes && source.name.starts_with("Retail_") && source.name.find("Hair") == std::string::npos &&
+            (source.one_sided || !assets::worn_material(source.name)))
             material.flags |= visual_material_flags::culls_back;
         out.materials[material_base + static_cast<std::uint32_t>(i) + 1] = material;
     }

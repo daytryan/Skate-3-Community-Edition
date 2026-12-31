@@ -460,6 +460,7 @@ swapped in (`DebugViewer::replace_extra_actors`) rebuilt and uploaded the whole 
 Now the skater model's part alone is replaced in place (`render::build_visual_model`, `VulkanRenderer::update_visual_model`): see
 research/ONLINE.md "The join freeze" for the design, the measurements and what is left. Diagnostics: `LIVE_UPLOAD` log lines (each
 swap's cost by step), `SKATE3_LIVE_UPLOAD=full` (the old whole upload), `--frame-timing` (`FRAME_SLOW` lines).
+Since 2026-12-30 the online swap runs beside the frames and costs the game thread about 1 ms (research/ONLINE.md "The skater swap in the background").
 
 ## 12. Memory: the 10 GB (2026-12-08, branch `ram-usage`)
 
@@ -1351,7 +1352,7 @@ Performance Mode gains little: it never drew most of what the batch makes cheape
   material `plain_world_material` takes: one it skips has no depth at all, and what lies under it, drawn later, shows through. That was
   `environment.decal2` until 2026-12-24 (DownTown's car park, Industrial's GiVeR Fest slab): its `decal2_uv` bit was read as an actor's
   look slot (`visual_material_flags::look_slot`). To see whether a hole in the world is this one: `SKATE3_PERF_OFF=20` fills it.
-- **The characters' solid triangles in the pre-pass**: the world behind the skater is not shaded any more. Not an actor with a look slot:
+- **The characters' solid triangles in the pre-pass** (their outsides: CULLING.md section 5): the world behind the skater is not shaded any more. Not an actor with a look slot:
   its pixels can fade out, and a hole with no world behind it is black. A swap in place gives `build_visual_model` the slots first (`look_flags`).
 - **The characters' slim shader**, and their input banks as a buffer (binding 28) instead of a texture.
 - **Painted glow**: only the runs in view, none while there are none; painted lamps left out while they are off (they were drawn black

@@ -707,6 +707,17 @@ float s3_environment_csm(vec3 p) {
     const float infront = blurred.x >= clamp(d - s3_frame.blur_bias.x, 0.0, 1.0) ? 1.0 : 0.0;
     return clamp(1.0 - blurred.y + infront, 0.0, 1.0);
 }
+// ==== city layer ==== a built piece casts into the cascades itself (in a park it does not, TU3): the lookup is moved off its surface by the reach
+// of the blur (5 texels of the 512 the pixel's cascade has) times the sine to the sun, or the piece is in stripes of its own shadow. None on a
+// side the sun does not reach. `n` faces the camera.
+float s3_piece_csm(vec3 p, vec3 n) {
+    const vec4 P = vec4(p, 1.0);
+    const vec2 at = vec2(dot(s3_frame.csm_row0[0], P), dot(s3_frame.csm_row1, P)), at1 = at * s3_frame.csm_row0[1].xy + s3_frame.csm_row0[1].zw;
+    const float zoom = max(abs(at.x), abs(at.y)) < 0.99 ? 1.0 : max(abs(at1.x), abs(at1.y)) < 0.99 ? s3_frame.csm_row0[1].x : s3_frame.csm_row0[2].x;
+    const float texel = 1.0 / (256.0 * zoom * length(s3_frame.csm_row0[0].xyz));
+    const float ndl = max(dot(n, s3_frame.host_sun.y < 0.0 ? -s3_frame.host_sun.xyz : s3_frame.host_sun.xyz), 0.0);
+    return mix(1.0, s3_environment_csm(p + n * (5.0 * texel * sqrt(1.0 - min(ndl * ndl, 1.0)))), smoothstep(0.0, 0.1, ndl));
+}
 // postfx_deck_AO: saturate(board(uv) + |h| * params.z + colour.w); uv from the
 // board-space x/z, h = board-space y. The stencil mask of characters is the
 // caller's world-only condition.
@@ -2414,6 +2425,7 @@ void main() {
     // the frame's variant the other 46 programs are compiled out.
     // (not const: a material whose program the bound set lacks is shaded as Performance Mode shades it, below)
     bool performance_world = s3_slim == 0u && (!s3_on(OFF_PROGRAMS) || (s3_frame.host_water.w & 1u) != 0u);
+    float city_piece = 0.0; // ==== city layer ==== > 0: a skate.Park piece in a world without a park's lightmap; its light's scale there
 #ifdef SKATE3_NATIVE_WORLD
     native_world=s3_slim!=0u||((m2.w&64u)!=0u&&m3.w!=0u);
     // A DMO (dynamicobject / alphatestdynamicobject, bank word 26 = 1): its state-0 technique by RenderMan+0x34786 (0x827C1188; the
@@ -2429,6 +2441,9 @@ void main() {
     // stays, INFERRED), which adds the park far set (shadowAtlasExponential) and g_DynamicShadowColour to the `default` program.
     else if(s3_slim==0u&&native_world&&s3_frame.park_flags.x!=0u&&s3_world_word(m3.w,material,26)==2u)
         dmo_program=s3_world_word(m3.w,material,27);
+    // ==== city layer ==== (word 26 = 3, viewer/src/retail_world.cpp): lit below, on its own program or on the plain path. Not the item held over
+    // the catalogue: its `foreground` programs read no lightmap (techniques 3 / 4), it looks as it does in a park
+    else if(s3_slim==0u&&native_world&&park_technique<3u&&s3_world_word(m3.w,material,26)==3u)city_piece=uintBitsToFloat(s3_world_word(m3.w,material,20));
     // ==== performance mode ==== (render/host_sky.hpp): the world is shaded by the plain path below (its colour, the baked lightmap,
     // the game's tone), not by its translated TU3 programs; in the frame's variant the whole program switch is compiled out.
     if(performance_world&&(dmo_program!=0u||!s3_performance_keeps(s3_world_word(m3.w,material,24)))){native_world=false;dmo_program=0u;}
@@ -2527,6 +2542,7 @@ void main() {
     // HOST (Custom Cosmetics PBR): the surface's tangent frame (T = dP/du, B = dP/dv) and the uv gradients, from the uniform block
     // below; the PBR branch's normal and emissive lookups use them.
     vec3 pbr_t = vec3(0.0), pbr_b = vec3(0.0), pbr_normal = vec3(0.0), pbr_emissive = vec3(0.0);
+    float pbr_side = 1.0;
     vec2 pbr_uv_dx = vec2(0.0), pbr_uv_dy = vec2(0.0);
     const bool pbr_material = s3_slim == 0u && (m2.w & FLAG_HOST_PBR) != 0u && (m2.w & FLAG_DYNAMIC_LIT) != 0u && m3.z != 0u;
     vec3 n = normalize(world_normal);
@@ -2602,9 +2618,10 @@ void main() {
         vec2 du1 = dFdx(uv), du2 = dFdy(uv);
         vec3 tt = cross(dp2, n0) * du1.x + cross(n0, dp1) * du2.x;
         vec3 bb = cross(dp2, n0) * du1.y + cross(n0, dp1) * du2.y;
-        tt *= -inversesqrt(max(dot(tt, tt), 1e-12));
-        bb *= inversesqrt(max(dot(bb, bb), 1e-12));
+        tt *= -inversesqrt(max(dot(tt, tt), 1e-30)); // (close up a pixel is a fraction of a mm: 1e-12 shrank the frame, so the normal maps, away)
+        bb *= inversesqrt(max(dot(bb, bb), 1e-30));
         pbr_t = -tt; pbr_b = bb; pbr_uv_dx = du1; pbr_uv_dy = du2;
+        pbr_side = dot(cross(dp1, dp2), n0) > 0.0 ? 1.0 : -1.0; // (screen y points down: seen from in front, both point against the uv's)
         vec2 nm = normal_texel.xy * 2.0 - 1.0;
         char_n = normalize(nm.x * tt + nm.y * bb + n0 * sqrt(clamp(1.0 - dot(nm, nm), 0.0, 1.0)));
     }
@@ -2680,6 +2697,9 @@ void main() {
     // Back faces of materials TU3 culls (glass included). The opaque pipeline culls them in the rasterizer; the sorted blend draw is
     // unculled and drops them here, the same image. One primitive covers a whole quad, so this never splits a derivative quad.
     if ((m2.w & FLAG_CULL_BACK) != 0u && !gl_FrontFacing) discard;
+    // HOST: nor the inside of what a skater wears (visual_map.cpp both_sides) closer than 35 cm: the camera is in the cap or the shirt then
+    // (the Advanced Editor's Head Cam, a camera pushed into the skater) and looks out of it, as in the game.
+    if ((m2.w & (FLAG_DYNAMIC_LIT | FLAG_HAIR_PASSES)) == FLAG_DYNAMIC_LIT && !gl_FrontFacing && distance(world_position, s3_eye) < 0.35) discard;
 #ifndef SKATE3_NO_SUBGROUP_VOTE
     // ==== performance ==== (research/PERFORMANCE.md 17, user 2026-12-11: "600 facing away to 300 facing trees") the alpha test
     // below, early: a leaf card's see-through part ran the live light, the lamps, the translated program and the tail before its
@@ -2718,7 +2738,8 @@ void main() {
 #else
     const uint host_lightmap = m.y;
 #endif
-    host_sun_lit_material = (m2.w & FLAG_HOST_SUN_LIT) != 0u;
+    host_sun_lit_material = (m2.w & FLAG_HOST_SUN_LIT) != 0u ||
+                            (city_piece > 0.0 && s3_frame.host_light.x != 0.0); // ==== city layer ==== Dynamic Lighting on: no baked shadow either, the shadow map's
     // ==== glow cards ==== the families drawn ONE / ONE (visual_map.cpp build_blend_triangles: 41 glare, 42 godray, 43 Skate 2's flares and
     // added signs) and Skate 1's flares, blended by their alpha (46). A card is light, not a surface: nothing that covers, wets, shades
     // or relights a surface may touch it (added, its black must stay black), and fog only takes its light away.
@@ -2779,7 +2800,7 @@ void main() {
         const vec3 host_baked_lightmap = foreign_lightmap ? (native_world ? host_foreign_lightmap(m.y, m3.z, lightmap_uv) : lightmap)
                                        : s3_plain_world || m.y != 0u ? textureLod(sampler2D(textures[nonuniformEXT(m.y)], samplers[1]), lightmap_uv, 0.0).rgb : vec3(0.0);
         // a custom map's baked image is occlusion only (1 = open): scaled so host_dynamic_light's occlusion is the image's own value
-        const float baked_scale_live = foreign_lightmap ? host_foreign_baked_scale((m3.z & SKATE1_RAMP_BIT) != 0u) : 1.0;
+        const float baked_scale_live = foreign_lightmap ? host_foreign_baked_scale((m3.z & SKATE1_RAMP_BIT) != 0u) : city_piece > 0.0 ? 1.0 / city_piece : 1.0;
         const float baked_scale = host_sun_lit_material ? 0.12 : baked_scale_live;
         const float baked = s3_plain_world || m.y != 0u ? dot(host_baked_lightmap * host_baked_lightmap, vec3(0.2126, 0.7152, 0.0722)) * baked_scale : 0.45;
         const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
@@ -2806,7 +2827,8 @@ void main() {
         const float level = max(dot(light, luma), 1e-4);
         host_light_tint = sqrt(clamp(light / level, vec3(0.5), vec3(1.6)));
         // Each shadow only blocks its own light. Apply both in linear luminance so the shadow cannot add a colour cast.
-        const float s = s3_frame.flags.x != 0u && !s3_ray_sun_whole() ? s3_environment_csm(world_position) : 1.0; // (the rays' shadow, everybody's, is in the light)
+        const float s = s3_frame.flags.x == 0u || s3_ray_sun_whole() ? 1.0 // (the rays' shadow, everybody's, is in the light)
+                      : city_piece > 0.0 ? s3_piece_csm(world_position, hn) : s3_environment_csm(world_position);
         host_detail_spec *= s;
         // ==== skate 1 / skate 2 worlds ==== the live light comes back in the game's own scale (/ host_foreign_baked_scale): these worlds
         // draw at world exposure 1 (debug_viewer.cpp WORLD_EXPOSURE) with lightmaps 1.5..3 x as bright as Skate 3's, where Skate 3's own
@@ -2832,6 +2854,25 @@ void main() {
         s3_host_pc.extra.z = floatBitsToUint(uintBitsToFloat(pc.extra.z) * (skate1_program ? pow(shadowed, 0.66) : shadowed));
 #endif
     }
+#ifdef SKATE3_NATIVE_WORLD
+    // ==== city layer ==== HOST (TU3 has these pieces in a skate.Park only, lit by its projected lightmap): the light a lightmap of this world would
+    // hold here, 0.12 in open shade and 0.33 N.L more in the sun (host_sun_share above), in the shadow of the map (28.8 m round the
+    // camera, as the DMOs'). The program's own lightmap is white, so it goes in through the exposure as Dynamic Lighting's does.
+    if (city_piece > 0.0 && !host_dynamic && s3_lit_view) {
+        vec3 hn = dot(world_normal, world_normal) > 1e-8 ? normalize(world_normal) : vec3(0.0, 1.0, 0.0);
+        if (!gl_FrontFacing) hn = -hn;
+        const float ndl = max(dot(hn, s3_frame.host_sun.y < 0.0 ? -s3_frame.host_sun.xyz : s3_frame.host_sun.xyz), 0.0);
+        vec3 direct = vec3(ndl > 0.0 ? 0.33 * ndl * host_world_shadow(world_position, hn) : 0.0), indirect = vec3(0.12);
+        host_weather_overcast(direct, indirect);
+        weather_light = direct.r + indirect.r;
+        // The cascades cap the light, as in the city's own programs (min(lightmap^2, s + 0.09); here 0.12, the shade above, or a ramp has a band where its own shadow meets the side the sun does not reach): the park program's 0.2 .. 1 on top of a white
+        // lightmap would darken the shade a second time.
+        if (s3_frame.flags.x != 0u) weather_light = min(weather_light, s3_piece_csm(world_position, hn) + 0.12);
+        s3_host_dynamic_lighting = true;
+        lightmap = vec3(sqrt(weather_light * city_piece));
+        s3_host_pc.extra.z = floatBitsToUint(uintBitsToFloat(pc.extra.z) * weather_light * city_piece);
+    }
+#endif
     // defaultenvironment_defaultPS ucode 62-64: lightmap^2 = min(lightmap^2, s + (0.05, 0.09, 0.13)).
     if (stand_in_inputs && world_receiver && m.y != 0u && s3_frame.flags.x != 0u && !host_dynamic)
         lightmap = sqrt(min(lightmap * lightmap, vec3(s3_environment_csm(world_position)) + vec3(0.05, 0.09, 0.13)));
@@ -2990,7 +3031,10 @@ void main() {
 #ifdef SKATE3_NATIVE_CHARACTER
     if(native_character){
         vec4 inputs[16];for(int i=0;i<16;++i)inputs[i]=vec4(0);
-        inputs[0]=vec4(uv,native_uv2);inputs[1]=vec4(native_n,0);inputs[2]=vec4(native_t,0);inputs[3]=vec4(native_b,0);
+        // the inside of what he wears (visual_map.cpp both_sides) is lit as its own side: its normal map's normal, turned round. Hair's cards
+        // keep theirs on both sides, as in the game.
+        const float side=gl_FrontFacing||(m2.w & FLAG_HAIR_PASSES)!=0u?1.0:-1.0;
+        inputs[0]=vec4(uv,native_uv2);inputs[1]=vec4(side*native_n,0);inputs[2]=vec4(side*native_t,0);inputs[3]=vec4(side*native_b,0);
         inputs[4]=vec4(world_position,1);inputs[5]=native_fog;
         // ==== skate 2 world ==== in San Vanelona the fogged programs (map.vert's flag 8) take Skate 2's blended fog, not the bank's
         // (University's location)
@@ -3096,27 +3140,30 @@ void main() {
         // occlusion / roughness / metallic (m2.z: R / G / B) and emissive (the strip). Metal / roughness GGX (Smith-Schlick, Schlick
         // Fresnel) under the scene's sun (its cascade shadow) and a sky / ground ambient with a split-sum environment term, in the
         // squared space the game lights in, then the game's exposure and tone chain like the native programs. The tail of main()
-        // (sky tint, lamps, neon, fog) treats it as any skater pixel. Light levels are HOST display choices, not retail data.
+        // (sky tint, lamps, neon, fog) treats it as any skater pixel. Light levels are HOST display choices, not retail data, set so
+        // that plain grey trousers come out as bright as the game's own program draws them.
         const uint pbr_flags = s3_pbr_word(m3.z, 1);
         // ==== hex colours ==== (HOST) the item's whole-item tint: strip word 5 (assets pbr_strip_tint_word: RGBA8, A 255 = on)
         const vec4 pbr_tint = unpackUnorm4x8(s3_pbr_word(m3.z, 5));
         const vec3 pbr_base = pbr_tint.a > 0.5 ? base * pbr_tint.rgb : base;
         vec3 nn = n;
+        float spread = 0.0; // how far the map's normals part within the pixel: the smaller mips hold their mean, which is shorter
         if ((pbr_flags & 1u) != 0u && m2.y != 0u && dot(pbr_t, pbr_t) > 0.5 && dot(pbr_b, pbr_b) > 0.5) {
             vec3 tn = normal_texel * 2.0 - 1.0;
             if ((pbr_flags & 2u) != 0u) tn.y = -tn.y; // an OpenGL map: green points up the image (-v here)
-            const vec3 mapped = pbr_t * tn.x + pbr_b * tn.y + n * tn.z;
+            const vec3 mapped = (pbr_t * tn.x + pbr_b * tn.y) * pbr_side + n * tn.z;
             if (dot(mapped, mapped) > 1e-8) nn = normalize(mapped);
+            spread = max(1.0 / max(length(tn), 0.1) - 1.005, 0.0); // (0.005: what 8 bits round)
         }
         if (!gl_FrontFacing) nn = -nn;
         pbr_normal = nn;
         vec3 sun_dir = s3_frame.host_sun.y < 0.0 ? -s3_frame.host_sun.xyz : s3_frame.host_sun.xyz;
         sun_dir = dot(sun_dir, sun_dir) > 1e-6 ? normalize(sun_dir) : normalize(vec3(0.35, 0.85, 0.40));
         dynamic_sun = sun_dir;
-        const vec3 sun_colour = host_source_colour(vec3(1.0, 0.95, 0.86), s3_lit_view ? s3_frame.host_sun_temperature : vec4(0.0)) * 0.55;
-        const vec3 sky_light = vec3(0.22, 0.24, 0.28), ground_light = vec3(0.10, 0.09, 0.08);
+        const vec3 sun_colour = host_source_colour(vec3(1.0, 0.95, 0.86), s3_lit_view ? s3_frame.host_sun_temperature : vec4(0.0)) * 0.47;
+        const vec3 sky_light = vec3(0.147, 0.16, 0.187), ground_light = vec3(0.067, 0.06, 0.053);
         const vec3 orm = (pbr_flags & 4u) != 0u && m2.z != 0u ? masks : vec3(1.0, 0.8, 0.0);
-        const float occlusion = orm.r, roughness = clamp(orm.g, 0.045, 1.0), metallic = clamp(orm.b, 0.0, 1.0);
+        const float occlusion = orm.r, roughness = sqrt(sqrt(min(pow(clamp(orm.g, 0.045, 1.0), 4.0) + 2.0 * spread, 1.0))), metallic = clamp(orm.b, 0.0, 1.0);
         const vec3 albedo_linear = pbr_base * pbr_base;
         const vec3 f0 = mix(vec3(0.04), albedo_linear, metallic);
         const vec3 v = to_camera;
@@ -3133,16 +3180,22 @@ void main() {
         const vec3 specular = distribution * geometry * fresnel / max(4.0 * ndv * ndl, 1e-4);
         // the sun's cascade shadow (the static world and the actors in its atlas), offset along the normal against self-shadowing
         const float shadow = s3_frame.flags.x != 0u ? s3_environment_csm(world_position + n * 0.03) : 1.0;
-        const vec3 direct = ((1.0 - fresnel) * (1.0 - metallic) * albedo_linear + specular * 3.14159265) * sun_colour * (ndl * shadow);
-        // ambient: the sky / ground hemisphere for the diffuse, along the reflection for the specular (Karis' analytic split sum)
+        // no sun on a bump of a side turned from it (Chiang et al. 2019, "Taming the Shadow Terminator")
+        const vec3 shape = gl_FrontFacing ? n : -n;
+        const float turned = min(max(dot(shape, sun_dir), 0.0) / max(ndl * max(dot(shape, nn), 1e-3), 1e-4), 1.0);
+        const vec3 direct = ((1.0 - fresnel) * (1.0 - metallic) * albedo_linear + specular * 3.14159265) * sun_colour
+                          * (ndl * shadow * turned * (1.0 + turned - turned * turned));
+        // ambient: the sky / ground hemisphere for the diffuse, along the reflection for the specular (Karis' analytic split sum), none of it
+        // from behind the surface
         const vec3 reflected_dir = reflect(-v, nn);
+        const float horizon = min(1.0 + dot(reflected_dir, shape), 1.0);
         const vec3 ambient_diffuse = mix(ground_light, sky_light, nn.y * 0.5 + 0.5);
-        const vec3 ambient_specular = mix(ground_light, sky_light, reflected_dir.y * 0.5 + 0.5);
+        const vec3 ambient_specular = mix(ground_light, sky_light, reflected_dir.y * 0.5 + 0.5) * (horizon * horizon);
         const vec4 r = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
         const float a004 = min(r.x * r.x, exp2(-9.28 * ndv)) * r.x + r.y;
         const vec2 env = vec2(-1.04, 1.04) * a004 + r.zw;
         const vec3 ambient = ((1.0 - metallic) * albedo_linear * ambient_diffuse + (f0 * env.x + env.y) * ambient_specular) * occlusion;
-        lit = tone_out((direct + ambient) * exposure * s3_frame.host_exposure.x);
+        lit = tone_out((direct + ambient) * exposure * uintBitsToFloat(pc.extra.z)); // the native programs' frame exposure
         // emissive: added after the scene's light (end of main()), so a sky or night does not dim it
         const uint emissive_local = s3_pbr_word(m3.z, 2);
         if ((pbr_flags & 8u) != 0u && emissive_local != 0u) {
@@ -3986,7 +4039,7 @@ void main() {
                                                            : (level < 0.0 ? vec3(1.0, 0.0, 0.0) : vec3(clamp(level * 2.0, 0.0, 1.0)));
             const float flash = s3_frame.host_weather.w;
             // the characters, props and the world's unlightmapped pieces (trees' own programs) take the overcast as a whole
-            const bool own_light = !world_receiver || (m.y == 0u && !host_dynamic && !host_emissive_material);
+            const bool own_light = !world_receiver || (m.y == 0u && !host_dynamic && !host_emissive_material && city_piece == 0.0); // (==== city layer ==== has it in its light)
             const float character_light = own_light ? mix(1.0, s3_frame.host_weather_light.z, s3_frame.host_weather.y) : 1.0;
             if (flash > 0.0 || character_light != 1.0) {
                 float facing = 0.3 + 0.7 * max(dot(wn, s3_frame.host_weather_flash.xyz), 0.0);

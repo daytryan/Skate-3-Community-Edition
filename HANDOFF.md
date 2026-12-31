@@ -22,6 +22,141 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+NO MORE STUTTER WHEN ANOTHER PLAYER'S SKATER COMES IN (2026-12-30, on CE main f61944e0, from the Skate 2 Rust port's side)
+- Before: about a second after "<name> has joined pre-game lobby" the joiner's skater was put into the scene in one frame, 86 to 181 ms in a player's log,
+  again for each item of his that came later. Now a worker makes it ready while the game goes on and the frames copy its textures; the swap costs the game
+  thread about 1 ms (`DebugViewer::begin_extra_actor_swap` / `extra_actor_swap`, `VulkanRenderer::begin_model_swap` .. `finish_model_swap`).
+- The old way (`replace_extra_actors`) stays for the PB ghost and as the fall-back. `SKATE3_LIVE_SWAP=now` is the A/B.
+- `skate3_online_probe` can send a look (`--look-pro`, `--look-text`, `--look-file`, `--look-every`), to try joins without a second game.
+- Checked: full build; ctest 297 of 297, with a new one (`online_looks`). Hidden games on a local server: the frame a skater comes in took 59 to 95 ms before, under
+  12 ms after (a normal one is 7 ms there), with ray tracing too. Vulkan validation with synchronisation checks: silent, and it does report two faults put in on purpose. Two CE games: the joiner's skater, clothes
+  and custom board are right in the pictures. Design and numbers: research/ONLINE.md, last section.
+- NOT checked: on the real server with other people; an AMD or Intel card; more than three players at once; San Vanelona and custom maps.
+- Open: 14 to 42 ms in one frame as a round's opening scene or a turn ends (`post_lab`; there before this change).
+- Correction to the entry below: the frame of about 130 ms at a joiner's pack board was a second swap, not the wheels. The validation layer was off in its runs.
+
+NO MORE FREEZE WHEN A PLAYER JOINS A RUNNING CHALLENGE (2026-12-30, on CE main 1423eced, from the Skate 2 Rust port's side)
+- Before: at every round load (someone joins a running challenge, or the host starts one) every player's game read the challenge database and every mission
+  group's places again on the game thread: 545 to 690 ms in one frame. Now a worker reads them once, on joining a game, and every load takes them from
+  there (`online_challenge::Host::game_data`, about 50 MB kept). Read again when the DLC packs change.
+- Received custom items are checked, decoded and cached on a worker too (`online_items::Exchange`): 1 ms instead of about 160 for 18 MB from the cache.
+- Checked: full build; ctest 296 of 296, with a new one for the round loads (`online_round_load_retail`: `load`, `load_custom` and `load_skate1` give what reading
+  the files again gives; it fails when a part is left out). Hidden games on a local server, joins into a running Spot Battle: longest frame 605 to 608 ms
+  before, 41 to 42 ms after (33 ms is a normal frame there), the battle goes on in the right round. A custom item between two games: received, and from the cache.
+  Numbers: research/ONLINE.md, last section.
+- NOT checked: on the real server, with other people, rounds of custom maps and Skate 1 in the running game (their loads only in the test).
+- Open: the joiner's skater still costs one frame of 70 to 130 ms as he appears (`replace_extra_actors`, `update_visual_model`: every actor's lists are built
+  again and the new textures go up in one go), and one of about 130 ms when his board is a pack item ("wheels roll" in the log). San Vanelona's own challenges (`load_skate2_own`) still read their files at every load.
+
+PLAYTEST 825969 (2026-12-29, CE main 44a25bd1; user: "if everything weve done today is in main, including upstream, ... build the playtest, do it fast").
+  Replaces 951463, which is release V.0.5.4.
+- Everything merged after 951463: the entries between this one and PLAYTEST 951463. Notes since V.0.5.4: build-dist\discord-825969.md.
+- Not in it: `skate1-2-physics`, `linux-support`, `quick-pop-research`. GitHub main is the same code.
+- Joins 0.3.9 servers only. build-dist\playtest refreshed in place, signed (build-dist\sce-release-825969.sig). Not zipped.
+- Checked: all 294 tests on this code and all launcher tests; the exe's hash; signed; one hidden, silent, offline run of the playtest's own exe: University loads, 1,200 frames, clean end. NOT checked: by hand, launcher.exe on a real screen, online with other people, ray tracing with everything merged.
+
+CLOSE GAME IN THE PAUSE MENU, NO XBOX WORDING (2026-12-29, GitHub PR 22 by daytryan, branch `menu-close-game`, merged by the CE main session;
+  user: "get the prs from github got some new stuff"; merged into CE main 2026-12-29)
+- Options > Close Game, the last row: asks first (No is picked), then closes as the window's X does. The game's texts no longer say Xbox LIVE, gamertag or
+  gamer card (`AptLocalization::use_plain_words`, all six languages); the Xbox LIVE tab reads Online; the party row is greyed (`party_row_works`).
+- Also fixed: a setting changed on a page still open as the window closes is saved; packing a long clip at the end holds the close watchdog.
+- Read whole before the merge. Tests: `crossbar`, `help_overlay`. NOT checked: Close Game in an online session.
+
+THE CHALLENGE MAPS SHOW EACH PLACE'S OWN MAP (2026-12-29, GitHub PR 21 by daytryan, branch `old-maps`, merged by the CE main session;
+  user: "get the prs from github got some new stuff"; merged into CE main 2026-12-29)
+- The Challenge Map, the Online Challenge Map and Party Play's show the map of the picked row's world: Skate 1, Skate 2 and its DLC, the Skate 3 DLC,
+  skate.School, a park's screenshot, Skate It (put together from its Quickplay menu). Read from the player's own data; without it the city map, as before.
+- `MissionHost::map_view`, `ChallengeMapModel::MapView`, `tools/deck_viewer/old_city_maps.hpp`. Tests: `old_city_maps`, `challenge_map_panel`, `online_places`.
+- Read whole before the merge. NOT checked: in the game by us; online with other players.
+
+CRACKLING SOUND WITH THE GAME IN FRONT (2026-12-29, branch `sound-crackle` on CE main 43e1782f, worktree `.CLAUDE WORKSPACES\skate3-ce-online-hardening`,
+  CE main session; user: "got a user whos audio is bugged asf", "It crackles", "Merge it"; merged into CE main 2026-12-29)
+- Once the sound has run dry, the game keeps 85 ms of it ready instead of 43 ms until it is closed. research/SOUND_PROGRESS.md, log 2026-12-29.
+- NOT checked: on the player's PC. Whether it is their cause is not known (their log's `ran dry K times` says it).
+
+PACK ITEMS' NORMAL MAPS: GONE CLOSE UP, BUMPS LIT AS DENTS, OWN LIGHT LEVEL (2026-12-29, branch `pbr-normals` on CE main 43e1782f, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-pbr-normals`, session "Cosmetics"; user: "if you get too close it smooths and its normal map strenth is way too
+  high and the lighting shading is off, work on that first", "Merge it"; merged into CE main 2026-12-29)
+- Only the host PBR branch of renderer/shaders/map.frag (pack items with their own mesh or roughness / metal maps); the game's own clothes do not
+  go through it. Causes, fix and how to check them: research/modding/CUSTOM_COSMETICS.md 1b "Shader".
+- Checked in hidden runs, 1080p and 4K: panels tilted by the map match panels really tilted (2 / 255; swapped before), grey trousers as bright as
+  the game's own (1 %; 16 % darker before), the Dr. Martens' stitching and creases show at 4K where they were gone.
+- NOT checked: skating, online, night, Skate 1 / 2 / It worlds. Open: the Skate 2 terrain code in the same file uses the same `pbr_t` / `pbr_b`
+  frame without `pbr_side`, so its bumps may be lit the wrong way round too: not looked at.
+
+THE DEBUG CAM WORKS WHILE YOU WATCH SOMEONE ONLINE (2026-12-29, branch `spectate-debug-cam` on CE main 4ec3f10b, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`,
+  session "Online"; user: "make it so when your spectating someone or watching someone play in spot battle or other game modes allow the debug cam to work atm it still
+  attached to the user", "merge it once the checks pass"; merged into CE main 2026-12-29)
+- Before: it opened, this game froze, and the view stayed on the watched player, whose camera is set once more after it (3a90efad, 12-05).
+- Now, in someone else's turn and in Spectate, it has the view and the game runs on. F2 / D-pad Left + right stick click: back to the player. B: the same in a round; in
+  free skate the skater is put on his board there, as always, and the watching ends. It closes by itself when the own turn starts. research/ONLINE.md, last section.
+- Checked: full build and ctest 309 of 309 with main 01129163; with 4ec3f10b main.cpp was compiled alone, no full build or test run. Two hidden games on a local server
+  with the real button pair and sticks from a pretend pad: free skate against the version before, and a whole Spot Battle (numbers in ONLINE.md).
+- NOT checked: a real controller, three or more players, a tournament commentator's F2, the sound from the camera's place, turn games other than Spot Battle.
+- Open, from reading only: on your own turn in a round it still freezes this game alone, and B puts the skater anywhere. Blocking it there is the user's call.
+
+TESTING TAKES HALF AS LONG (2026-12-29, branch `test-prune` on CE main 29d1c70f, worktree `.CLAUDE WORKSPACES\skate3-ce-flaky-tests`, side session of the CE
+  main session; user: "could you prune some of the tests, alot are old asf, keep them if you think its needed just testing takes a while yk"; merged into CE main 2026-12-29)
+- A full ctest takes 38 to 47 s here (ten at a time); before, 74 s on a quiet PC and 107 s on a busy one. 287 tests instead of 309.
+- Most tests are short (about 200 take under a second), so dropping old ones gains nothing. The time was in a few that did needless work:
+  - `foreign_cosmetics` (62 -> 38 s on small cores): 980 lines that measured and printed, with no check in them, are out. All 604 checks give the same results.
+    To measure again: `git show 29d1c70f:assets/tests/foreign_cosmetics_tests.cpp`. It reads each texture once.
+  - `waist_fit`: without the 53 pairs of Skate 3 marquee trousers it drew and never judged; on half the processor, beside the other tests instead of alone.
+  - `old_city_ambience` (41 -> 12 s): one bed per game in full, 20 s of each other one. Damage later in those beds goes unseen.
+  - `vulkan12`: a shader without a discard is validated once, not twice.
+- The 22 tests that could only skip here (and counted as passed) exist only where their private recording does: `*_vs_rust`, speed_wobble_tu3, the animation
+  graph replays, anim_pose_tu3_interpreter. The recordings are in skate 3 cpp's `research\private`; linked in for one run, all of them ran: 0 mismatches.
+- 39 tools that no test, script or target uses are no longer built each time (list: "tools by hand" in CMakeLists.txt). To get one:
+  `cmake --build build/game --config Release --target skate3_<name>`. A change that breaks one shows only then.
+- Checked: full build; ctest 286 of 286 in four full runs, two of them with the waist test apart (-E world_query_candidate, SKATE1_DATA and SKATE2_DATA set);
+  `old_city_ambience` still fails on a damaged ambience.big; two of the tools built on request.
+- Open: the build itself was not timed before and after.
+
+THE PARK EDITOR ON EVERY MAP (2026-12-29, branch `claude/park-editor-anywhere-95b464`, worktree `.claude\worktrees\park-editor-anywhere-95b464`, side session of Core: S3CE;
+  user: "make it so da park edita is the objekt droppa now in out of parks", 2026-12-29: "push"). research/CITY_PARK_EDITOR.md.
+- LB + B outside a park opens the whole skate.Park editor (catalogue, free camera, snapping, sizes, styles, colours, groups), not the props-only dropper. What is built is kept per
+  map in `<profile>/CITY_PARKS/<map>.city`; skate.Park saves and the maps themselves are never written. LB + Y resets all of it, with the game's own question.
+- Off the map in online games and Party Play, back afterwards. A demo carries what stood on its map (`city` line, research/DEMO_FILES.md).
+- NOT BUILT since main V.0.5.4's follow-ups came in (ray tracing 4cf775ce; bloom, online edges, the pros 06df6c07): the merged code has not been compiled. Built pieces in ray
+  tracing (shadows, reflections, the rays' light) are written and read over by a second session only.
+- Checked before those merges, on V.0.5.4 code, hidden runs in University: the editor opens, a piece is picked, placed, saved and there after a restart; day, rain and Dynamic
+  Lighting look right; seven test programs of the parts touched pass.
+- NOT checked: riding and grinding on a built piece, a placed prop, reset, the session marker, park and back, demos with and without pieces, online, Party Play, challenges, every
+  other map (Skate 1 / 2 too), speed and memory with many pieces, all tests.
+- Next: the build and those checks wait in this PC's queue (scratch scripts batchA.sh, batchB.sh), then fixes on top of main.
+
+THE PROS OF SKATE 1 AND SKATE 2 AS WHOLE SKATERS (2026-12-29, branch `claude/s1-s2-pros-68dcf9`, side session; user: "Can u port the marquee and
+  pros from skate 1 and 2", "can u port there marquee cosmetics too"). research/SKATE1_SKATE2_PROS.md.
+- 36 of Skate 2's and 28 of Skate 1's in Free Play, Call Skater and Party Play, after Skate 3's, built at run time from the player's own discs.
+- Checked on 6f1cfe74: full build, 309 of 309 tests, all 64 looked at in the picker (front, back, side, face), ten ridden, day and night, Party Play, a
+  demo, online with and without the files. The one fault seen, white streaks in Skate 1 hair, is fixed in 40270c38.
+- NOT checked: the merge with ray tracing and bloom is not built (read through only); 40270c38 itself was built and its three related tests pass. The hair fix
+  and the whole trousers and shoes of Eric and Mike in Edit Skater (new with it) were not looked at in the game yet.
+- Next, as soon as the PC is free: build the merge, look at both, then list the left-out Skate 1 haircuts that look right (`kSkate1LeftOut`).
+- State: on main, pushed 2026-12-29 (user: "push it").
+
+ONLINE EDGES ON EVERY COMPETITION MAP, AND IN PARTY PLAY (2026-12-29, branch `claude/comp-map-boundaries-02ff1b`, a side session of "Core: S3CE"; user: "need
+  to do online fuzzing boundries on all comp maps", "add it to party play", "i dont want you to make boundries for maps that dont have them", "push what u got")
+- Every online place has the edge the original games have for it: static from 13 m, sent back outside. New: all 35 Skate 1 games, 19 San Van free skates, the
+  (Manual) row, Black Box Park's 1-Up; New San Vanelona's Downtown West had Skate 3's Downtown edge. None is made up or lent. Table: research/ONLINE_EDGES.csv;
+  rules, versions together and oddities: research/ONLINE.md "Edges on every competition map"; code: tools/deck_viewer/online_boundary_files.hpp.
+- Party Play: Better Party Play > "Play Area Edge", on by default. Demos carry the edge and mark each send-back (research/DEMO_FILES.md).
+- `hom_indu_02_ol` starts at its own spot, not its career twin's 93 m outside the edge. Spawn on Player refuses somebody past this game's edge.
+- Checked, all on the code before main's ray tracing came in: the game builds; ride after ride over every edge without rendering, no fault in any edge (the run failed on
+  one start field no round reads; the check is corrected, not run since); hidden games: right edge loaded in five places, static in Park 'N Play, "Play Area
+  Edge" off and Free Roam take it away, a skater put outside in the Hall of Meat round is sent back, that round starts inside.
+- PUSHED ON THE USER'S WORD BEFORE IT WAS FINISHED (their game was open, so nothing could be built). NOT built: the merge with 4cf775ce, the test aid
+  `cross=`, the Spawn on Player line. NOT checked: a skater RIDING out over an edge in the game, playback of demos with an edge and of old PB demos, ctest,
+  mods_check, V.0.5.4 and this version in one session (read in the code only), by hand. The jobs for these wait in the shared queue.
+
+B LEAVES THE SHIRT'S GRAPHIC PLACES IN EDIT SKATER (2026-12-29, branch `claude/shirt-graphics-stuck-5ec8ad`; user: "when putting graphics onto a shirt you
+  always get stuck on the adding graphics menu and u cant exit it", then "push the fix")
+- Shirt Graphic Location (Front, Back, Left Arm, Right Arm) has no B in the real game: there A on Adjust Graphic leaves for Merchandise. Since 2026-12-26 A
+  goes back to the graphics list, so every way from that menu led back to it. It has B Back now, to Edit Clothing with the list's own camera.
+  assets/src/create_skater.cpp; research/CREATE_A_SKATER.md "Several graphics on everything".
+- NOT built and NOT run when it was pushed (the user's game was open): from the code alone. A test that walks every graphics menu in and out
+  (`picked_first`) is on the branch, on this PC only, until it has been built.
+
 BLOOM IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/overhaul-bloom-5d340b`, worktree `.claude\worktrees\overhaul-bloom-5d340b`, side session of Core: S3CE; user:
   "also pls add a bloom effect to the graphics overhaul", then "push"). Design, the numbers and how they were found: research/OVERHAUL_BLOOM.md.
 - Game Settings > Mods > Graphics Overhaul > Bloom: Bloom (off by default) and Bloom Strength 1 to 10; the Replay Editor's Graphics tab has it too. Everything bright in the picture
@@ -47,12 +182,164 @@ RAY TRACING IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/ray-tr
   the build before, side by side.
 - Next, on the branch, not built yet: the presets after a second round of judging, softer sun shadows under a closed cloudy sky, docs/MODDING.md.
 
+CLOTHES ARE DRAWN FROM BOTH SIDES (2026-12-29, branches `clothes-both-sides` ("it looks good merge it") and `clothes-own-inside` (the linings
+  below; "Merge it"), both merged into CE main, worktree `.CLAUDE WORKSPACES\skate3-ce-clothes`, session "performance bugs"; user: "make clothing not do backface culling ples")
+- What a skater wears (tops, trousers, shoes, socks, hats, belts, wrist items, props, rings) shows its inside at a neck hole, a sleeve end, a hem or a skirt
+  instead of the background: `worn_material`, assets/src/skater_model.cpp. On purpose unlike the game, which culls it all (research/CULLING.md section 5), so
+  this one is not a retail fix for skate 3 cpp. No switch.
+- As before: the body, the skin a shaped top leaves bare, hair, beard, piercings, board, glasses, full custom characters.
+- An inside face is lit with its normal turned round. One closer than 35 cm to the camera is left out: the Advanced Editor's Head Cam sits in the head.
+- `clothes-own-inside`: the insides a garment brings itself stay one-sided as in the game (`find_insides`, same file; how they are told apart: research/CULLING.md):
+  the strip behind a hem, a jacket's lining, a closed shell. The first merge drew their backs: the women's pack's pleated skirt got a pale hem where
+  its two layers cross, and a white line hung under Mark Appleyard's tee from behind. Each such sheet moves to a one-sided copy of its material, at most
+  one per item, and is drawn first: two draws an item, not one a sheet (a pack's studded belt would have made 1,076).
+- Skate 1 and 2 clothes and loose hems gain the most; many of Skate 3's own have modelled edges and look the same.
+- docs/MODDING.md and the Blender cosmetics kit say it too: a single sheet will do.
+- Checked for the first merge: before / after pictures of 199 clothes (gaps filled, nothing lost); from inside a cap and a Head Cam ride (as before); three
+  recorded rides frame by frame (no flicker); the user's skater and three men in the sun at University (at most 600 px of 2560x1440, nothing glows); insides
+  coloured on 458 of the game's clothes, 800 pictures: at openings, and the linings above.
+- Checked for `clothes-own-inside` with main 4ec3f10b: full build 0 warnings, ctest 292 of 292; the rule run over all 1,244 clothes of the game and 1,128 pack
+  items; 24 pictures against the original: skirt, belts and linings as before, the openings (unzipped hoodie, shorts, a tucked polo) still filled.
+  One run in University at the normal spawn with the user's skater and the pros: clean, 27 models loaded as before; the
+  skater's picture is the first merge's but for 11 pixels at the shoes.
+- Known, left: the strip under Ryan Gallant's hoodie that stands in for a tee shows its inside from below and behind, a white band (the original: a gap).
+- Speed: NOT measured. Six runs at 17:16 fell into the time the PC was hot and pinned to its small cores, so they do not count; `speed.sh` again when the user
+  says so (it needs a quiet PC).
+- Not checked: other players' clothes online (the same drawing code), an RTX-less or old card.
+
+THREE TESTS THAT FAILED NOW AND THEN, AND A HANG WHEN A VIDEO ENDS (2026-12-29, branch `flaky-tests` on CE main 5fc0db2e, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-flaky-tests`, side session of the CE main session; merged into CE main 2026-12-29)
+- `video_writer_tests` (crashed twice, 12-20 and 12-28): a fault in the game's own video writer (Render Video, Quick Export). After each video it called
+  MFShutdown and CoUninitialize while Windows' and NVIDIA's threads could still be finishing that video. Seen: a hang, every thread waiting, MFShutdown
+  on one side and the encoder's callbacks on the other. Now Media Foundation starts once and stays; a cancelled or dropped video waits for the encoder
+  (Finalize) before its file is deleted. The test takes 6 s instead of 14 to 25: the encoder is no longer loaded again for each video.
+- The crash itself was never reproduced (about 1,350 card videos and 2,900 software ones on the old code), so that this was its cause is likely, not proven.
+- `mods_builtin`: two causes, both in the test. One fixed folder in %TEMP%, wiped by another worktree's run (8 of 8 failed); and the Random Weather check
+  missed its limit by chance in 1 run of 57 (now four times as long). ctest now gives every build its own folder, %TEMP%\skate3-tests-<build>, for
+  all tests (CMakeLists.txt, test_temp.cmake): no need to set TEMP by hand any more. The shared `local\` junction was not a cause.
+- `discord_presence`: "stops at once" allowed 1 s, too short on a busy PC. The wait it must not sit out is an hour now, and the test's own limit (2 minutes)
+  catches it; a client changed to sit it out still fails.
+- Checked: full build; ctest 308 of 308 (-E world_query_candidate, ten at a time, plain TEMP, SKATE1_DATA and SKATE2_DATA set). Repeated under the loads that broke them: mods_builtin 8 of 8 beside
+  another copy in the same TEMP, discord_presence 28 of 28 starved, video_writer_tests 20 of 20 (four at a time, processor load beside them).
+- A real export with the merged code (1fc2c17d, hidden, an 11.6 s ride, 1080p60 with sound, the card's encoder): done in 15 s, the file plays through, a clean exit.
+- NOT checked: a cancelled export in the game itself; the hang again on the card with the fix. The runs that caused it were stopped: during them the NVIDIA
+  driver reset (OBS's replay buffer stopped) and the PC stood still for 12 minutes. Details, stacks and tools: side-session note `ce-flaky-tests.md`.
+
+ONLINE: ONLY 0.3.9 SERVERS (2026-12-29, branch `online-no-fallback` from CE main 5fc0db2e, worktree `.CLAUDE WORKSPACES\skate3-ce-online-hardening`, the CE
+  main session; user: "close up and open issues")
+- The switch-over code of V.0.5.3 and playtest 951463 is out: no second sign-in as 0.3.8, no 0.3.8 challenge list, no plain chat letters. The official
+  server runs 0.3.9 (the user's own run of 2026-12-28). A 0.3.8 server now refuses the game with the usual message.
+- Nothing changes on a 0.3.9 server. How it worked: research/ONLINE.md "The switch-over build".
+- Checked: skate3_online_probe against local servers: 0.3.9 signs in, 0.3.8 refuses (code 4); full build and all 308 tests. NOT checked: the game itself on a real 0.3.9 server.
+
+QUICK EXPORT: EVERY FRAME RATE, AND A NAME FOR THE VIDEO (2026-12-29, branch `quick-export-names` on CE main 5514beb5, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-old-city-doors`, session "bug shi"; user: "allow to quick export to rename it, and also allow quick export to be all
+  the fps values not just 30 60")
+- Regular replay editor: Quick Export's rows are Export, Frame Rate (24, 30, 60, 120, 144, 240: left / right in place), Quality and Cancel; the last
+  choice stays while the game runs. Advanced Editor: a button for each of the six. One list for both and for Render Video (`render_rates`,
+  replay/demo render_settings.hpp), so Render Video has 24 now.
+- A finished video opens the game's naming box, "Name Video", on the file's name, in both editors (the Advanced Editor has no text field: the regular
+  editor under it draws the box, `EditorScreen::name_video`). A / Enter renames the file, B / Esc keeps the name; "Video saved" comes after it.
+- `History::rename_clip` names demos and videos: the same rules, the file's own ending (typed or not), never over another file.
+- Fixed with it: the game's lines for the player (a replay's sound is ready) were taken by the regular editor hidden under the Advanced Editor and never
+  shown; that editor shows them now.
+- A size and rate H.264 cannot hold (above about 2560x1440 at 144 or 1920x1080 at 240) becomes H.265, as Render Video's: docs/DEMOS.md "Encoders".
+- Checked, on CE main ba3d31ef: full build without a warning, ctest 308 of 308, none skipped. New tests: the popup's rows and every rate, naming (kept,
+  refused, under the Advanced Editor), the files' names (replay/tests); the popup and the box on the game's own movie (mods_check). In the game, hidden,
+  2560x1440, one ride of 5.9 s: 60 fps (name kept with Esc), 144 fps (typed, Enter) and, from the Advanced Editor, 240 fps (typed, A): the files have that
+  rate, the ride's length and its sound, and no frame repeats another. The 240 fps one is H.265.
+- NOT checked: a real pad and window, 4K, a PC without an H.265 encoder (it says which rates work), a hand-typed name in another alphabet.
+- Main moved on after that (the controller hotkeys, the white on clothes, the launcher's Reel: 5514beb5). Only HANDOFF.md and docs/DEMOS.md in
+  common; the joined code (0ba0ca5d) is built and passes all 308 tests.
+- State: merged into CE main (user: "Merge it"), not pushed. Community Edition only (skate 3 cpp has no Quick Export).
+
+THE LAUNCHER PLAYS YOUR VIDEOS ITSELF (2026-12-29, branch `reel-videos` on top of CE main 0ba0ca5d, worktree `.CLAUDE WORKSPACES\skate3-ce-reel-videos`, a side session of the
+  CE main session; user: "allow user to play em back in the launcher too")
+- Reel > a video > Play, or a double click: it plays in the page, in the lists' place. Pause (Space), a bar to jump along, volume, Back (Esc), and Open in Player for the PC's own
+  player. It pauses on another page or when the launcher hides, and Back frees the file at once (rename / delete right after).
+- launcher/gui/video_player.py: Qt's player, in the exe already, on Windows' own Media Foundation (its default, DirectShow, reads no .mp4). Qt draws the frames. Do not go back to a
+  Python video surface: it hung or crashed the launcher in about one close in three. The colours are put back to full range (Media Foundation hands out 16 to 235).
+- launcher/main.py ends the process at once when all is closed, as the updater did already: Qt's and Python's own shutdown could crash or hang there.
+- Checked: all 417 launcher tests; the whole player in the real window, unseen; inside a packed one-file exe; a real Export Video from the button (a 6 s demo in 53 s, listed at once,
+  then played), which the entry below had left open.
+- The "video stuck on its first frame" (2 of 67 starts) was neither a frame nor stuck: it still said "Loading..." after 8 s. Qt asks for the OpenGL and Direct3D 9 drivers in the
+  window's thread at the first video, and on a busy PC that takes long, with the window frozen; every load finished in the end. Now `load_drivers` gets them on another thread
+  first. Longest freeze at the first video, before / after: 0.8 to 1.1 / 0.35 to 0.5 s, and 18 to 33 / 0.5 to 0.9 s on a PC starved on purpose. After 5 s the picture says "Still
+  loading: your PC is busy."; Back works meanwhile. No retry: it would start the wait again. The first video may start 0.2 to 0.4 s later than before.
+- Closing the launcher right after Play: main() ends the process itself, before Qt is taken down (15 of 15 clean closes through the real main(), 50 to 1500 ms after Play). It ended
+  one step later before, and drivers still loading crashed it there.
+- A real Export Video again, with the game built from 0ba0ca5d: 44 s, listed at once with its picture, played.
+- Open: the graphics driver itself stood still for everybody twice while this was tested beside other sessions' games (11:59, with a driver reset in Windows' log, and 12:03 to 12:15):
+  the launcher waits then like any program. The sound was never listened to (tests run at volume 0).
+- Seen once, not from this and not fixed: a crash in tests/test_controllers.py, in the main window's folder watcher (gui/main_window.py `directoryChanged`, a lambda called while its
+  window was going away). 24 more runs of that file were clean.
+- State of these fixes: committed on `reel-videos`, not merged yet. The player before them:
+- State: merged into CE main 2026-12-29 (user: "Merge it"), not pushed.
+
+THE LAUNCHER'S REEL SHOWS YOUR VIDEOS, AND EXPORTS THEM (2026-12-29, branch `reel-videos` from CE main 906660bf, worktree `.CLAUDE WORKSPACES\skate3-ce-reel-videos`, a side
+  session of the CE main session; user: "under reels in the launcher show the videos you have exported allow you to export from the launcher, show thumbnails of the videos and
+  put videos next to pbs for the filters")
+- `gamedata\videos\*.mp4` are listed with the demos and saved replays, in the list and the grid; All / PBs / Videos. A video has a play sign on its picture, a frame of it.
+- The page's Render button is now Export Video, first in the row, beside Export Demo...; the finished video is listed at once. A picked video has Play, Export Copy..., Rename...,
+  Delete... instead. A copy is made off the window's thread.
+- Only whole videos are listed: an .mp4's header is written last (launcher/backend/reel.py `video_seconds`), so one still being rendered, cut off or broken is left out.
+- The pictures are Windows' own thumbnails (launcher/gui/video_frame.py, ctypes, nothing new in the exe), one at a time off the window's thread, kept while the launcher is open;
+  Windows keeps its own copy on disk. Where Windows has none (no codec, Wine) the tile stays dark.
+- A refresh of the page keeps the scroll place now, as it kept the pick and the search.
+- Checked: all launcher tests; the real window unseen on copies of the user's files (25 items: open in 83 ms, all nine pictures 0.5 s later), down to the smallest window; the same
+  code inside a packed one-file exe; the game's video writer watched while it wrote with each encoder: never listed before it was whole.
+- NOT checked: a real Export Video through the game from the new button (the user's game was open; the command it starts is unchanged), Play in a real player.
+- State: merged into CE main 2026-12-29 (user: "Merge both"), not pushed. Playing a video inside the launcher: the entry above.
+
+A PICKED WHITE ON CLOTHES IS THE GAME'S OWN WHITE (2026-12-29, branch `true-white` from CE main ba3d31ef, worktree `.CLAUDE WORKSPACES\skate3-ce-online-hardening`,
+  the CE main session; user: "small bug, when adjusting colors bright white is actually not fully white")
+- The game tints its white clothes 2.5 (the clothes are painted grey); a picked colour stopped at 1, so `#FFFFFF` was seen at 63 % of that. Picked colours
+  on hats, tops, socks and pants with a colour mask now rise to 2.5 at full brightness; dark ones hardly change, bright ones saved before get brighter.
+  research/modding/CUSTOM_COSMETICS.md "White clothing is white"; code: `cac::clothing_tint`, assets/src/create_skater.cpp.
+- Checked: a picked white gives the same tint line as the game's white preset (`custom_cosmetics`, on the game's own data), and the related Edit Skater
+  and save tests; the full build and ctest 308 of 308 on main 0ba0ca5d (with everything merged that day). NOT checked: a picture in the game. skate 3 cpp has no colour sliders: nothing to fix there. Merged 2026-12-29 (user: "Merge both").
+
+THE CONTROLLER'S SHORTCUTS IN SETTINGS > GAME > HOTKEYS (2026-12-29, MERGED into CE main (user: "Merge it"), not pushed; branch `controller-hotkeys` from CE main 906660bf with ba3d31ef merged in, worktree
+  `.CLAUDE WORKSPACES\skate3-ce-pad-hotkeys`, side session of the CE main session; user: "add the controller binds too like debug cam and fast restart for party
+  play. youll have to poll the controller to set em")
+- Four rows under the keyboard's: free camera (D-pad Left + RS), Party Play fast restart (LB + D-pad Up), watch the next player (LB + B), spawn on that player
+  (LB + X). Click one, hold the new buttons, let go: saved. Esc cancels, nothing for 5 s ends it, Reset puts these back too.
+- The launcher reads the pads itself, through the Controllers page's own reader and layout, so a PlayStation or remapped pad gives the buttons the game sees.
+- Two or more buttons, triggers count. Refused with the reason: one button alone, Start / Back, LB with the D-pad, A, B or Y (the game's own LB menu; an
+  action's own default stays allowed), and buttons that would set off another of the four.
+- File: the same `hotkeys` line, `pad_free_camera:Down+RS pad_restart:RB+X`; a bad or clashing value is the default. Read once, at the start of a run.
+- Game: `assets/hotkeys.hpp` has the table, one press rule and `PadCombo`; manual_cam's `toggle_chord` and the online `SpectateCombo` are gone into it. With the
+  restart moved, LB + D-pad Up is Go To Marker in Party Play again. With watch-next moved, the quick menu's B row (its picture is B) no longer says Spectate Player.
+- Test aid: `--menu-input padbtn=` takes any buttons of the table (`padbtn=RB+X`), and the free camera listens to it.
+- Known limit: a trigger in the watch / spawn buttons still reaches the skater as a grab; the other buttons are kept from him until let go.
+- Checked: full build; ctest 308, none failed (collar_fit and waist_fit skipped: no disc data here; world_query_candidate left out); launcher tests 411 passed.
+  Hidden Party Play runs (University Spot Battle, Better Party Play and Debug Camera on), one with the game's own buttons and one with `pad_free_camera:Down+RS
+  pad_restart:RB+X`: each reacts to its own set only, the free camera goes on and off, the round starts again three times of three. The launcher's reader found the
+  Xbox pad on this PC (0.1 ms a read).
+- NOT checked: a real press on a real pad, in the launcher or the game; a PlayStation pad; watch-next and spawn in a real online game (their press rule is in
+  `playtest_config_exposure`).
+- Left alone: the game's own LB menu, and controller buttons for the keyboard's actions (not asked for).
+- State: merged, not pushed. skate 3 cpp has no launcher hotkeys: nothing to take over there.
+
+TEAM LOGOS WITHOUT THE BLACK BOX (2026-12-29, branch `team-logo-alpha` from CE main 906660bf, worktree `.CLAUDE WORKSPACES\skate3-ce-team-mode`, session
+  "Online", a side session of the CE main session; user: "teams logos arent transparent on team challenges, they are meant to be")
+- The red and the blue team's logo stood on a black box, squashed, on the results card and in the banners. The port loaded Edit Skater's thumbnail of the
+  logo (fedynamic.big, picked by its name); the real game loads the logo's own texture by its id (createacharacter.big, TU3 825A5B20): cut out, 256 x 128.
+  So does the port now. research/CAREER_STORY.md section 32; code: viewer/examples/pause_menu_host.hpp, "the team logos from the GAME".
+- The same pictures serve the career's team results, the magazine covers and Edit Skaters' logo list (not reachable in CE). The start-up preview tool
+  (skate3_startup_viewer) had the same mistake: fixed, it reads all 42 (its logo picker not looked at). Start-up costs the same: 1.9 ms to open the archive.
+- Checked: full build; ctest 308 of 308. New test in skate3_hud_colour_check: fails on the old loader, passes now. All 16 logos on the results card and a turn's
+  banner of each team, drawn by the real Vulkan renderer in software (SwiftShader), no validation message.
+- Checked in the game: a team 1-Up of three rounds between two hidden games on the local 0.3.9 server. Both logos cut out in every banner and on the results
+  card, in both games.
+- State: merged into CE main on "CE and cpp", not pushed. The same fix is in skate 3 cpp's main (4a67caf7).
+
 PLAYTEST 951463 (2026-12-28, CE main b8a11eb8; user: "make sure everything is main, and all upstream is pulled once online is done were gonna make a playtest").
   Replaces 373976, which is release V.0.5.3.
 - Everything merged after 373976: the entries between this one and PLAYTEST 373976. Notes since V.0.5.3: build-dist\discord-951463.md.
 - Not in it: `skate1-2-physics` with its s12 branches, `linux-support`, `quick-pop-research`. GitHub main had nothing newer.
 - Joins 0.3.9 and 0.3.8 servers, as 373976. The official server took 0.3.9 at once in the user's own run of 2026-12-28, so
-  SKATE3_ONLINE_FALLBACK_RELEASE_VERSION and what names it can go now.
+  the 0.3.8 fallback went out of the code on 2026-12-29 (entry ONLINE: ONLY 0.3.9 SERVERS).
 - build-dist\playtest refreshed in place, signed (build-dist\sce-release-951463.sig). Not zipped, nothing pushed.
 - Checked: full build and ctest 308 of 308 on this code (online session), the exe's hash, the signature on both exes; a hidden run of the playtest's own exe loads University and draws it (not waited for its end). NOT checked: by hand, launcher.exe on a real screen, online with other people.
 
@@ -72,9 +359,10 @@ EDIT SKATERS' CHANGE NAME WORKS WHILE ONLINE (2026-12-28, branch `live-name` fro
   0.3.8 and 0.3.9: twelve cases each (alone, as host, as guest, private, gone private, full, refused, two names at once, AFK, chat and a round after it, a
   challenge under way, the server gone in the middle). A rename takes under 0.1 s there, the skater is back for the others 0.1 s after the old one went. Two
   hidden games on the local 0.3.9: guest, then host, renamed in Edit Skaters with the menu up; same session, nobody moved, names right on the scoreboard.
-- NOT checked: the "Nickname not permitted." popup and two skaters in custom pictures in the game (the user's game was open; the rest of the refusal by the
-  tests above), the tournament's popup, a real internet connection. skate 3 cpp has no online: nothing to take over there.
-- State: committed on `live-name`, not pushed; the CE main session merges it for the next playtest (user: "make sure everything is main ... once online is done").
+- Checked 2026-12-29, two hidden games, both skaters in custom pictures: a refused name ("Nickname not permitted.", the old name stays on the card and in
+  config.ini), then both renamed: the pictures stay on.
+- NOT checked: the tournament's popup, a real internet connection. skate 3 cpp has no online: nothing to take over there.
+- State: merged into CE main b8a11eb8, on GitHub, in playtest 951463.
 
 HOTKEYS IN THE LAUNCHER: SETTINGS > GAME > HOTKEYS (2026-12-28, MERGED into CE main (user: "Merge it"), not pushed; branch `launcher-hotkeys`; worktree `.CLAUDE WORKSPACES\skate3-ce-hotkeys`; side session of the CE
   main session; user: "claude add a way to customize hotkeys in settings in the launcher")

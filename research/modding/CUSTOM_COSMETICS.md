@@ -136,6 +136,12 @@ An item is a retail model with the pack's image as its `diffuse` texture, added 
     (`#B8703A`, a copper, was a dark red). The exact pick is remembered together with which of the two it was. The record keeps ONE tint
     per slot: going from a cut of one kind to one of the other with a picked colour on keeps the tint, so the seen colour and the code
     shown change with it. A colour picked for such a hair since 41535ed0 stays as dark as it was stored: pick it again.
+  - White clothing is white (user, 2026-12-29: "when adjusting colors bright white is actually not fully white"; `cac::clothing_tint`). R: the
+    clothing presets' tints go above 1 (`white_clothing` 2.5, `yellow_clothing` 2.69): the clothes with a colour mask are painted grey. A picked
+    white stopped at 1, seen at 63 % of the preset's. HOST: a hex colour on such a hat, top, socks or pants is tinted with x / sqrt(1 - .84 m^2)
+    (m its brightest channel): 1.03 times at a tint of .25, 1.13 at .5, 2.5 at 1, so `#FFFFFF` gives the preset's own tint line. Only that line
+    changes (record_profile_text): the record, the save and the code shown stay as picked, and online peers get the brighter tint from the sender.
+    The sliders start from a preset at the place that draws the same colour. An item tinted whole can't get whiter than its own picture.
 - **Meshes** (user, 2026-11-29: "were gonna add new clothing today like skirts and a different style of shirt at least", "also
   want a off shoulder thing", then "set me up with a blender file for each ill make em and then you reweight and make em work in
   the game", "allow me to edit the torso too"). R (the game data, `skate3_cosmetics_tool list` now prints them): the female
@@ -335,11 +341,19 @@ An item is a retail model with the pack's image as its `diffuse` texture, added 
 - **Shader.** `renderer/shaders/map.frag`, the `pbr_material` branch (before the legacy strip path; the native bank word `m3.w`
   is 0, so it is never a translated program): the tangent frame from screen-space derivatives (T = dP/du, B = dP/dv, taken in the
   uniform block with the other derivatives; B is +v = down the image, so a DirectX map's green maps on it as it is), GGX /
-  Smith-Schlick / Schlick Fresnel under the scene sun (`s3_frame.host_sun`, 0.55 x its temperature colour) and its cascade shadow
-  (`s3_environment_csm`, normal offset 0.03), a sky / ground hemisphere ambient (0.22 / 0.10) with Karis' analytic split-sum for
+  Smith-Schlick / Schlick Fresnel under the scene sun (`s3_frame.host_sun`, 0.47 x its temperature colour) and its cascade shadow
+  (`s3_environment_csm`, normal offset 0.03), a sky / ground hemisphere ambient (0.147 / 0.067) with Karis' analytic split-sum for
   the ambient specular, times occlusion; `tone_out(light x exposure x host exposure)` as the native programs. The emissive map is
   added after the sky tint and lamps (its own light), before the fog. Street Lamps' highlight uses the item's normal and
   1 - roughness as its gloss. The light levels are display choices, not retail data.
+  Fixed 2026-12-29 (user: "if you get too close it smooths and its normal map strenth is way too high and the lighting shading is off"):
+  the frame's length is (metres x uv) per pixel, about 1e-7 at 4K up close, so its divide-by-zero guard is 1e-30 (1e-12 faded every
+  normal map out close up); T and B point against the uv's in Vulkan (y down), so `pbr_side` turns them (bumps were lit as dents);
+  no sun on a bump of a side turned from it, no sky reflection from behind the surface, and the map's shortened mean in its smaller
+  mips widens the roughness; the frame exposure is the native programs' (with the world's), the light levels scaled to it.
+  How to check it: panels tilted 30 degrees by the map beside panels whose vertex normals are tilted the same (now within 2 / 255,
+  before each pair was swapped); the same grey image on one pair of trousers without maps (native program) and with a roughness map
+  (PBR): light within 1 % over eight sides, before 16 % darker. Not checked: other games' worlds, night, custom skies.
 - **Checks.** ctest `custom_cosmetics`: the maps found by name, `shading` / `normal_format`, the five maps and the strip's words,
   the packed map's channels, `attach_material_maps` (ids, strip patch, the other part untouched), a `.s3matx` save / load of
   kinds 11..15. The shader compiles in every map variant (`-Werror`). Not checked: how it looks in a game (a user test).

@@ -2439,6 +2439,10 @@ public:
                                   [this](bool on) { storage.load(); storage.set("countdown", on); storage.save(); }));
         rows.push_back(toggle_row("Press A to Start", [this] { storage.load(); return storage.flag("press_a", true); },
                                   [this](bool on) { storage.load(); storage.set("press_a", on); storage.save(); }));
+        // the spot's online play area in Party Play too: static near its edge, sent back outside (online_boundary_files.hpp). HOST; user
+        // 2026-12-28: "add it to party play". Read as a game starts
+        rows.push_back(toggle_row("Play Area Edge", [this] { storage.load(); return storage.flag("edge", true); },
+                                  [this](bool on) { storage.load(); storage.set("edge", on); storage.save(); }));
         // a Spot Battle's own scoring boxes drawn in the world, Party Play and online rounds (scoring_boxes.hpp; display only, at once).
         // User 2026-12-07; online too 2026-12-10
         rows.push_back(toggle_row("Scoring Boxes", [this] { storage.load(); return storage.flag("show_boxes", false); },
@@ -3965,7 +3969,7 @@ const std::vector<Entry>& entries() {
             "and Streamer, and three of your own. 16:9 HUD Area (on) keeps the HUD in the middle 16:9 of a wider screen or window.",
             make_mod<MovableHud>);
         add("party-play-plus", "party_play_plus", "Better Party Play", "2.0.0", // id / config key kept: saved choices and configs stay valid
-            "Party Play for 1 to 4 players (1 to start with), with The Legend (your own skater: your look, gestures, stance and style) as every player's first skater. The Party Play setup page also sets the difficulty (Easy, Normal or Hardcore physics), for a 1-Up the round (All Rounds or one round), whether to play the cutscenes, and each player's name (A on a player): the game says the names instead of Player 1 to 4. 1-Up works with one player, there is no 3-2-1 before a run (3-2-1 Countdown brings it back), LB + D-pad Up resets the round, and Press A to Start (on) keeps the ready screen between turns. The cutscenes, the 3-2-1, the ready screen, difficulty and names are kept, and are on Game Settings > Mods > Better Party Play too.", make_mod<PartyPlayPlus>);
+            "Party Play for 1 to 4 players (1 to start with), with The Legend (your own skater: your look, gestures, stance and style) as every player's first skater. The Party Play setup page also sets the difficulty (Easy, Normal or Hardcore physics), for a 1-Up the round (All Rounds or one round), whether to play the cutscenes, and each player's name (A on a player): the game says the names instead of Player 1 to 4. 1-Up works with one player, there is no 3-2-1 before a run (3-2-1 Countdown brings it back), " + assets::hotkey_name(assets::Hotkey::pad_restart) + " resets the round, and Press A to Start (on) keeps the ready screen between turns. The cutscenes, the 3-2-1, the ready screen, difficulty and names are kept, and are on Game Settings > Mods > Better Party Play too.", make_mod<PartyPlayPlus>);
         add("pb-leaderboard", "pb_leaderboard", "PB Leaderboard", "1.0.0",
             "Every score you get in Party Play and online, kept for each session (a challenge on a map), the best first, with the demos "
             "of your runs: " + assets::hotkey_name(assets::Hotkey::save_last_run) + " right after a run saves its demo beside its score, and A on it plays the run. " +
