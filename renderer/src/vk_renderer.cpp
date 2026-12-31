@@ -1132,7 +1132,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         // ==== ray tracing ==== the reflections (ray_mirror.frag `what`, map.frag host_rays)
         perf_mirror_share = 0x400000000, // a 2 x 2 of pixels looks for its surface once
         perf_mirror_wet = 0x800000000,   // wet ground sends a ray only where it reflects
-        perf_mirror_seen = 0x1000000000, // the last frame's picture where it saw what the ray found; the wet ground's march left out there (another picture: off)
+        perf_mirror_seen = 0x1000000000, // the last frame's picture where it saw what the ray found: its colours, not the ray's own light (another picture: off)
         perf_ray_same = 0x4000000000, // a pixel's second sun and lamp ray only where the 2 x 2 round it did not all find the same with their first (ray_light.frag; a rendered video sends all)
         perf_ray_few = 0x8000000000, // High: one path and one glowing thing a pixel where the frames before have plenty, as Medium has it (it keeps its third bounce)
         perf_mirror_quarter = 0x2000000000 // a rough surface sends one ray for 2 x 2 pixels (San Vanelona, where two thirds of a picture and more are rough; Ultra and a rendered video send all)
