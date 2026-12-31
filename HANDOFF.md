@@ -58,7 +58,7 @@ HANDS AND LEGS KEEP THEIR LENGTH IN REPLAYS (2026-12-31, branch `claude/replay-s
   `.claude\worktrees\replay-stretched-hands-6683c8`, side session of Core: S3CE; user, with a picture of a palm drawn at twice its length: "also in
   replay this happens"; "right push"; on GitHub main since dcc7a95c, with the entry of the Skater row)
 - On main and built: the ray tracing branch's full build with it in (839055b0), ctest 296 of 296, `replay_recorder_tests` with the new checks among them.
-- NOT checked yet: the game itself. The before / after pictures of a hand and a thigh between two ticks wait in the shared queue (job `replay-skater`).
+- NOT checked: by picture in the game, so that the flaps on the jeans are gone is by the numbers only (user: "push the fix idc that much ab testing").
 - Before: a replay blended two recorded poses' skin matrices as they are. Between two ticks a fast-turning joint left its bone (four fingers 9 to
   15 cm too far out, a hand up to 83 cm off), and the thigh / shoulder helper joints lost their scale per axis on the ticks too (up to 32 cm: the
   flaps on the jeans, by the numbers). Now each joint is blended on its parent and composed again, as TU3 does (0x8278CB00).
