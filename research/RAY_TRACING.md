@@ -204,8 +204,22 @@ The last two switches together, same camera path before and after, 7 frames each
 
 The commit of the last two switches says 33.2 ms for all off: that was read from the unfinished run; 36.0 is the whole run's.
 
-**NOT measured**: the last two switches together in a real build, San Vanelona (its three runs ended at once: a hidden run there needs `SKATE1_DATA` and `SKATE2_DATA` set to the two ISOs), Medium and Low, rain
-and snow, and any card but this one. Only seen on driifty's own screen: University at Medium 67 to 82 fps, Industrial at Medium 61 to 70, San Vanelona about 40 at High and 52 at Low.
+**Measured again** (2026-12-31, build 74575864, City Dusk, everything on, 2560 x 1440, no anti-aliasing, still camera; ms a frame, tries in pairs within one run; all of them on driifty's PC):
+
+| Place, Ray Quality | then | all new ways off (BEFF87FD000) | WITH 2000000000 | without 40000 |
+|---|---|---|---|---|
+| University by the lights, High | 12.1 | +16.1 +- 0.1 | -0.16 +- 0.12 | -0.20 +- 0.08 |
+| San Vanelona, High | 18.3 | +26.8 +- 0.2 | -0.39 +- 0.12 | -0.53 +- 0.15 |
+| San Vanelona, another street, Medium | 19.5 | +8.7 +- 0.3 | -0.91 +- 0.20 | -0.61 +- 0.16 |
+| Industrial by the sea, Medium | 11.5 | +7.7 +- 0.4 | +0.08 +- 0.10 | +0.13 +- 0.12 |
+
+What the third round alone gives (off = slower by): one sea picture and none unseen (90000000000) 1.8 ms at Industrial's wall and 1.9 by its sea (118 and 101 fps, 98 and 85 without), nothing in University and San
+Vanelona; the Christmas trees' depth (20000000000) 0.9 ms in University at Medium, 0.8 after rain. The frame times of one place differ between runs by up to a fifth (15.9 and 19.4 ms at the same San Vanelona street):
+other programs share the card, and nobody held its clock. Only the pairs within a run count.
+
+A ride's first frames still have the automatic exposure settling (up to 5 of 255 over the whole picture): bring both films to one brightness before comparing them, or it reads as flicker.
+
+**NOT measured**: Low outside San Vanelona, snow, Ultra, and any card but this one. A hidden run in San Vanelona needs `SKATE1_DATA` and `SKATE2_DATA` set to the two ISOs. Only seen on driifty's own screen: University at Medium 67 to 82 fps, Industrial at Medium 61 to 70, San Vanelona about 40 at High and 52 at Low.
 
 ## 10. No cube map under the reflections
 

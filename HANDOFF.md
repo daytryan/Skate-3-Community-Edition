@@ -36,12 +36,14 @@ THE ERIC SHIRT: NO T-SHIRT THROUGH IT, AND WORN OPEN (2026-12-29, branch `claude
 RAY TRACING, THIRD ROUND OF SPEED-UPS (2026-12-31, branch `claude/ray-tracing-7eb622`; side session of Core: S3CE; user: "push any new optimisations", "push it")
 - Built and tested whole (3a0cae2a, 2026-12-31 14:32): full build without an error, ctest 297 of 297. That is also the first whole test of what went to main unbuilt today: no cube map under ray traced
   reflections (issue 37), Skate 1's sleeves with the trick name fix, the speed-ups below. The wet ground's second lamp post (issue 37) is repaired in it: no march through the screen where the rays know the answer.
-- NOT done yet: pictures, the validation layer, the flicker ride and the timings of this round (job `ray-tracing-pics`, `build/rt/pics3.sh`); the savings are estimates until then.
+- Done 2026-12-31 evening: the timings and the flicker rides (section 9), sea, wall, canal, trees and snow with and without the speed-ups (the same picture).
 - Traced reflections turn the cube maps off by themselves (c0dfb08d; user: "auto turn off the cubemap reflections", issue 37; section 10). Built and tested whole as 74575864 (2026-12-31 18:29): ctest 297 of 297;
   the issue 37 chat read it through and takes the pictures (dropped objects, glasses, a waterfall).
 - In, each with its switch (`PerfBit`, research/RAY_TRACING.md 9): Industrial's sea mirrored once, not twice (also with the rays off); with rays no planar water picture while no water is in sight
   (VK_EXT_conditional_rendering, where the card has it); the Christmas trees' depth first; the signs' list walked with less work.
-- OFF until a ride shows no flicker (SKATE3_PERF_ON=2000000000): rough reflections by one ray for 2 x 2 pixels, the largest saving in San Vanelona.
+- On since the rides showed no added flicker (82c077c8): rough reflections by one ray for 2 x 2 pixels. Off again: the passes with no wait between them (they cost time). The wet ground by the last frame's picture stays off
+  (it saves nothing, two blind readers split on its look).
+- 82c077c8 also: the skater takes the colour of a closed place's light (a red tunnel), dust and the cigarette's smoke take a custom sky's light (they stayed at full daylight at night), a video set to "as in the game" sends all its rays.
 - Two readers went through it before the merge; what they found is in. Reports: the hub's notes folder, `rt-deep-dive\hunt-2026-12-31`.
 - With it: Skate 1's long sleeves and the replay trick name fix (459e1d90, built and tested on 5a86d4cb: 296 of 296; their pictures are still to come). Their own entries are below.
 
