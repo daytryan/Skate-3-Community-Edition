@@ -74,7 +74,11 @@ User, 2026-12-29: "make sure the things that are designed to be emissive like th
 - **How bright a sign is**: its program (RECOVERED, baseincandescent / scrollincandescent / videoscreen / transparentincandescent_defaultPS) shows picture^2 x `m_params.y` x the exposure,
   whatever the light; `m_params.y` is 1 to 0.25 by the sign (bank word 1). Reflections show just that (`RayHit::glow`); before, all were drawn at 4 x their picture and stood white in
   the puddles (user: "a lot of the signs in reflections are always at full brightness"). The light a sign gives is that x 1.6 (`ray_glow_gain`).
-- HOST display choices: `ray_glow_gain`, and a fairy light's 0.02 at 1 m.
+- **Small signs light their wall** (user, 2026-12-30, of HOT FOOD / GRILL / OPEN in Industrial: "make da signs light up as well"). A sign lies flat on its wall and shone to the front alone, so the wall
+  stayed dark. Neon letters and other signs under 1.5 m2 now stand up to 0.25 m off it and shine to all sides; from 6 m2 on a lit board shines to the front as before, between the two it goes over
+  (`add_ray_emitters`: `board`, `front`, `off`; `glow_from`). Their light is the mean of four pieces of the picture, each squared by itself: thin letters on black gave about a fifth (`glow_colour`).
+  A stronger light (2.5, 5 and 10 x) was tried and taken back: San Vanelona's tunnel lamps blew out and OPEN could not be read any more.
+- HOST display choices: `ray_glow_gain`, a fairy light's 0.02 at 1 m, and the small signs' sizes and distances above. `SKATE3_RAY_EMITTERS=<metres>` lists the map's glowing things near the camera.
 - Not in it: props of the Object Dropper that glow, painted glow (the Glow Painter), and the arrows' tubes in reflections (they are in no acceleration structure).
 
 ## 4. The weather
@@ -115,4 +119,85 @@ User, 2026-12-29, in a San Vanelona tunnel at night with Path Tracing: "yo this 
   | Medium | 1 | 2 | 2 x 2 | 2 | 4 |
   | High | 2 | 4 | 4 x 3 | 4 | 3 (finer) |
 
+  That is the table as it was made. Since 2026-12-30 (section 9) the paths are half as many, High's second sun and lamp ray goes out at shadow edges alone, and where the frames before have plenty it is
+  one path and one glowing thing a pixel.
+
   Test aid: `SKATE3_RAY_QUALITY=0..2`.
+
+Rough surfaces (user's screenshot, 2026-12-29: the kerb and the asphalt of San Vanelona showed the cafe's awning and the street lamps as clear as glass, weather off): one exact mirror ray for
+every material with a reflection, where the game's cube maps were soft by themselves. Now only glass and wet ground get that ray. Everything else gets one of 16 directions in a cone of 0.12
+round it, a different one for each pixel of 4 x 4 (`ray_mirror.frag`; distance written negative), and `s3_read_rays` takes the mean of 4 x 4, which has all 16 in it: no noise, no history,
+the same one ray a pixel. What finds the sky counts as the game's own reflection, by its share (`s3_ray_mirror.a`). The one width for all materials is HOST: nothing in the game says how rough one is.
+
+Skate 1's and Skate 2's own shaders: every build of this branch before 2026-12-30 was configured without `SKATE1_RENDER_BIG` / `SKATE2_RENDER_BIG` (SHADER_LEAN.md 38), so San Vanelona and the
+Skate 1 maps were judged and measured with map.frag's stand-in, not as players see them. University and DownTown are not touched by it. To look at again there: the reflections' brightness (0.45),
+the tunnel, the presets. A right build says `WORLD_PROGRAMS ... without one: none` in a San Vanelona run.
+
+## 7. Rendered videos
+
+User, 2026-12-29: "get it in the render video thing". Render Video (the Replay Editor's, the Advanced Editor's too) has a row Ray Tracing: As in Game (what the game or the edit has), Off, Low, Medium,
+High, Ultra; any but the first two is all of it with Path Tracing, whatever the game has on. The headless copy gets `--render-rays off|low|medium|high|ultra` (`render::host_video_rays`, taken
+over the settings in host_graphics.cpp). Ultra is the videos' alone: 4 shadow rays, 8 paths x 4 bounces, 4 glowing things a pixel; over 9 million pixels (4K with supersampling) High takes
+its place, for one draw of two seconds is a lost card to Windows. Path Tracing still needs Dynamic Lighting. A captured frame waits for its own shaders (`wait_for_ray_set`), so the rays are
+there from the first frame. Test hook: SKATE3_TEST_DEMO_RENDER_RAYS=0..4 beside SKATE3_TEST_DEMO_RENDER.
+
+## 8. God Rays by rays
+
+User, 2026-12-29: "real light shafts would be cool". No row of its own: with God Rays on (Light Rays page) and any ray tracing drawn, the rays find the light in the air. Off, or with no
+ray tracing: god_rays.frag and lamp_rays.frag with their shadow maps, as before (research/modding/ATMOSPHERE.md "God Rays").
+
+- **One shader**, `ray_shafts.frag`, takes the place of the first, half-size stage of both (`record_half_post`, `shafts_traced`); lamp_rays.frag's blur and blend follow. It has the rays' own
+  sets and, as a fourth, the half-size passes' (`ensure_shaft_pipeline`). No shadow map is made or redrawn meanwhile, and nothing depends on the frame's number.
+- **The sun**: `lit_air`, steps along the view ray, more of them near (weight e^(-t / 60 m), to 200 m; the shadow map's march ended at 50 m). A ray to the sun at each, and from lit air one more
+  1.2 or 3.5 m beside it: the same rule as god_rays.frag's (lit air beside shaded air counts), so open ground stays as it was. The skater, boards, other players and props count as trees do.
+- **Lamps**: `lamp_air`, the 16 lamps and cones of `fit_lamp_rays`. Each lamp's light along the view ray is added up without a ray, then rays at places picked by their share of it say how much arrives.
+- **Signs, neon and bulbs light no air.** They did (`glow_air`), with a few rays a pixel, which made a cloud of crawling blotches round every string of lights as soon as the camera moved (user, 2026-12-30:
+  "the fuzzing when moving was insane arround the lights"; with it gone: "its gone good shit"). To bring it back it would need its own light over the frames.
+  Measured with the camera moving at University (the picture with shafts minus the one without, the top sixth of it): brightness 25.8 with the signs' light, 7.3 without, 6.9 by the shadow maps;
+  roughness (its distance from its own smooth self) 7.2, 4.7 and 7.4. A mean over the whole picture does NOT show this fuzz: compare that layer, or a piece round the lights.
+- **How fine**: steps to the sun 4 / 6 / 8 / 16 and rays a lamp 1 / 2 / 2 / 6 at Low / Medium / High / Ultra (`begin_traced_shafts`).
+- **Weather**: thicker air (`thickness`: the Fog row's, and the rain's and snow's own haze) takes more light. Under closed cloud there is no sun to cut (as before); a lightning flash
+  sends its own shafts from the strike.
+- Test aid: `SKATE3_RAYS=<bits | 512>`: the shadow maps' shafts with the same rays, to compare.
+
+## 9. The rays made faster
+
+User, 2026-12-29 / 30: "i want the rtx running a lot better"; "can u make it go faster pls and then push the fix". Every way below has a switch (`PerfBit`; `SKATE3_PERF_OFF`, `SKATE3_PERF_ON` and a
+sweep's off= / on= take the hex value); `SKATE3_PERF_OFF=CFF87FD000` is all of them off.
+
+| Value | What |
+|---|---|
+| 1000, 8000, 20000000, 40000000, 80000000 | paths: better spread numbers and half as many; fewer where the frames before have plenty; settled 8 x 8 tiles rest every other frame; weak ones end by chance; no ray to a light too weak to matter |
+| 4000, 10000, 20000, 10000000, 40000 | smoothing: frames and first step in one go; five 3 x 3 steps; no full-size pass; one blur; passes with no wait between them |
+| 100000, 200000 | the map's triangles and leaves in 32 bytes each, read at one place |
+| 80000, 400000 | structures kept for a minute with the rays off; decorations built for fast rays |
+| 8000000 | no light pass where the rays give neither sun, lamps nor occlusion |
+| 100000000, 200000000 | the world pass and a map's loading: the lean pipeline on every map; no program compiled that only a material's name asks for |
+| 400000000, 800000000 | reflections: one surface search for 2 x 2 pixels; wet ground sends a ray only where it reflects |
+| 4000000000 | a second sun and lamp ray only where the 2 x 2 round the pixel did not agree on the first (`ask_again`) |
+| 8000000000 | High: one path and one glowing thing a pixel where the light has settled |
+| 1000000000, 2000000000 | OFF by default, they change the picture: wet ground by the last frame's picture; rough reflections at a quarter |
+
+**Measured** (2026-12-30, University by the strings of lights, City Dusk, everything on, Ray Quality High, 2560 x 1440, no anti-aliasing, still camera, card at 1860 to 1980 MHz; a sweep in one run,
+medians, 4 or 5 pairs; built BEFORE the last two switches (4000000000, 8000000000), and 40000 off throughout):
+
+| | GPU a frame |
+|---|---|
+| as it was then | 21.2 ms (47 fps) |
+| all the new ways off | +14.8 +- 0.3 ms: 36.0 ms (28 fps) |
+| without tiles at rest (20000000) | +2.3 +- 0.3 |
+| without ending by chance (40000000) | +1.4 +- 0.3 |
+| without the shared surface search (400000000) | +0.3 +- 0.3: next to nothing |
+| WITH passes without a wait (40000) | **+0.9 +- 0.6: it may cost time**; it is on by default, look again |
+| WITH rough reflections at a quarter (2000000000) | -0.3 +- 0.5: not worth its softer picture here |
+| trial of 4000000000 (`agree`) | -1.8 +- 0.3 |
+| one sun and one lamp ray everywhere | -2.1 +- 0.1 |
+| no lamp rays at all / no sun rays at all | -3.2 +- 0.03 / -1.2 +- 0.2: the most the lamps and the sun can still give |
+| trial of 8000000000's paths / its glowing things | -1.6 +- 0.3 / -0.1 +- 0.4 |
+
+The last two switches together, same camera path before and after, 7 frames each: the change from frame to frame 16.09 against 16.06 of 255, the same frame 0.6 of 255 apart. Not to be seen.
+
+The commit of the last two switches says 33.2 ms for all off: that was read from the unfinished run; 36.0 is the whole run's.
+
+**NOT measured**: the last two switches together in a real build, San Vanelona (its three runs ended at once: a hidden run there needs `SKATE1_DATA` and `SKATE2_DATA` set to the two ISOs), Medium and Low, rain
+and snow, and any card but this one. Only seen on driifty's own screen: University at Medium 67 to 82 fps, Industrial at Medium 61 to 70, San Vanelona about 40 at High and 52 at Low.

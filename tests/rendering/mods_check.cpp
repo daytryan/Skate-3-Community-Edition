@@ -2543,13 +2543,13 @@ int main() {
         // in the presets"), Street Lamps Auto (On stayed with the next sky picked), which lights the night looks only
         struct Look { std::u16string_view name; const char* sky; int lamps; }; // 0 off, 1 coming on at dusk, 2 lit
         static constexpr Look kLooks[] = {
-            {u"Autumn Evening", "Autumn Evening.exr", 0}, {u"Big Sky", "Big Sky.exr", 0}, {u"Blue Hour", "Blue Hour.exr", 2},
+            {u"Autumn Evening", "Autumn Evening.exr", 0}, {u"Big Sky", "Wide Sky.exr", 0}, {u"Blue Hour", "Blue Hour.exr", 2},
             {u"Bright Morning", "Bright Morning.exr", 0}, {u"Cherry Blossom", "Sunny Day.exr", 0}, {u"Driiftys Look", "Moonlit Night.exr", 2},
             {u"Golden Hour", "Golden Hour.exr", 0}, {u"Misty Dawn", "Misty Dawn.exr", 0}, {u"Moonlit Night", "Blue Night.exr", 2},
             {u"Overcast", "Overcast.exr", 0}, {u"Purple Night", "Purple Night.exr", 2}, {u"Red Night", "Red Night.exr", 2},
-            {u"Summer Haze", "Sunny Day.exr", 0}, {u"Sunny Day", "Sunny Day.exr", 0}, {u"Winter Day", "Big Sky.exr", 0},
+            {u"Summer Haze", "Sunny Day.exr", 0}, {u"Sunny Day", "Sunny Day.exr", 0}, {u"Winter Day", "Bright Morning.exr", 0},
             {u"City Dusk", "Golden Hour.exr", 1}, {u"First Light", "Misty Dawn.exr", 1}, {u"Foggy Night", "Overcast.exr", 2}, {u"Frozen Night", "Blue Night.exr", 1},
-            {u"Full Moon", "Sunny Day.exr", 2}, {u"Harvest Gold", "Big Sky.exr", 0}, {u"Neon Night", "Purple Night.exr", 2}, {u"Old Street Lamps", "Autumn Evening.exr", 2},
+            {u"Full Moon", "Sunny Day.exr", 2}, {u"Harvest Gold", "Overcast.exr", 0}, {u"Neon Night", "Purple Night.exr", 2}, {u"Old Street Lamps", "Autumn Evening.exr", 2},
             {u"Spring Morning", "Bright Morning.exr", 0}, {u"Toxic Green", "Green Night.exr", 2},
         };
         open_graphics_section(GraphicsSection::presets);
