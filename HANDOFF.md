@@ -26,6 +26,8 @@ RAY TRACING, THIRD ROUND OF SPEED-UPS (2026-12-31, branch `claude/ray-tracing-7e
 - Built and tested whole (3a0cae2a, 2026-12-31 14:32): full build without an error, ctest 297 of 297. That is also the first whole test of what went to main unbuilt today: no cube map under ray traced
   reflections (issue 37), Skate 1's sleeves with the trick name fix, the speed-ups below. The wet ground's second lamp post (issue 37) is repaired in it: no march through the screen where the rays know the answer.
 - NOT done yet: pictures, the validation layer, the flicker ride and the timings of this round (job `ray-tracing-pics`, `build/rt/pics3.sh`); the savings are estimates until then.
+- PUSHED BEFORE ITS BUILD, at the user's word ("push", 2026-12-31 18:23), on top of the tested 2ca22df7: traced reflections turn the cube maps off by themselves (c0dfb08d; user: "auto turn off the cubemap
+  reflections", issue 37; section 10). vk_renderer.cpp, map.frag, builtin_mods.cpp and mods_check.cpp compile alone, the issue 37 chat read it through. The build and every test run right after; no playtest or release before.
 - In, each with its switch (`PerfBit`, research/RAY_TRACING.md 9): Industrial's sea mirrored once, not twice (also with the rays off); with rays no planar water picture while no water is in sight
   (VK_EXT_conditional_rendering, where the card has it); the Christmas trees' depth first; the signs' list walked with less work.
 - OFF until a ride shows no flicker (SKATE3_PERF_ON=2000000000): rough reflections by one ray for 2 x 2 pixels, the largest saving in San Vanelona.
