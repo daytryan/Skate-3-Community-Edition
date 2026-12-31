@@ -350,6 +350,25 @@ All HOST (the retail rules are kept where these do not reach); branch `replay-ed
 - The editor menu's HOST rows are grouped since 2026-12-26 (user: "make the ui for the X menu cleaner"; picked from pictures): Advanced Editor,
   Save... (Save Replay, Save Demo), Load... (Load Replay, Load Demo), Export... (Quick Export, Render Video, Export to Blender), Check Demo...
   (Validate, View Inputs), the value rows, then the game's own rows. B in a short list goes back to the menu; a group of one is that row itself.
+- "Skater: Replay / Mine" (2026-12-31, user: "make a toggle for use custom or replay skater when viewing a demo"; HOST): under HUD in the
+  menu, at the top of the Look tab in the Advanced Editor (`EditorModel::skater` / `StudioLinks::skater`, a `SkaterPick`). main.cpp
+  `EditorSkaters` holds the two models, `show_editor_skater` swaps the drawn one (`swap_drawn_skater`) and works the recorded joint names
+  out again. No row when both are the same look (the profile texts are equal). The pick (`g_replay_own_skater`) lasts for the game run;
+  leaving the editor puts this game's skater back.
+  - Poses: the recorded skin matrices go on the other skater by joint name, with no bind taken out or put in. Measured over 25 built
+    skaters (default, created, Skate 3 pros, 5 Skate 1 and 4 Skate 2 pros, Dem Bones, Deerman): every body, finger and twist joint has
+    the same inverse bind as the default skater's (0.0 mm, at most 0.1 degree on a toe). Only the face joints differ, by up to 49 mm, and a
+    recording holds those as the Head's own matrix, so a bind correction would bend the face. Feet and hands are where they were recorded.
+    ctest `foreign_pro_skaters` checks it for the Skate 1 and 2 pros.
+  - A demo recorded with a Skate 1 or 2 pro has no ShoulderHlp / UpLegHlp joints: on another skater they ride on their parent.
+  - The board is this scene's own (the swap passes none), whichever skater is drawn.
+  - Render Video, and Export to Blender with it, pass `--render-skater <model>` when Mine shows: the copy still runs the demo with its own skater
+    (his stats), and only the drawn model is swapped. A Party Play demo's copy swaps in each turn's pro over it.
+  - A demo that is re-run has the row as well: Mine is the skater of the game it was loaded from, or, for a file dropped on the exe, the
+    one a plain start would play. Not in a Party Play game, which swaps the skaters itself.
+  - The swap needs the scene's live data, which a game keeps when online play is on. Hidden tests: `SKATE3_TEST_LOAD_DEMO` and `--render-skater`
+    keep it offline too; `SKATE3_TEST_EDITOR_SKATER=1` turns the row over twice with pictures, `=2` starts on Mine, `SKATE3_TEST_EDITOR_AT=<0..1>`
+    puts the playhead there.
 - Save Replay / Load Replay (the editor menu, Save... / Load...): .s3replay files with the ride, this take (take.txt) and the
   Advanced Editor's edit; Load Replay reopens one with its take (heads, cameras) as the edit timeline. Section 6 "saved replays".
 - Name Replay (2026-12-19, user: "being able to name replays like you can demos"): Save Replay writes replay-<date>_<time>.s3replay,
