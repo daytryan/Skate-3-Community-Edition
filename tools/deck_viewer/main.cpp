@@ -18553,7 +18553,8 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         // ==== replay skater ==== (user 2026-12-19: "make replays save skaters"; 2026-12-31: "make a toggle for use custom or replay skater
         // when viewing a demo") the two skaters the demo in the editor can be shown on, its Skater row: the one it was recorded with (empty:
         // `problem` says why) and the player's own; the same one twice: no row. `joints`: the joint table its frames are in. Every skater's
-        // body is bound to the same skeleton (only faces differ, and those are recorded as the head's), so its poses fit both by joint name.
+        // body is bound to the same skeleton (a few pros' fingers and toes within 8 mm; faces differ, but those are recorded as the head's), so
+        // its poses fit both by joint name.
         struct EditorSkaters{std::filesystem::path theirs,mine;std::string problem;std::vector<std::string> joints;};
         std::optional<EditorSkaters> editor_skaters;std::filesystem::path editor_shown_skater; // the one drawn in place of this game's ("": none)
         // ==== saved replays ==== a skater's model in place of the drawn one, as the picker swaps (DebugViewer::replace_character: the scene

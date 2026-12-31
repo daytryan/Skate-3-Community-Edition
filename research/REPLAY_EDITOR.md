@@ -384,10 +384,11 @@ All HOST (the retail rules are kept where these do not reach); branch `replay-ed
   `EditorSkaters` holds the two models, `show_editor_skater` swaps the drawn one (`swap_drawn_skater`) and works the recorded joint names
   out again. No row when both are the same look (the profile texts are equal). The pick (`g_replay_own_skater`) lasts for the game run;
   leaving the editor puts this game's skater back.
-  - Poses: the recorded skin matrices go on the other skater by joint name, with no bind taken out or put in. Measured over 25 built
-    skaters (default, created, Skate 3 pros, 5 Skate 1 and 4 Skate 2 pros, Dem Bones, Deerman): every body, finger and twist joint has
-    the same inverse bind as the default skater's (0.0 mm, at most 0.1 degree on a toe). Only the face joints differ, by up to 49 mm, and a
-    recording holds those as the Head's own matrix, so a bind correction would bend the face. Feet and hands are where they were recorded.
+  - Poses: the recorded skin matrices go on the other skater by joint name, with no bind taken out or put in. Measured over 108 built
+    pros (45 of Skate 3, 28 of Skate 1, 35 of Skate 2) and some created skaters against the default one: the 70 body, finger and twist joints
+    are bound at the same places. Eight pros differ on a few joints, at most 7.8 mm and 5.6 degrees (fingers of s2_pj_ladd and s2_john_rattray,
+    toes, a thigh helper of two); a pro shown as Mine has those few off by that much. The face joints differ by up to 49 mm, and a recording holds them
+    as the Head's own matrix, so a bind correction would bend the face.
     ctest `foreign_pro_skaters` checks it for the Skate 1 and 2 pros.
   - A demo recorded with a Skate 1 or 2 pro has no ShoulderHlp / UpLegHlp joints: on another skater they ride on their parent.
   - The board: the shape stays the scene's own, with the deck, trucks and wheels of the skater drawn (his Retail_SkateBoard / Truck / Wheel maps go
