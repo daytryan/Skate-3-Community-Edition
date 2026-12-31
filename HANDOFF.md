@@ -22,6 +22,14 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+THE REPLAY EDITOR'S SKATER ROW: THE REPLAY'S SKATER OR YOUR OWN (2026-12-31, branch `claude/replay-skater-toggle-a184f5` from CE main 33f8ca94,
+  with `claude/replay-stretched-hands-6683c8` 51b731cc merged in; user: "make a toggle for use custom or replay skater when viewing a demo"). NOT pushed, NOT on main.
+- "Skater: Replay / Mine" under HUD in the editor's menu and at the top of the Advanced Editor's Look tab, only for a demo or saved replay of another skater. It
+  swaps the drawn skater in place; Quick Export, Render Video and Export to Blender follow it; the pick lasts for the game run; leaving the editor puts this
+  game's skater back. A replay whose skater cannot be shown says why. Player text docs/DEMOS.md, design and numbers research/REPLAY_EDITOR.md section 7.
+- No bind correction: every skater's body has the same inverse binds (measured on 25 skaters), only faces differ, and those are recorded as the Head's.
+- Not checked yet: nothing is built. The build, the tests and the hidden runs wait in the shared queue (job `replay-skater`).
+
 NO MORE STUTTER WHEN ANOTHER PLAYER'S SKATER COMES IN (2026-12-30, on CE main f61944e0, from the Skate 2 Rust port's side)
 - Before: about a second after "<name> has joined pre-game lobby" the joiner's skater was put into the scene in one frame, 86 to 181 ms in a player's log,
   again for each item of his that came later. Now a worker makes it ready while the game goes on and the frames copy its textures; the swap costs the game
