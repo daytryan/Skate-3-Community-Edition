@@ -74,8 +74,9 @@ THE REPLAY EDITOR'S SKATER ROW: THE REPLAY'S SKATER OR YOUR OWN (2026-12-31, bra
   swaps the drawn skater in place; Quick Export, Render Video and Export to Blender follow it; the pick lasts for the game run; leaving the editor puts this
   game's skater back. A replay whose skater cannot be shown says why. Player text docs/DEMOS.md, design and numbers research/REPLAY_EDITOR.md section 7.
 - No bind correction: every skater's body is bound to the same skeleton (108 pros measured, a few fingers and toes up to 8 mm off), and faces are recorded as the Head's.
-- PUSHED TO MAIN BEFORE ANY BUILD, at the user's word, while they played: neither this nor the stretched hands fix has been compiled, tested or run. The build, all
-  tests and the hidden runs wait in the shared queue (job `replay-skater`). A playtest or release from main waits for that result.
+- Checked (839055b0; only the launcher changed on main since): the full build and ctest 296 of 296, foreign_pro_skaters among them (64 Skate 1 / 2 pros).
+- NOT checked: nobody has looked at it in the game yet. The hidden runs (both skaters at one moment, the row in both editors, five videos) wait in the shared
+  queue: job `replay-skater`, script and results in the branch's worktree under build/skater.
 
 NO MORE STUTTER WHEN ANOTHER PLAYER'S SKATER COMES IN (2026-12-30, on CE main f61944e0, from the Skate 2 Rust port's side)
 - Before: about a second after "<name> has joined pre-game lobby" the joiner's skater was put into the scene in one frame, 86 to 181 ms in a player's log,
@@ -216,11 +217,11 @@ BLOOM IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/overhaul-blo
   "also pls add a bloom effect to the graphics overhaul", then "push"). Design, the numbers and how they were found: research/OVERHAUL_BLOOM.md.
 - Game Settings > Mods > Graphics Overhaul > Bloom: Bloom (off by default) and Bloom Strength 1 to 10; the Replay Editor's Graphics tab has it too. Everything bright in the picture
   glows softly; it takes the place of the game's own small bloom while it is on. No preset holds it, turns it on or off (user, later that day: "dont make it auto on
-  btw make it like the dof"; NOT built yet: builtin_mods.cpp, mods_check.cpp). The old "Light Bloom" row (the lamps'
+  btw make it like the dof"). The old "Light Bloom" row (the lamps'
   halos) is called Light Halos now, same setting.
-- Pushed at the user's word BEFORE it was built with ray tracing's main in it and with the last strength. Built and run before that (ea9c76c1): University, DownTown, Industrial and the
+- Built and tested in its last state with everything on main (839055b0, the ray tracing chat's full build of 2026-12-31): ctest 296 of 296. Run in the game before that (ea9c76c1): University, DownTown, Industrial and the
   Skate 1 and 2 maps with Bloom on, three of them with the Vulkan validation layers and no message; `mods_builtin` and `picture_bloom` passed.
-- NOT checked yet, queued on the branch: a build of this state; its tests, `replay_studio_tests` too; that the picture with Bloom off is the same as before; the new strength in the game
+- NOT checked yet, queued on the branch (hidden runs with that build): that the picture with Bloom off is the same as before; the new strength in the game
   (tuned on saved pictures only); ray tracing with it; HDR, Classic Look, the Vulkan 1.2 mode, 4:3 and ultrawide; the cost at 2560 x 1440.
 - NOT checked and not queued: AMD and Intel cards, custom maps, Render Video, by hand.
 
