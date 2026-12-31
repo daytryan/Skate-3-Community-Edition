@@ -29,7 +29,7 @@ THE ERIC SHIRT: NO T-SHIRT THROUGH IT, AND WORN OPEN (2026-12-29, branch `claude
 - Edit Clothing > Wear Style on the Eric Shirt: Option 2 is worn open, on Skate 3's own open shirt, with the Undershirt row. Not Skate 1's other 23 button shirts (their pictures are laid out differently).
 - Merged with the sleeves (`claude/s1-shirt-collars-d63a3c`, fefda7fc), their work untouched; their `collar_fit` leaves the open style out. `foreign_cosmetics_build_version` 12.
 - Checked with single files built against another worktree's libraries: ctests `undershirt_fit` (new) and `collar_fit`, all tops before and after drawn and looked at, Skate 3's own the same to the bit.
-- NOT checked yet, queued for a free PC: the full build, all tests, `waist_fit`, pictures in the running game, the Wear Style and Undershirt rows in Edit Skater, a ride (the open shirt's cloth).
+- NOT checked yet (2026-12-31, main 5a86d4cb merged in; two PC restarts ended the waiting jobs), queued again: the full build, all tests, `waist_fit`, pictures in the running game, the Wear Style and Undershirt rows in Edit Skater, a ride (the open shirt's cloth).
 - State: committed on the branch, NOT pushed (needs driifty's OK).
 
 SKATE 1'S LONG SLEEVES (2026-12-29, branch `claude/s1-shirt-collars-d63a3c`, a side session of "Core: S3CE"; user, with a picture: "fix these arms look ass
@@ -40,6 +40,47 @@ SKATE 1'S LONG SLEEVES (2026-12-29, branch `claude/s1-shirt-collars-d63a3c`, a s
 - NOT checked yet: the full build, the running game, `waist_fit`, the full test run. They wait in the shared queue for a free PC.
 - Open: the pros' tops keep a ledge round the waist on a heavy skater (it was there before). Eric's T-shirt through his shirt, and wearing it open: its own chat (`claude/eric-shirt-open-e8b406`).
 - State: committed on the branch, NOT pushed; the user said "push everything u havnt already", the hub pushes it once it has been seen in the game.
+DROP DEMOS ON THE LAUNCHER (2026-12-31, branch `claude/launcher-drag-demos-bc5d15` on CE main 33f8ca94, side session of the CE main session;
+  user: "add drag in demos into the launcher")
+- `.s3demo` files dropped anywhere on the launcher's window are copied into the game's demos folder and picked on the Reel page (`reel.add`, `ReelPage.add`,
+  `MainWindow.dropEvent`); saved replays (`.s3replay`) too. A taken name gets a number, one that is there already (same contents, any name, PBs too) is only
+  picked, and a file that is no demo or has no end line is refused. The copy gets today's date, so it is on top here and in the game's My Replays.
+- The game needs no change: `reel_list` (replay/studio/src/reel.cpp) reads the folder each time My Replays opens, by extension and header, newest date first.
+- `demo_header`: a damaged "profile" line can no longer hang the launcher or give a raw Python message.
+- Checked: test_reel, test_mods_ui, test_custom_maps (57 pass, two of them new); pictures of the launcher from a scratch folder. The whole launcher suite on the merge with
+  b903d5d8: 420 of 420, with the test app at Windows' standard 3 lines a wheel notch.
+- TRAPS: test_wheel fails on a PC whose Windows wheel setting is not 3 lines (driifty's is 10; the same on main without this change): open, the test should set
+  it itself. QT_QPA_PLATFORM=offscreen has no Windows fonts, so four window-size tests fail in it: run the suite without it.
+- NOT checked: a real drag from Explorer by hand; a dropped demo opened in the running game; the packed launcher.exe (not built). On main by the user's word ("Yes, push it").
+
+RAY TRACING, SECOND PART: FASTER, LIGHT SHAFTS, SOFTER REFLECTIONS, PRESETS (2026-12-31, branch `claude/ray-tracing-7eb622`, holds `claude/rt-light-shafts-596c67` and
+  `claude/rt-speed-and-rr-732d33`; side session of Core: S3CE; user: "push what we got and look for more places to optimise while keeping it looking good and no fuzz")
+- Faster: University by the lights, High, 2560 x 1440: 36.0 ms a frame with every new way off, 21.2 with them, before the last two (about 3.4 ms more, each tried alone). A switch each (`PerfBit`,
+  SKATE3_PERF_OFF / _ON): the table and what may cost time (40000) in research/RAY_TRACING.md 9. Decided: no upscaler, no frame generation, no Ray Reconstruction (research/UPSCALING.md).
+- Light shafts: with God Rays and any ray tracing on, rays find the light in the air (`ray_shafts.frag`; section 8). driifty's test: "the fuzzing is really bad" = the signs' and bulbs' light in the air:
+  taken out, "its gone good shit". A mean over the whole picture does not show such fuzz: section 8 says how to look.
+- Small signs light the wall round them (4817c621, "make da signs light up as well"). A stronger light was tried and refused ("okay stop i like the old more"). OPEN: whether "the old" is 4817c621's signs
+  (what is in) or the dark ones before it; asked, not answered. For the dark ones: revert 4817c621's two files.
+- Stone, asphalt and tiles reflect softly, no longer like glass ("Yes, that"). Render Video has a Ray Tracing row up to Ultra (section 7). Presets after a second round of judging; Wide Sky for Big Sky.
+- Checked (839055b0, with main dcc7a95c in it): the full build, the first of everything pushed on 12-31 (bloom's last change, the Replay Editor's Skater row, replays' hands and legs); ctest 296 of 296.
+  Rays off against a build from before ray tracing (a locked camera; University by day, by night, in rain, with the Graphics Overhaul off, DownTown): no more apart than two runs of the old build are
+  (what sways, twinkles and falls). driifty's street in San Vanelona with their own settings: no glass on dry ground. San Vanelona's own programs were in the build (WORLD_PROGRAMS without one: none).
+- NOT checked: an AMD or Intel card, Vulkan 1.2, HDR, Party Play, Skate 1 and custom maps by picture; shafts by day and in rain, snow and storm; the rays-off check has no San Vanelona (no build from before
+  ray tracing has Skate 1's and 2's shader programs); a last look at all 25 presets in DownTown comes after the push.
+- TRAPS: a build here has no Skate 1 / 2 shader programs unless configured with SKATE1_RENDER_BIG / SKATE2_RENDER_BIG; a hidden run in San Vanelona needs SKATE1_DATA and SKATE2_DATA (the ISOs); an old ray_*.spv in
+  a sweep folder reads wild addresses. Reports of both hunts for speed: the hub's notes folder, `rt-deep-dive\`.
+- Next, on `claude/rt-speed-3` (compiled alone, not built or measured): Industrial's sea mirrored once and only while in sight, the Christmas trees' depth first, rough reflections by one ray for 2 x 2 pixels, the
+  signs' list walked with less work. Kept only if measured faster and without fuzz.
+
+THE REPLAY EDITOR'S SKATER ROW: THE REPLAY'S SKATER OR YOUR OWN (2026-12-31, branch `claude/replay-skater-toggle-a184f5` from CE main 33f8ca94,
+  with `claude/replay-stretched-hands-6683c8` 51b731cc merged in; user: "make a toggle for use custom or replay skater when viewing a demo", "just push it").
+- "Skater: Replay / Mine" under HUD in the editor's menu and at the top of the Advanced Editor's Look tab, only for a demo or saved replay of another skater. It
+  swaps the drawn skater in place; Quick Export, Render Video and Export to Blender follow it; the pick lasts for the game run; leaving the editor puts this
+  game's skater back. A replay whose skater cannot be shown says why. Player text docs/DEMOS.md, design and numbers research/REPLAY_EDITOR.md section 7.
+- No bind correction: every skater's body is bound to the same skeleton (108 pros measured, a few fingers and toes up to 8 mm off), and faces are recorded as the Head's.
+- PUSHED TO MAIN BEFORE ANY BUILD, at the user's word, while they played: neither this nor the stretched hands fix has been compiled, tested or run. The build, all
+  tests and the hidden runs wait in the shared queue (job `replay-skater`). A playtest or release from main waits for that result.
+
 NO MORE STUTTER WHEN ANOTHER PLAYER'S SKATER COMES IN (2026-12-30, on CE main f61944e0, from the Skate 2 Rust port's side)
 - Before: about a second after "<name> has joined pre-game lobby" the joiner's skater was put into the scene in one frame, 86 to 181 ms in a player's log,
   again for each item of his that came later. Now a worker makes it ready while the game goes on and the frames copy its textures; the swap costs the game
@@ -178,7 +219,8 @@ B LEAVES THE SHIRT'S GRAPHIC PLACES IN EDIT SKATER (2026-12-29, branch `claude/s
 BLOOM IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/overhaul-bloom-5d340b`, worktree `.claude\worktrees\overhaul-bloom-5d340b`, side session of Core: S3CE; user:
   "also pls add a bloom effect to the graphics overhaul", then "push"). Design, the numbers and how they were found: research/OVERHAUL_BLOOM.md.
 - Game Settings > Mods > Graphics Overhaul > Bloom: Bloom (off by default) and Bloom Strength 1 to 10; the Replay Editor's Graphics tab has it too. Everything bright in the picture
-  glows softly; it takes the place of the game's own small bloom while it is on. Presets without the setting leave it as the player has it. The old "Light Bloom" row (the lamps'
+  glows softly; it takes the place of the game's own small bloom while it is on. No preset holds it, turns it on or off (user, later that day: "dont make it auto on
+  btw make it like the dof"; NOT built yet: builtin_mods.cpp, mods_check.cpp). The old "Light Bloom" row (the lamps'
   halos) is called Light Halos now, same setting.
 - Pushed at the user's word BEFORE it was built with ray tracing's main in it and with the last strength. Built and run before that (ea9c76c1): University, DownTown, Industrial and the
   Skate 1 and 2 maps with Bloom on, three of them with the Vulkan validation layers and no message; `mods_builtin` and `picture_bloom` passed.
