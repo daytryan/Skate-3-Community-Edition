@@ -176,7 +176,7 @@ sweep's off= / on= take the hex value); `SKATE3_PERF_OFF=BEFF87FD000` is all of 
 | 400000000, 800000000 | reflections: one surface search for 2 x 2 pixels; wet ground sends a ray only where it reflects |
 | 4000000000 | a second sun and lamp ray only where the 2 x 2 round the pixel did not agree on the first (`ask_again`) |
 | 8000000000 | High: one path and one glowing thing a pixel where the light has settled |
-| 2000000000 | rough reflections: one ray for 2 x 2 pixels, their mean over 8 x 8; a thing narrower than two pixels sends its own. Not at Ultra or in a rendered video |
+| 2000000000 | OFF by default until a ride through San Vanelona shows no flicker at far kerbs. Rough reflections: one ray for 2 x 2 pixels, their mean over 8 x 8; a thing narrower than two pixels sends its own. Not at Ultra or in a rendered video |
 | 10000000000 | one planar picture for one waterline, with the rays off too: Industrial's sea, lifted to its waterline, was drawn twice |
 | 80000000000 | with rays: the water's planar pictures after the depth pre-pass, and none where it left no water in sight (VK_EXT_conditional_rendering; off for a whole run: not asked for) |
 | 20000000000 | with rays: the Christmas trees' depth first, then the front needle card alone |

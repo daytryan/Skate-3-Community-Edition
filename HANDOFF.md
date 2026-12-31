@@ -22,6 +22,15 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+RAY TRACING, THIRD ROUND OF SPEED-UPS (2026-12-31, branch `claude/ray-tracing-7eb622`; side session of Core: S3CE; user: "push any new optimisations", "push it")
+- PUSHED TO MAIN BEFORE ANY BUILD, at the user's word: vk_renderer.cpp and every version of map.frag and the ray shaders compile alone without a warning (/W4 /WX); no whole build, no test, no picture, nothing measured.
+  The build, every test, the picture, flicker and time checks wait in the queue (job `ray-tracing`, `build/rt/gate3.sh`). A playtest or release from main waits for that result.
+- In, each with its switch (`PerfBit`, research/RAY_TRACING.md 9): Industrial's sea mirrored once, not twice (also with the rays off); with rays no planar water picture while no water is in sight
+  (VK_EXT_conditional_rendering, where the card has it); the Christmas trees' depth first; the signs' list walked with less work.
+- OFF until a ride shows no flicker (SKATE3_PERF_ON=2000000000): rough reflections by one ray for 2 x 2 pixels, the largest saving in San Vanelona.
+- Two readers went through it before the merge; what they found is in. Reports: the hub's notes folder, `rt-deep-dive\hunt-2026-12-31`.
+- With it: Skate 1's long sleeves and the replay trick name fix (459e1d90, built and tested on 5a86d4cb: 296 of 296; their pictures are still to come). Their own entries are below.
+
 NO CUBE MAP UNDER RAY TRACED REFLECTIONS (2026-12-31, branch `claude/rt-cube-maps-3d1578`, side session of Core: S3CE; GitHub issue 37; user: "can u fix this pls before the
   next update", then "push")
 - Where a reflection's ray met nothing, the reflection source's cube map (Live, Baked or Game) stayed there, with a second, wrong street in it. Now that ray shows the sky: a cube of the
@@ -69,8 +78,7 @@ RAY TRACING, SECOND PART: FASTER, LIGHT SHAFTS, SOFTER REFLECTIONS, PRESETS (202
   ray tracing has Skate 1's and 2's shader programs); a last look at all 25 presets in DownTown comes after the push.
 - TRAPS: a build here has no Skate 1 / 2 shader programs unless configured with SKATE1_RENDER_BIG / SKATE2_RENDER_BIG; a hidden run in San Vanelona needs SKATE1_DATA and SKATE2_DATA (the ISOs); an old ray_*.spv in
   a sweep folder reads wild addresses. Reports of both hunts for speed: the hub's notes folder, `rt-deep-dive\`.
-- Next, on `claude/rt-speed-3` (compiled alone, not built or measured): Industrial's sea mirrored once and only while in sight, the Christmas trees' depth first, rough reflections by one ray for 2 x 2 pixels, the
-  signs' list walked with less work. Kept only if measured faster and without fuzz.
+- Next: the third round, the entry above.
 
 HANDS AND LEGS KEEP THEIR LENGTH IN REPLAYS (2026-12-31, branch `claude/replay-stretched-hands-6683c8` on main 33f8ca94, worktree
   `.claude\worktrees\replay-stretched-hands-6683c8`, side session of Core: S3CE; user, with a picture of a palm drawn at twice its length: "also in
