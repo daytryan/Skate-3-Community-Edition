@@ -385,7 +385,7 @@ window's. It is `performance_mode` in `config.ini` and the launcher's game setti
 
 - **Bloom** makes everything bright in the picture glow softly: the sun and the sky round it, glints on water and metal, lit signs, neon, lamps and
   the challenge arrows. **Bloom** turns it on (off by default), **Bloom Strength** goes from 1 to 10 (5 is the default). It takes the place of the
-  game's own small bloom while it is on. The HUD and menus never glow. The built-in presets, and any saved before it, leave it as you have it. In the
+  game's own small bloom while it is on. The HUD and menus never glow. No preset turns it on or off (as Depth of Field): only you do. In the
   Replay Editor it is in the Graphics tab, and the Look's Bloom makes it stronger or weaker for the take.
 
 - **Enhancements**
@@ -409,7 +409,7 @@ window's. It is `performance_mode` in `config.ini` and the launcher's game setti
     plain walls (University's OPEN / LUNCH / GATE page, DownTown's BREWERY) show at their own colour. Not a setting.
   - **Neon Indicators** give challenge arrows, race markers and other location guides a tube glow. Nearby surfaces and characters catch their colour. The indicators follow the HUD glow colour where applicable. Light Halos sets the halo strength.
 - **Editing Tools** holds Lamp Editor and Glow Painter. Lamp Editor works with placed lights. Glow Painter adds emission to textures.
-- **Presets** starts with **Save New Preset**. Give the current look a name to add it to the saved list. Choose a saved name and press A on **Load Preset** to restore it. Presets store the sky, lighting, shadows, fog, bloom, foliage, water and enhancement settings. Saved fixtures and painted glow stay in the district. Presets that use an imported sky need that sky to stay in the profile.
+- **Presets** starts with **Save New Preset**. Give the current look a name to add it to the saved list. Choose a saved name and press A on **Load Preset** to restore it. Presets store the sky, lighting, shadows, fog, light halos, foliage, water and enhancement settings; Bloom and Depth of Field stay as you have them. Saved fixtures and painted glow stay in the district. Presets that use an imported sky need that sky to stay in the profile.
 
 **Street lamp lists.** Since 2026-11-30 the game no longer finds street lamps by their shape: a map has only the lights its
 list, its custom-map lights or your painted bulbs give it (the Skate 1 map has no list; the Skate 2 map's list has only the lights

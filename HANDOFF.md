@@ -24,8 +24,8 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 ENTRIES, NEWEST FIRST
 HANDS AND LEGS KEEP THEIR LENGTH IN REPLAYS (2026-12-31, branch `claude/replay-stretched-hands-6683c8` on main 33f8ca94, worktree
   `.claude\worktrees\replay-stretched-hands-6683c8`, side session of Core: S3CE; user, with a picture of a palm drawn at twice its length: "also in
-  replay this happens"; "right push", said before it was built: it goes up once the build and the tests have passed)
-- NOT BUILT OR RUN YET (51b731cc). Build, tests and before / after pictures are in the queued job `replay-skater` (branch
+  replay this happens"; "right push"; on GitHub main since dcc7a95c, with the entry of the Skater row)
+- ON MAIN BUT NOT BUILT OR RUN YET (51b731cc). Build, tests and before / after pictures are in the queued job `replay-skater` (branch
   `claude/replay-skater-toggle-a184f5` has this merged). The same maths in Python on the user's demos is all that is checked.
 - Before: a replay blended two recorded poses' skin matrices as they are. Between two ticks a fast-turning joint left its bone (four fingers 9 to
   15 cm too far out, a hand up to 83 cm off), and the thigh / shoulder helper joints lost their scale per axis on the ticks too (up to 32 cm: the
@@ -35,6 +35,15 @@ HANDS AND LEGS KEEP THEIR LENGTH IN REPLAYS (2026-12-31, branch `claude/replay-s
 - "STRETCHED LIMBS" (2026-12-13): this explains it in a shown demo, not on the player's own skater in live play, who is posed another way.
 - Open: the recorded ticks themselves have an arm or leg bone 3 to 9 cm too long or short on .1 to 3.7 % of the ticks (the physical skater's joints
   giving way), so live play has that too; whether TU3 does is not known.
+
+THE REPLAY EDITOR'S SKATER ROW: THE REPLAY'S SKATER OR YOUR OWN (2026-12-31, branch `claude/replay-skater-toggle-a184f5` from CE main 33f8ca94,
+  with `claude/replay-stretched-hands-6683c8` 51b731cc merged in; user: "make a toggle for use custom or replay skater when viewing a demo", "just push it").
+- "Skater: Replay / Mine" under HUD in the editor's menu and at the top of the Advanced Editor's Look tab, only for a demo or saved replay of another skater. It
+  swaps the drawn skater in place; Quick Export, Render Video and Export to Blender follow it; the pick lasts for the game run; leaving the editor puts this
+  game's skater back. A replay whose skater cannot be shown says why. Player text docs/DEMOS.md, design and numbers research/REPLAY_EDITOR.md section 7.
+- No bind correction: every skater's body is bound to the same skeleton (108 pros measured, a few fingers and toes up to 8 mm off), and faces are recorded as the Head's.
+- PUSHED TO MAIN BEFORE ANY BUILD, at the user's word, while they played: neither this nor the stretched hands fix has been compiled, tested or run. The build, all
+  tests and the hidden runs wait in the shared queue (job `replay-skater`). A playtest or release from main waits for that result.
 
 NO MORE STUTTER WHEN ANOTHER PLAYER'S SKATER COMES IN (2026-12-30, on CE main f61944e0, from the Skate 2 Rust port's side)
 - Before: about a second after "<name> has joined pre-game lobby" the joiner's skater was put into the scene in one frame, 86 to 181 ms in a player's log,
@@ -174,7 +183,8 @@ B LEAVES THE SHIRT'S GRAPHIC PLACES IN EDIT SKATER (2026-12-29, branch `claude/s
 BLOOM IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/overhaul-bloom-5d340b`, worktree `.claude\worktrees\overhaul-bloom-5d340b`, side session of Core: S3CE; user:
   "also pls add a bloom effect to the graphics overhaul", then "push"). Design, the numbers and how they were found: research/OVERHAUL_BLOOM.md.
 - Game Settings > Mods > Graphics Overhaul > Bloom: Bloom (off by default) and Bloom Strength 1 to 10; the Replay Editor's Graphics tab has it too. Everything bright in the picture
-  glows softly; it takes the place of the game's own small bloom while it is on. Presets without the setting leave it as the player has it. The old "Light Bloom" row (the lamps'
+  glows softly; it takes the place of the game's own small bloom while it is on. No preset holds it, turns it on or off (user, later that day: "dont make it auto on
+  btw make it like the dof"; NOT built yet: builtin_mods.cpp, mods_check.cpp). The old "Light Bloom" row (the lamps'
   halos) is called Light Halos now, same setting.
 - Pushed at the user's word BEFORE it was built with ray tracing's main in it and with the last strength. Built and run before that (ea9c76c1): University, DownTown, Industrial and the
   Skate 1 and 2 maps with Bloom on, three of them with the Vulkan validation layers and no message; `mods_builtin` and `picture_bloom` passed.
