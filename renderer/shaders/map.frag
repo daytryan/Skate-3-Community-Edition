@@ -3964,8 +3964,9 @@ void main() {
                                 if (t.a > 0.0 && abs(t.a - here) < 0.15 * here + 0.3) mirror += vec4(t.rgb, 1.0);
                             }
                         }
-                        // (4096: they show the last frame's picture where it has what they found, ray_mirror.frag seen_before. Where all four looks know it nothing below is worked out)
-                        const bool known = s3_rays && mirror.a > 3.5 && (s3_frame.host_rays.x & 4096u) != 0u;
+                        // (where the rays know it, no march through the screen over them: it met a lamp post beside its place, blocky, and the post stood in the puddle twice, issue 37.
+                        // 4096: they show the last frame's picture where it has what they found, ray_mirror.frag seen_before)
+                        const bool known = s3_rays && mirror.a > 0.0;
                         // (==== reflection source ==== Game Cube Maps, host_weather_parts 65536: no screen trace, the sky alone)
                         if (!known && pc.camera_position.w == 0.0 && (s3_frame.host_weather_parts.x & 65536u) == 0u) {
                             const bool water = puddle > 0.5;
