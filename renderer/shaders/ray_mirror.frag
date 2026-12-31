@@ -9,12 +9,13 @@
 // HOST (Community Edition; not TU3) ==== ray tracing ==== (research/RAY_TRACING.md) Reflections: what the shiny surface at a pixel reflects, for the
 // world pass's own look-ups of a reflection (map.frag s3_host_cube, the wet ground). First which surface that is: a pane of glass in front of the
 // pre-pass's surface (in no depth: the glass is drawn later), else that surface itself where its material has a reflection in the game, or where it
-// is wet ground. Then one mirror ray, and what it finds as the game would draw it. Where it finds the sky the game's own reflection stays.
+// is wet ground. Then one mirror ray, and what it finds as the game would draw it; where it finds nothing, the sky (ray_sky), never a cube map under it.
 #include "frame_block.glsl"
 #include "host_lamp_reach.glsl"
 #include "ray_scene.glsl"
 #include "ray_shade.glsl"
 layout(set = 2, binding = 1) uniform sampler2D scene_depth;
+layout(set = 2, binding = 9) uniform samplerCube ray_sky; // the sky alone, as the scene draws it: clouds, haze, exposure and all (vk_renderer.cpp record_reflection `sky`)
 layout(push_constant) uniform Push {
     mat4 clip_to_world;
     vec4 camera;
@@ -23,7 +24,7 @@ layout(push_constant) uniform Push {
                 // reflects, 4096 the last frame's picture where it saw what the ray found, 8192 a rough surface sends one ray for 2 x 2 pixels
 } pc;
 // rgb the reflection (display values, as the cubes'), a the distance of the surface that shows it, 0 none. Negative: a rough surface, whose reflection is the
-// mean of 4 x 4 pixels (8 x 8 with 8192; map.frag s3_read_rays); r -1 there: this pixel's ray found the sky
+// mean of 4 x 4 pixels (8 x 8 with 8192; map.frag s3_read_rays)
 layout(location = 0) out vec4 result;
 
 vec3 tone(vec3 x) { // map.frag tone_out
@@ -167,6 +168,7 @@ void main() {
     // The top left pixel of a 2 x 2 looks for its surface; the others ask whether their own line of sight meets the same triangle where their own depth is, and look for
     // themselves where it does not. (The city's triangles are far larger than four pixels. A pane whose edge misses that pixel has no ray in the others: map.frag takes the ones beside them.)
     const bool corner = ((px.x | px.y) & 1) == 0;
+    bool lone = false; // (8192) the top left pixel's ray is not of this surface: a thing narrower than two pixels may have none, so this pixel sends its own (map.frag s3_read_rays)
     Under u;
     u.what = u.geometry = u.primitive = 0u, u.distance = 0.0, u.at = vec2(0.0), u.a = u.ab = u.ac = u.normal = vec3(0.0);
     if (corner || !share) u = under(view, depth, far, slope);
@@ -186,7 +188,10 @@ void main() {
                                                      : t.what != 0u && meets && depth > 1e-6 && abs(t.distance - far) <= 0.01 + 0.002 * far + min(half_step, 0.25 * far);
             if (same && (t.what & 2u) != 0u && ray_geometry[t.geometry].cuts != uvec2(0u)) same = ray_solid(t.geometry, t.primitive, t.at, 2.0); // (a leaf's holes)
             if (same) u = t;
-            else u = under(view, depth, far, slope);
+            else {
+                u = under(view, depth, far, slope);
+                lone = quarter && !(t.what == 3u && abs(t.distance - u.distance) <= 0.02 * u.distance + 0.02);
+            }
         }
     }
     if (u.what == 0u || u.what == 4u) return;
@@ -195,10 +200,10 @@ void main() {
                                                                 : u.normal.y > 0.7 && (s3_frame.host_weather_ground.y > 0.0 || s3_frame.host_weather_extra.w > 0.0));
     if (u.what == 2u && !wet && !itself) return;
     const bool rough = u.what == 3u && !wet && !itself;
-    if (rough && quarter && !corner) return; // (map.frag s3_read_rays takes the mean of 4 x 4 of these)
+    if (rough && quarter && !corner && !lone) return; // (map.frag s3_read_rays takes the mean of 4 x 4 of these)
     vec3 mirrored = reflect(view, wet && before_too ? smooth_normal(u) : u.normal);
     if (wet && before_too) mirrored = normalize(mirrored + u.normal * max(0.01 - dot(mirrored, u.normal), 0.0));
-    if (rough) {
+    if (rough && !lone) { // (a lone one's stands for itself, by the middle of the cone: it must not change from pixel to pixel)
         // Stone, asphalt, tiles are no mirrors (user, 2026-12-29: the kerb showed the cafe's awning as clear as glass): one of 16 directions in a cone of
         // 0.12 round the mirror's, another for each pixel of 4 x 4 (each 2 x 2 of 8 x 8), so their mean has no noise. What touches the surface stays clear, what is far off is soft.
         const uvec2 cell = (quarter ? uvec2(px) >> 1u : uvec2(px)) & 3u;
@@ -210,8 +215,8 @@ void main() {
     const float shows = (rough ? -1.0 : 1.0) * u.distance / length(h.xyz);
     const RayHit there = itself ? ray_find(pc.camera.xyz, view, 1.001 * u.distance + 0.01, u.what == 1u ? RAY_GLASS : RAY_STILL, 0.0005)
                                 : ray_find(surface + u.normal * (0.004 + (u.what == 1u ? 0.001 * u.distance : 0.0)), mirrored, 300.0, RAY_ALL, 0.002);
-    if (!there.found) {
-        if (rough || u.what == 1u) result = vec4(-1.0, 0.0, 0.0, shows); // (a pane too: "its ray found the sky" is not "it had no ray")
+    if (!there.found) { // (under the horizon, past the map's edge or over the sea, which no ray meets: the horizon's, as map.frag ocean_sky; the dome is dark there)
+        result = vec4(textureLod(ray_sky, vec3(mirrored.x, max(mirrored.y, 0.0175 * length(mirrored.xz)), mirrored.z), 0.0).rgb, shows);
         return;
     }
     const vec4 before = before_too && !itself ? seen_before(there.place, there.normal) : vec4(0.0);

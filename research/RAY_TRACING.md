@@ -127,7 +127,7 @@ User, 2026-12-29, in a San Vanelona tunnel at night with Path Tracing: "yo this 
 Rough surfaces (user's screenshot, 2026-12-29: the kerb and the asphalt of San Vanelona showed the cafe's awning and the street lamps as clear as glass, weather off): one exact mirror ray for
 every material with a reflection, where the game's cube maps were soft by themselves. Now only glass and wet ground get that ray. Everything else gets one of 16 directions in a cone of 0.12
 round it, a different one for each pixel of 4 x 4 (`ray_mirror.frag`; distance written negative), and `s3_read_rays` takes the mean of 4 x 4, which has all 16 in it: no noise, no history,
-the same one ray a pixel. What finds the sky counts as the game's own reflection, by its share (`s3_ray_mirror.a`). The one width for all materials is HOST: nothing in the game says how rough one is.
+the same one ray a pixel. What finds nothing shows the sky (section 10). The one width for all materials is HOST: nothing in the game says how rough one is.
 
 Skate 1's and Skate 2's own shaders: every build of this branch before 2026-12-30 was configured without `SKATE1_RENDER_BIG` / `SKATE2_RENDER_BIG` (SHADER_LEAN.md 38), so San Vanelona and the
 Skate 1 maps were judged and measured with map.frag's stand-in, not as players see them. University and DownTown are not touched by it. To look at again there: the reflections' brightness (0.45),
@@ -163,7 +163,7 @@ ray tracing: god_rays.frag and lamp_rays.frag with their shadow maps, as before 
 ## 9. The rays made faster
 
 User, 2026-12-29 / 30: "i want the rtx running a lot better"; "can u make it go faster pls and then push the fix". Every way below has a switch (`PerfBit`; `SKATE3_PERF_OFF`, `SKATE3_PERF_ON` and a
-sweep's off= / on= take the hex value); `SKATE3_PERF_OFF=CFF87FD000` is all of them off.
+sweep's off= / on= take the hex value); `SKATE3_PERF_OFF=BEFF87FD000` is all of them off (before the third round, 2026-12-31: CFF87FD000).
 
 | Value | What |
 |---|---|
@@ -176,7 +176,11 @@ sweep's off= / on= take the hex value); `SKATE3_PERF_OFF=CFF87FD000` is all of t
 | 400000000, 800000000 | reflections: one surface search for 2 x 2 pixels; wet ground sends a ray only where it reflects |
 | 4000000000 | a second sun and lamp ray only where the 2 x 2 round the pixel did not agree on the first (`ask_again`) |
 | 8000000000 | High: one path and one glowing thing a pixel where the light has settled |
-| 1000000000, 2000000000 | OFF by default, they change the picture: wet ground by the last frame's picture; rough reflections at a quarter |
+| 2000000000 | OFF by default until a ride through San Vanelona shows no flicker at far kerbs. Rough reflections: one ray for 2 x 2 pixels, their mean over 8 x 8; a thing narrower than two pixels sends its own. Not at Ultra or in a rendered video |
+| 10000000000 | one planar picture for one waterline, with the rays off too: Industrial's sea, lifted to its waterline, was drawn twice |
+| 80000000000 | with rays: the water's planar pictures after the depth pre-pass, and none where it left no water in sight (VK_EXT_conditional_rendering; off for a whole run: not asked for) |
+| 20000000000 | with rays: the Christmas trees' depth first, then the front needle card alone |
+| 1000000000 | OFF by default, it changes the picture: wet ground by the last frame's picture |
 
 **Measured** (2026-12-30, University by the strings of lights, City Dusk, everything on, Ray Quality High, 2560 x 1440, no anti-aliasing, still camera, card at 1860 to 1980 MHz; a sweep in one run,
 medians, 4 or 5 pairs; built BEFORE the last two switches (4000000000, 8000000000), and 40000 off throughout):
@@ -201,3 +205,19 @@ The commit of the last two switches says 33.2 ms for all off: that was read from
 
 **NOT measured**: the last two switches together in a real build, San Vanelona (its three runs ended at once: a hidden run there needs `SKATE1_DATA` and `SKATE2_DATA` set to the two ISOs), Medium and Low, rain
 and snow, and any card but this one. Only seen on driifty's own screen: University at Medium 67 to 82 fps, Industrial at Medium 61 to 70, San Vanelona about 40 at High and 52 at Low.
+
+## 10. No cube map under the reflections
+
+GitHub issue 37 (a player on playtest 825969; user, 2026-12-31: "can u fix this pls before the next update"): over the ray traced street in a glass front lay another roof and a hazy sky. Where a ray
+met nothing, `ray_mirror.frag` wrote "found the sky" and `map.frag` left the reflection source's own picture there (Live, Baked or Game Cube Maps), which has buildings, trees and clouds of its own seen from
+another place; soft surfaces took it by share. Now a ray that meets nothing shows the sky.
+
+- **The sky**: `ray_sky_image`, a cube of 256 a face beside the live one, drawn by the same pass (`record_reflection`, `sky`) with nothing in it but the map's sky clusters (`map_sky_clusters`: `never_cull`). So it is
+  the sky of the picture, whatever draws it: a custom sky, the game's own, Skate 1's and 2's, with the clouds, haze, exposure and lightning. Its pass number is -1 (`camera_position.w`): the lamps' halos are left out,
+  for they stand where the camera sees the lamps.
+- **How often** (`sky_cube_faces`): a face a frame; all six before the first use, in a captured or rendered picture, and while lightning lights the sky.
+- **Under the horizon** (past the map's edge, over the sea, which is in no ray's scene) the horizon's colour, as the sea's own shader does; the dome is dark there.
+- **No fixed cube map anywhere** (user, 2026-12-31: "auto turn off the cubemap reflections"): what no ray answers for (characters, dropped objects, a shiny surface behind glass) shows the live cube while traced
+  reflections are on, whichever source is picked (`live` where the frame's cube face is picked). Pools and the sea (`water_surface`: "water." and "ocean.default") stay the picked source's (`host_reflect.w`); waterfalls and other flowing water read a cube without being marked so, and show the live one. Enhancements > Reflections reads Ray Traced then, grey; the
+  picked source is kept. For Live nothing changes; with Baked or Game Cube Maps the live cube's face is the price, 0.3 to 0.6 ms a frame.
+- `ray_mirror.frag` marks nothing any more: a pixel with a distance has its whole reflection. An old `ray_mirror.spv` in a sweep folder still writes -1 and shows black.

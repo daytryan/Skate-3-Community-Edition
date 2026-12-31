@@ -1108,6 +1108,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         perf_lamp_paint = 0x200,  // painted lamps left out of the glow pass while they are off
         perf_glow_box = 0x400,    // the painted glow's passes only where it is on the screen
         perf_paced = 0x800,       // at most every 1 / 150 s, not every frame: the live reflection cube a face, the scene meter
+        perf_water_once = 0x10000000000, // one planar reflection of one waterline, not two (a sea lifted to its waterline: Industrial)
         perf_ray_keep = 0x80000, // ==== ray tracing ==== the map's structures kept for a minute with every row of it off (prepare_rays; a whole run's: SKATE3_PERF_OFF)
         perf_overlap = 0x2000,    // the host builds the next frame while this one is drawn (FrameParams::inputs_taken)
         perf_ray_steps = 0x10000, // ==== ray tracing ==== the smoothing by steps of 3 x 3 pixels and one step more, not of 5 x 5 (ray_smooth.frag)
@@ -1117,9 +1118,11 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         perf_ray_pair = 0x4000,   // ==== ray tracing ==== the paths' and the glowing things' light over the frames and smoothed in one go
         perf_ray_plenty = 0x8000, // fewer paths and picks where the frames before have plenty (ray_emitters.glsl ray_seen)
         perf_ray_tris = 0x100000, // all that a ray reads of the map's triangle it meets in one place (ray_scene.glsl RayTri)
+        perf_tree_depth = 0x20000000000, // the decorations' trees: their needle cards' depth first, then each pixel shaded once
         perf_ray_cut = 0x200000,  // the map's leaves with their picture and its least alpha, not their material (ray_scene.glsl RayCut)
         perf_ray_still = 0x400000, // the decorations' and built pieces' structures for fast rays, not a fast build (a whole run's: SKATE3_PERF_OFF)
         perf_ray_idle = 0x8000000, // no light pass and one blur where the rays give neither sun, lamps nor occlusion: only each pixel's distance (ray_blur.frag what.y 3)
+        perf_water_unseen = 0x80000000000, // with rays: the water's planar pictures after the depth pre-pass, and none where it left no water in sight
         perf_ray_even = 0x1000,   // the paths' numbers spread better, and with them half the paths (ray_bounce.frag EVEN; Ultra keeps its paths)
         perf_ray_rest = 0x20000000, // where 24 frames' light is there every other 8 x 8 pixels trace no path (REST; needs perf_ray_plenty)
         perf_ray_chance = 0x40000000, // a path that carries little goes on now and then, and counts for the ones that ended (CHANCE)
@@ -1129,10 +1132,10 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         // ==== ray tracing ==== the reflections (ray_mirror.frag `what`, map.frag host_rays)
         perf_mirror_share = 0x400000000, // a 2 x 2 of pixels looks for its surface once
         perf_mirror_wet = 0x800000000,   // wet ground sends a ray only where it reflects
-        perf_mirror_seen = 0x1000000000, // the last frame's picture where it saw what the ray found; the wet ground's march left out there (another picture: off)
+        perf_mirror_seen = 0x1000000000, // the last frame's picture where it saw what the ray found: its colours, not the ray's own light (another picture: off)
         perf_ray_same = 0x4000000000, // a pixel's second sun and lamp ray only where the 2 x 2 round it did not all find the same with their first (ray_light.frag; a rendered video sends all)
         perf_ray_few = 0x8000000000, // High: one path and one glowing thing a pixel where the frames before have plenty, as Medium has it (it keeps its third bounce)
-        perf_mirror_quarter = 0x2000000000 // a rough surface sends one ray for 2 x 2 pixels (a softer picture: off)
+        perf_mirror_quarter = 0x2000000000 // a rough surface sends one ray for 2 x 2 pixels (San Vanelona, where two thirds of a picture and more are rough; Ultra and a rendered video send all)
     };
     static std::string perf_env(const char* name) {
         char* v = nullptr;
@@ -1144,7 +1147,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     }
     static std::uint64_t perf_hex(const std::string& value) { return std::strtoull(value.c_str(), nullptr, 16); }
     // Off unless SKATE3_PERF_ON=<hex> or a try's on=<hex> asks for them: they change the picture, to be looked at first
-    static constexpr std::uint64_t perf_looks = perf_mirror_seen | perf_mirror_quarter;
+    static constexpr std::uint64_t perf_looks = perf_mirror_seen | perf_mirror_quarter; // (the second until it is seen without flicker on a ride)
     std::uint64_t perf_bits = (~perf_looks | perf_hex(perf_env("SKATE3_PERF_ON"))) & ~perf_hex(perf_env("SKATE3_PERF_OFF"));
     // ==== fast compile ==== (research/SHADER_LEAN.md 36; user 2026-12-22: "can you work on compile time please speed it up alot") that
     // day's cuts of the map shaders' compile, a bit each, all on. SKATE3_COMPILE_OFF=<hex>: these off for the run.
@@ -1666,6 +1669,14 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     VkDeviceMemory reflect_memory = VK_NULL_HANDLE;
     VkImageView reflect_cube_view = VK_NULL_HANDLE;
     std::array<VkImageView, 6> reflect_face_views{};
+    // ==== ray tracing ==== a second one as large, of the sky alone: what a reflection's ray that meets nothing shows (ray_mirror.frag; the live cube has the city in it)
+    VkImage ray_sky_image = VK_NULL_HANDLE;
+    VkDeviceMemory ray_sky_memory = VK_NULL_HANDLE;
+    VkImageView ray_sky_view = VK_NULL_HANDLE;
+    std::array<VkImageView, 6> ray_sky_face_views{};
+    CulledRanges ray_sky_visible;
+    std::uint32_t ray_sky_face = 0, ray_sky_faces = 0; // the last face drawn; how many this frame draws
+    bool ray_sky_whole = false;                        // all six have been drawn since the reflections' rays came on
     VkImage reflect_depth_image = VK_NULL_HANDLE;
     VkDeviceMemory reflect_depth_memory = VK_NULL_HANDLE;
     VkImageView reflect_depth_view = VK_NULL_HANDLE;
@@ -1736,6 +1747,15 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     };
     std::array<WaterReflectionPass, max_water_reflections> water_reflections;
     std::uint32_t water_reflection_count = 0, water_reflections_logged = 0;
+    // ==== ray tracing ==== (perf_water_unseen) with rays the scene pass is in two halves: between them, where the depth pre-pass is there and the world is not yet,
+    // the water in sight is counted (an occlusion query over its triangles) and its planar pictures drawn; at none the card itself leaves their draws out
+    // (VK_EXT_conditional_rendering). In Industrial the sea lies behind the warehouses of nearly every street and its pictures took 2 to 9 ms of each frame.
+    PFN_vkCmdBeginConditionalRenderingEXT cmd_begin_conditional = nullptr; // (none: drawn before the scene, as without rays)
+    PFN_vkCmdEndConditionalRenderingEXT cmd_end_conditional = nullptr;
+    VkQueryPool water_seen_pool = VK_NULL_HANDLE;
+    Buffer water_seen_count;                         // a word a frame in flight
+    VkPipeline water_seen_pipeline = VK_NULL_HANDLE; // depth test alone: writes neither colour nor depth
+    std::vector<IndexRun> water_runs;                // the map's water in map_indices (not the horizon's: it reads no planar picture)
     std::size_t water_indirect_stride = 0;
     bool distant_water_logged = false;
     std::uint64_t host_sky_uploaded = ~std::uint64_t{0};
@@ -1765,6 +1785,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         Buffer vertices, indices;
         std::vector<DecorationPart> parts;            // each tree, wire with its bulbs or piece: its index range and bounds
         std::vector<CullRun> scene_runs;              // this frame's parts in the view (the frame's cull), adjacent parts merged
+        std::size_t tree_runs = 0;                    // ==== squeeze ==== the leading ones of them that are trees (what casts)
         std::array<std::vector<CullRun>, 3> tile_runs; // this frame's casters in each near shadow tile
         std::vector<CullRun> casters;                 // every caster (the far tiles)
         std::uint64_t serial = 1;                     // ==== ray tracing ==== the uploads
@@ -1795,6 +1816,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // rewritten after the slot's fence) and only the visible blended triangles are sorted.
     std::vector<DrawCluster> map_opaque_clusters, map_blend_clusters;
     std::vector<ClusterGroup> map_opaque_groups, map_blend_groups; // runs of one retail model (group_clusters)
+    std::vector<DrawCluster> map_sky_clusters; // ==== ray tracing ==== the opaque ones that are the sky (never_cull), for ray_sky_image
+    std::vector<ClusterGroup> map_sky_groups;
     std::vector<CurtainQuad> map_curtains;   // the district's anti-frustum quads (VisualMapData::curtains)
     // Living-world instances of the board / actor stream (VisualMapData::actor_instances) and, per frame, the index runs left out of
     // the scene pass and of each near cascade tile (hidden instances, instances outside the view / tile).
@@ -3052,6 +3075,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         // Graphics Overhaul can switch it on in play. SKATE3_RAY_TRACING=0: the device as without it.
         VkPhysicalDeviceRayQueryFeaturesKHR ray_query{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
         VkPhysicalDeviceAccelerationStructureFeaturesKHR ray_structures{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR, &ray_query};
+        VkPhysicalDeviceConditionalRenderingFeaturesEXT conditional{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CONDITIONAL_RENDERING_FEATURES_EXT}; // (cmd_begin_conditional)
         {
             char* v = nullptr; std::size_t env_length = 0;
             const bool off = _dupenv_s(&v, &env_length, "SKATE3_RAY_TRACING") == 0 && v && *v == '0';
@@ -3088,6 +3112,15 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 ray_structures = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR, &ray_query, VK_TRUE};
                 v12.bufferDeviceAddress = VK_TRUE;
                 enabled.pNext = &ray_structures;
+                if ((perf_bits & perf_water_unseen) && std::any_of(have.begin(), have.end(), [](const VkExtensionProperties& e) { return std::strcmp(e.extensionName, VK_EXT_CONDITIONAL_RENDERING_EXTENSION_NAME) == 0; })) {
+                    VkPhysicalDeviceFeatures2 can{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &conditional};
+                    vkGetPhysicalDeviceFeatures2(physical, &can);
+                    if (conditional.conditionalRendering) {
+                        device_extensions.push_back(VK_EXT_CONDITIONAL_RENDERING_EXTENSION_NAME);
+                        conditional = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CONDITIONAL_RENDERING_FEATURES_EXT, enabled.pNext, VK_TRUE, VK_FALSE};
+                        enabled.pNext = &conditional;
+                    }
+                }
             }
             set_host_ray_tracing_missing(why);
             std::cout << "RAY_TRACING " << (ray_ready ? "available" : why) << '\n';
@@ -3112,6 +3145,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 ray_ready = false;
                 set_host_ray_tracing_missing("Not on this graphics card or driver");
             }
+            if (conditional.conditionalRendering && !(get(cmd_begin_conditional, "vkCmdBeginConditionalRenderingEXT") && get(cmd_end_conditional, "vkCmdEndConditionalRenderingEXT")))
+                cmd_begin_conditional = nullptr;
         }
         if (hdr_metadata) set_hdr_metadata = reinterpret_cast<PFN_vkSetHdrMetadataEXT>(vkGetDeviceProcAddr(device, "vkSetHdrMetadataEXT")); // ==== hdr ====
         if (checkpoints) {
@@ -5539,6 +5574,12 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
 
     // HOST mod Live Reflections: the cube (render_format, six layers, cleared to black, shader-readable) and its depth target.
     void create_reflect_cube() {
+        make_reflect_cube(reflect_image, reflect_memory, reflect_cube_view, reflect_face_views);
+        make_reflect_cube(ray_sky_image, ray_sky_memory, ray_sky_view, ray_sky_face_views); // ==== ray tracing ====
+        make_image({reflect_size, reflect_size}, depth_format, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_IMAGE_ASPECT_DEPTH_BIT,
+                   reflect_depth_image, reflect_depth_memory, reflect_depth_view);
+    }
+    void make_reflect_cube(VkImage& image, VkDeviceMemory& memory, VkImageView& cube_view, std::array<VkImageView, 6>& face_views) {
         VkImageCreateInfo d{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
         d.flags = VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
         d.imageType = VK_IMAGE_TYPE_2D;
@@ -5550,25 +5591,23 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         d.tiling = VK_IMAGE_TILING_OPTIMAL;
         d.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
                   VK_IMAGE_USAGE_TRANSFER_SRC_BIT; // (source: read_reflect_cube, the bake)
-        check(vkCreateImage(device, &d, nullptr, &reflect_image), "vkCreateImage(reflection cube)");
+        check(vkCreateImage(device, &d, nullptr, &image), "vkCreateImage(reflection cube)");
         VkMemoryRequirements req;
-        vkGetImageMemoryRequirements(device, reflect_image, &req);
-        reflect_memory = allocate_on_card(req, "vkAllocateMemory(reflection cube)");
-        check(vkBindImageMemory(device, reflect_image, reflect_memory, 0), "vkBindImageMemory(reflection cube)");
+        vkGetImageMemoryRequirements(device, image, &req);
+        memory = allocate_on_card(req, "vkAllocateMemory(reflection cube)");
+        check(vkBindImageMemory(device, image, memory, 0), "vkBindImageMemory(reflection cube)");
         VkImageViewCreateInfo v{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
-        v.image = reflect_image;
+        v.image = image;
         v.viewType = VK_IMAGE_VIEW_TYPE_CUBE;
         v.format = render_format;
         v.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 6};
-        check(vkCreateImageView(device, &v, nullptr, &reflect_cube_view), "vkCreateImageView(reflection cube)");
+        check(vkCreateImageView(device, &v, nullptr, &cube_view), "vkCreateImageView(reflection cube)");
         for (std::uint32_t f = 0; f < 6; ++f) {
             v.viewType = VK_IMAGE_VIEW_TYPE_2D;
             v.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, f, 1};
-            check(vkCreateImageView(device, &v, nullptr, &reflect_face_views[f]), "vkCreateImageView(reflection face)");
+            check(vkCreateImageView(device, &v, nullptr, &face_views[f]), "vkCreateImageView(reflection face)");
         }
-        make_image({reflect_size, reflect_size}, depth_format, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_IMAGE_ASPECT_DEPTH_BIT,
-                   reflect_depth_image, reflect_depth_memory, reflect_depth_view);
-        const VkImage target = reflect_image;
+        const VkImage target = image;
         one_time_submit([&](VkCommandBuffer cb) {
             VkImageMemoryBarrier2 b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
             b.srcStageMask = VK_PIPELINE_STAGE_2_NONE;
@@ -5598,6 +5637,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     void destroy_reflect_cube() {
         for (VkImageView& f : reflect_face_views) { if (f) vkDestroyImageView(device, f, nullptr); f = VK_NULL_HANDLE; }
         destroy_image(reflect_image, reflect_memory, reflect_cube_view);
+        for (VkImageView& f : ray_sky_face_views) { if (f) vkDestroyImageView(device, f, nullptr); f = VK_NULL_HANDLE; }
+        destroy_image(ray_sky_image, ray_sky_memory, ray_sky_view);
+        ray_sky_whole = false;
         destroy_image(reflect_depth_image, reflect_depth_memory, reflect_depth_view);
         destroy_image(water_reflection_target, water_reflection_target_memory, water_reflection_target_view);
         destroy_image(water_reflection, water_reflection_memory, water_reflection_view);
@@ -7410,9 +7452,13 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     // shadow_*blur_exp_* programs into shadowAtlasExponential; iteration 1 is the near set.
     // Both reflected views use the same single-sampled, mirrored world pipeline.
     // The pass number in camera_position.w disables reflection sampling during capture.
+    // ==== ray tracing ==== `sky`: the next face of ray_sky_image, by the same pass with nothing but the sky in it (camera_position.w -1).
     void record_reflection(VkCommandBuffer cb, const FrameParams& p, const WaterReflectionPass* water = nullptr,
-                           std::uint32_t water_index = 0) {
+                           std::uint32_t water_index = 0, bool sky = false) {
         const bool planar = water != nullptr;
+        if (sky) ray_sky_face = (ray_sky_face + 1) % 6;
+        const std::uint32_t cube_face = sky ? ray_sky_face : reflect_face;
+        const VkImage cube_image = sky ? ray_sky_image : reflect_image;
         const VkExtent2D capture_size = planar ? water_reflection_extent : VkExtent2D{reflect_size, reflect_size};
         const VkImage capture_depth_image = planar ? water_reflection_depth : reflect_depth_image;
         const auto shader = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
@@ -7421,13 +7467,13 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         const auto read = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
         const auto written = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
         constexpr auto colour_aspect = VK_IMAGE_ASPECT_COLOR_BIT;
-        const VkImageSubresourceRange face{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, reflect_face, 1};
+        const VkImageSubresourceRange face{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, cube_face, 1};
         const auto layout_change = [&](VkPipelineStageFlags2 ss, VkAccessFlags2 sa, VkImageLayout ol, VkPipelineStageFlags2 ds, VkAccessFlags2 da, VkImageLayout nl) {
             VkImageMemoryBarrier2 b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
             b.srcStageMask = ss, b.srcAccessMask = sa, b.dstStageMask = ds, b.dstAccessMask = da;
             b.oldLayout = ol, b.newLayout = nl;
             b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            b.image = reflect_image;
+            b.image = cube_image;
             b.subresourceRange = face;
             VkDependencyInfo dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
             dep.imageMemoryBarrierCount = 1;
@@ -7446,7 +7492,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                       VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
                       VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL);
         VkRenderingAttachmentInfo colour{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
-        colour.imageView = planar ? water_reflection_target_view : reflect_face_views[reflect_face];
+        colour.imageView = planar ? water_reflection_target_view : (sky ? ray_sky_face_views : reflect_face_views)[cube_face];
         colour.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
         colour.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
         colour.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -7470,13 +7516,13 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         vkCmdSetViewport(cb, 0, 1, &viewport);
         vkCmdSetScissor(cb, 0, 1, &scissor);
         PushConstants push{};
-        const auto& matrix = planar ? water->matrix : reflect_view_projection;
+        const Mat4 matrix = planar ? water->matrix : sky ? reflect_face_view_projection(cube_face, p.camera_position) : reflect_view_projection;
         const Vec3 eye = planar ? water->eye : p.camera_position;
         std::memcpy(push.view_projection, matrix.data(), sizeof push.view_projection);
         push.camera_position[0] = eye.x;
         push.camera_position[1] = eye.y;
         push.camera_position[2] = eye.z;
-        push.camera_position[3] = planar ? 2.f + static_cast<float>(water_index) : 1.f;
+        push.camera_position[3] = planar ? 2.f + static_cast<float>(water_index) : sky ? -1.f : 1.f;
         push.mode[0] = static_cast<std::uint32_t>(p.map_view);
         push.mode[1] = static_cast<std::uint32_t>(p.wire);
         push.mode[2] = p.picked_triangle;
@@ -7490,14 +7536,19 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         const std::uint32_t frame_offset = static_cast<std::uint32_t>(frame * shadow_uniform_stride);
         vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, map_layout, 0, 2, map_bind_sets().data(), 1, &frame_offset);
         vkCmdPushConstants(cb, map_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof push, &push);
-        const auto& ranges = planar ? water->visible.ranges : reflect_visible.ranges;
+        const auto& ranges = planar ? water->visible.ranges : sky ? ray_sky_visible.ranges : reflect_visible.ranges;
         const std::size_t first = planar ? water_indirect_stride * (water_index + 1) : 0;
         const VkDeviceSize stride = sizeof(VkDrawIndexedIndirectCommand);
         for (std::size_t r = 0; r < ranges.size();) {
             std::size_t end = r + 1;
             while (end < ranges.size() && ranges[end].cull_back == ranges[r].cull_back) ++end;
             vkCmdSetCullMode(cb, ranges[r].cull_back ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE);
-            if (multi_draw_indirect)
+            if (sky) // (a few draws: in no buffer)
+                for (std::size_t k = r; k < end; ++k) {
+                    const auto d = draw_of(ranges[k].first, ranges[k].count);
+                    vkCmdDrawIndexed(cb, d.indexCount, d.instanceCount, d.firstIndex, d.vertexOffset, d.firstInstance);
+                }
+            else if (multi_draw_indirect)
                 vkCmdDrawIndexedIndirect(cb, reflect_indirect[frame].buffer, (first + r) * stride, static_cast<std::uint32_t>(end - r), static_cast<std::uint32_t>(stride));
             else
                 for (std::size_t k = r; k < end; ++k) vkCmdDrawIndexedIndirect(cb, reflect_indirect[frame].buffer, (first + k) * stride, 1, static_cast<std::uint32_t>(stride));
@@ -9394,10 +9445,15 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         if (ray_shaft_pipeline) vkDestroyPipeline(device, ray_shaft_pipeline, nullptr); // ==== ray traced shafts ====
         if (ray_shaft_layout) vkDestroyPipelineLayout(device, ray_shaft_layout, nullptr);
         ray_shaft_pipeline = VK_NULL_HANDLE, ray_shaft_layout = VK_NULL_HANDLE;
+        if (water_seen_pipeline) vkDestroyPipeline(device, water_seen_pipeline, nullptr);
+        water_seen_pipeline = VK_NULL_HANDLE;
     }
     void destroy_rays() {
         release_rays();
         destroy_ray_pipelines();
+        if (water_seen_pool) vkDestroyQueryPool(device, water_seen_pool, nullptr);
+        water_seen_pool = VK_NULL_HANDLE;
+        destroy(water_seen_count);
         if (ray_pool) vkDestroyDescriptorPool(device, ray_pool, nullptr);
         if (ray_set_layout) vkDestroyDescriptorSetLayout(device, ray_set_layout, nullptr);
         ray_pool = VK_NULL_HANDLE, ray_set_layout = VK_NULL_HANDLE;
@@ -9415,13 +9471,14 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                                                              {5, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
                                                              {6, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
                                                              {7, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
-                                                             {8, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr}};
+                                                             {8, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+                                                             {9, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr}};
             VkDescriptorSetLayoutCreateInfo set_info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
             set_info.bindingCount = static_cast<std::uint32_t>(std::size(bindings));
             set_info.pBindings = bindings;
             check(vkCreateDescriptorSetLayout(device, &set_info, nullptr, &ray_set_layout), "vkCreateDescriptorSetLayout(rays)");
             constexpr std::uint32_t sets = ray_sets_a_frame * frames_in_flight;
-            const VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, sets}, {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 5 * sets}, {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 3 * sets}};
+            const VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, sets}, {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 6 * sets}, {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 3 * sets}};
             VkDescriptorPoolCreateInfo pool_info{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
             pool_info.maxSets = sets;
             pool_info.poolSizeCount = static_cast<std::uint32_t>(std::size(sizes));
@@ -9555,6 +9612,18 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             if (dynamic_board && ray_actor_serial != ray_model_serial) { vkDeviceWaitIdle(device); build_ray_actor_indices(); }
             ensure_ray_pipelines(path, mirror, glow);
             if (l.god_rays > 0.f) ensure_shaft_pipeline(); // ==== ray traced shafts ====
+            if (cmd_begin_conditional && !water_runs.empty() && !water_seen_pipeline) {
+                if (!water_seen_pool) {
+                    VkQueryPoolCreateInfo q{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+                    q.queryType = VK_QUERY_TYPE_OCCLUSION;
+                    q.queryCount = frames_in_flight;
+                    check(vkCreateQueryPool(device, &q, nullptr, &water_seen_pool), "vkCreateQueryPool(water in sight)");
+                    water_seen_count = make_buffer(frames_in_flight * sizeof(std::uint32_t), VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_CONDITIONAL_RENDERING_BIT_EXT,
+                                                   VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+                }
+                water_seen_pipeline = make_pipeline(map_world_vert_spv, {}, map_vertex_binding, map_vertex_attributes, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, false, false, map_layout, false, true,
+                                                    VK_CULL_MODE_NONE, false, VK_NULL_HANDLE, false, false, VK_COMPARE_OP_GREATER_OR_EQUAL, 0);
+            }
             if (glow) refresh_ray_emitters(p.camera_position);
             // ==== squeeze ==== the smoothing's last step ends in [3], the glowing things' beside the paths' in [12]: without perf_ray_pair the second would go over the first
             const bool two = (wanted & 40u) == 40u, halves = (perf & perf_ray_halves) && (!two || (perf & perf_ray_pair));
@@ -9574,7 +9643,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             // (one draw that takes the card two seconds is a lost device to Windows: Ultra stops at 4K, a 4K video with supersampling gets High)
             if (std::uint64_t{render_size.width} * render_size.height > 9'000'000u) ray_quality = std::min(ray_quality, 2);
             rays_wanted = wanted; // (the lamps' flag goes again where none is lit: write_shadow_uniform)
-            if (wanted & 16u) rays_wanted |= (perf & perf_mirror_share ? 1024u : 0u) | (perf & perf_mirror_wet ? 2048u : 0u) | (perf & perf_mirror_seen ? 4096u : 0u) | (perf & perf_mirror_quarter ? 8192u : 0u);
+            if (wanted & 16u) rays_wanted |= (perf & perf_mirror_share ? 1024u : 0u) | (perf & perf_mirror_wet ? 2048u : 0u) | (perf & perf_mirror_seen ? 4096u : 0u) | ((perf & perf_mirror_quarter) && ray_quality < 3 && host_video_rays().load(std::memory_order_relaxed) < 0 ? 8192u : 0u);
         } catch (const std::exception& e) { // no room on the card, or a driver that refuses: the picture goes on without them
             std::cout << "RAY_TRACING off: " << e.what() << '\n' << std::flush;
             ray_failed = true;
@@ -9716,6 +9785,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         const VkImageView depth = samples != VK_SAMPLE_COUNT_1_BIT ? park_depth_view : depth_view;
         const VkWriteDescriptorSetAccelerationStructureKHR world{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR, nullptr, 1, &ray_top.handle};
         const VkDescriptorImageInfo depth_info{park_point_sampler, depth, VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL};
+        const VkDescriptorImageInfo sky_info{samplers[2], ray_sky_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}; // (map.frag's sampler for its cubes)
         if (f.glow_serial != ray_glow_serial && !ray_glow_grid.empty()) { f.glow_serial = ray_glow_serial; std::memcpy(f.glow_mapped, ray_glow_grid.data(), ray_glow_grid.size() * 4); }
         const VkDescriptorBufferInfo table_info{f.table.buffer, 0, VK_WHOLE_SIZE}, grid_info{f.glow.buffer, 0, VK_WHOLE_SIZE},
                                      emitter_info{ray_emitter_buffer.buffer ? ray_emitter_buffer.buffer : f.table.buffer, 0, VK_WHOLE_SIZE}; // (none yet: nothing reads it)
@@ -9735,7 +9805,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.sets[s], 5, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, nullptr, &grid_info, nullptr},
                 {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.sets[s], 6, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &history, nullptr, nullptr},
                 {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.sets[s], 7, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &source_glow, nullptr, nullptr},
-                {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.sets[s], 8, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &history_glow, nullptr, nullptr}};
+                {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.sets[s], 8, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &history_glow, nullptr, nullptr},
+                {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.sets[s], 9, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &sky_info, nullptr, nullptr}};
             vkUpdateDescriptorSets(device, static_cast<std::uint32_t>(std::size(writes)), writes, 0, nullptr);
         }
         static bool said = false;
@@ -11689,7 +11760,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         map_indirect_mapped = {};
         for (Buffer& b : reflect_indirect) destroy(b);
         reflect_indirect_mapped = {};
-        map_opaque_clusters.clear(); map_blend_clusters.clear(); map_opaque_groups.clear(); map_blend_groups.clear();
+        map_opaque_clusters.clear(); map_blend_clusters.clear(); map_opaque_groups.clear(); map_blend_groups.clear(); map_sky_clusters.clear(); map_sky_groups.clear();
         map_curtains.clear(); anti_frustums.clear();
         map_residency = {}; residency_frame = {}; map_residency_on = false; world_shadow_resident.clear();
         actor_instance_runs.clear(); player_shadow_runs.clear(); actor_excluded_scene.clear(); actor_unshown.clear(); for (auto& t : actor_excluded_tile) t.clear();
@@ -12258,16 +12329,19 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         // cell so one distant coast cannot activate a pass for the entire district.
         std::map<std::array<int, 3>, WaterPatch> by_cell;
         std::size_t water_triangles = 0;
+        water_runs.clear();
         const auto position = [&](std::uint32_t index) {
             const auto& p = data.vertices[index].position;
             return Vec3{p[0], p[1], p[2]};
         };
-        const auto collect = [&](std::span<const std::uint32_t> indices) {
+        const auto collect = [&](std::span<const std::uint32_t> indices, std::size_t base) { // (base: where they begin in map_indices)
             for (std::size_t i = 0; i + 2 < indices.size(); i += 3) {
                 const auto material = data.vertices[indices[i]].material;
                 if (material >= data.materials.size() || !(data.materials[material].flags & visual_material_flags::water_surface)) continue;
                 ++water_triangles;
                 if (data.materials[material].flags & visual_material_flags::water_horizon) continue;
+                if (!water_runs.empty() && std::size_t{water_runs.back().first} + water_runs.back().count == base + i) water_runs.back().count += 3;
+                else water_runs.push_back({static_cast<std::uint32_t>(base + i), 3});
                 const Vec3 a = position(indices[i]), b = position(indices[i + 1]), c = position(indices[i + 2]);
                 const Vec3 face = cross(b - a, c - a);
                 const float area_sq = dot(face, face);
@@ -12287,8 +12361,8 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 }
             }
         };
-        collect(std::span(data.opaque_indices).first(data.map_opaque_count));
-        collect(std::span(data.blend_indices).first(data.map_blend_count));
+        collect(std::span(data.opaque_indices).first(data.map_opaque_count), 0);
+        collect(std::span(data.blend_indices).first(data.map_blend_count), data.opaque_indices.size());
         water_patches.clear();
         water_reflections_logged = 0;
         distant_water_logged = false;
@@ -12569,6 +12643,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             tag_cluster_residency(data, map_opaque_clusters, map_blend_clusters); // ==== proxy world ==== before the groups take theirs
             map_residency = data.residency;
             map_opaque_groups = group_clusters(map_opaque_clusters);
+            map_sky_clusters.clear(); // ==== ray tracing ====
+            std::copy_if(map_opaque_clusters.begin(), map_opaque_clusters.end(), std::back_inserter(map_sky_clusters), [](const DrawCluster& c) { return c.never_cull; });
+            map_sky_groups = group_clusters(map_sky_clusters);
             map_blend_groups = group_clusters(map_blend_clusters);
             map_islands = data.island_clusters != 0;
             map_host_islands = data.host_islands;
@@ -15610,6 +15687,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 if (d.shadow_count) add_static_run(to, d.shadow_first, d.shadow_count, d.culls_back); else add_static_run(to, d.first, d.count, d.culls_back);
             };
             s.scene_runs.clear();
+            s.tree_runs = 0;
             for (auto& t : s.tile_runs) t.clear();
             if (!s.parts.empty()) {
                 std::array<ViewFrustum, 3> tiles{};
@@ -15644,6 +15722,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 }
                 std::stable_sort(in_view.begin(), in_view.end(), [](const auto& x, const auto& y) { return x.first < y.first; });
                 for (const auto& [squared, d] : in_view) add(s.scene_runs, *d);
+                s.tree_runs = s.scene_runs.size();
                 for (const auto* d : wires_in_view) add(s.scene_runs, *d);
             }
             // HOST diagnostic (SKATE3_DECOR_TRACE=1): the indices drawn in the scene and in each near tile, whenever they change
@@ -15681,7 +15760,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         } else map_opaque_visible = {}; // (its draws are written once the frame's pipelines are known: world_kind below)
         lap(3);
         { // HOST mod Live Reflections: this frame's cube face, culled like the scene (no anti-frustums: they are the camera's)
-            const bool live = live_reflections && p.show_map && map_opaque_indices && reflect_pipeline && reflect_image &&
+            // ==== ray tracing ==== with traced reflections no fixed cube map is left (issue 37): what no ray answers for (characters, dropped objects, a shiny
+            // surface behind glass) shows the live cube, whichever source is picked. The water stays the picked one's (host_reflect.w)
+            const bool live = (live_reflections || (rays_wanted & 16u)) && p.show_map && map_opaque_indices && reflect_pipeline && reflect_image &&
                               reflect_indirect_mapped[frame] && map_set;
             reflect_live = live;
             const bool new_faces = live && !p.capture_only; // (one more draw of the frame reads the cube as it is)
@@ -15707,7 +15788,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 // Planes consume a scene render each. Pick distinct, nearby visible waterlines;
                 // the reflected cube still covers every other water surface in the view.
                 const Vec3 eye = p.camera_position;
-                const std::uint32_t planes = host_lighting().water.shader ? max_water_reflections : 0u; // Water Shader off: no planar reflection
+                const std::uint32_t planes = live_reflections && host_lighting().water.shader ? max_water_reflections : 0u; // Water Shader off, or another source: no planar reflection
                 for (std::uint32_t i = 0; i < planes; ++i) {
                     const WaterPatch* selected = nullptr;
                     float closest = 110.f * 110.f;
@@ -15729,6 +15810,9 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                     auto& water = water_reflections[i];
                     water.height = selected->elevation() + (selected->ocean && host_lighting().live_reflections && host_lighting().water.shader &&
                                                             host_lighting().water.ocean ? ocean_lift : 0.f);
+                    // ==== squeeze ==== a lifted sea's own height is over 0.64 m from the plane it was given, so the second plane was another region of the same sea,
+                    // drawn all over again: the same picture
+                    if (i > 0 && (perf & perf_water_once) && std::abs(water.height - water_reflections[0].height) < 0.001f) break;
                     const Mat4 mirror{1,0,0,0, 0,-1,0,0, 0,0,1,0, 0,2.f*water.height,0,1};
                     water.matrix = multiply(p.view_projection, mirror);
                     water.eye = {eye.x, 2.f * water.height - eye.y, eye.z};
@@ -15742,6 +15826,16 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                     ++water_reflection_count;
                 }
             }
+        }
+        { // ==== ray tracing ==== the sky for the reflections' rays
+            const bool wanted = (rays_wanted & 16u) != 0u && reflect_pipeline;
+            ray_sky_faces = wanted ? sky_cube_faces(ray_sky_whole, capture != nullptr, weather_now.flash > 0.f, p.capture_only) : 0u;
+            if (ray_sky_faces) {
+                ClusterCullOptions sky_options = cull_options;
+                sky_options.frustum = false;
+                cull_clusters(map_sky_clusters, map_sky_groups, view, sky_options, ray_sky_visible);
+            }
+            if (!p.capture_only || wanted) ray_sky_whole = wanted;
         }
         lap(4);
         if (!blend_triangles.empty() && p.show_map) {
@@ -16253,14 +16347,20 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         }
 
         if (reflect_capture) record_reflection(cb, p);
-        for (std::uint32_t i = 0; i < water_reflection_count; ++i) {
-            const auto& water = water_reflections[i];
-            record_reflection(cb, p, &water, i);
-            if (i >= water_reflections_logged)
-                std::cout << "WATER_REFLECTION y=" << water.height << ", " << water.visible.ranges.size()
-                          << " reflected draw ranges\n";
-        }
-        water_reflections_logged = std::max(water_reflections_logged, water_reflection_count);
+        for (std::uint32_t i = 0; i < ray_sky_faces; ++i) record_reflection(cb, p, nullptr, 0, true); // ==== ray tracing ====
+        const auto water_pictures = [&] {
+            for (std::uint32_t i = 0; i < water_reflection_count; ++i) {
+                const auto& water = water_reflections[i];
+                record_reflection(cb, p, &water, i);
+                if (i >= water_reflections_logged)
+                    std::cout << "WATER_REFLECTION y=" << water.height << ", " << water.visible.ranges.size()
+                              << " reflected draw ranges\n";
+            }
+            water_reflections_logged = std::max(water_reflections_logged, water_reflection_count);
+        };
+        const bool water_waits = rays_drawn && water_reflection_count && cmd_begin_conditional && water_seen_pipeline && (perf & perf_water_unseen); // ==== ray tracing ====
+        if (water_waits) vkCmdResetQueryPool(cb, water_seen_pool, frame, 1);
+        else water_pictures();
         // ---- Scene: every pass renders at the internal resolution ----
         // Internal targets are shared by frames in flight: order after the previous
         // frame's present blit or upscale pass / capture copy and depth tests.
@@ -16520,7 +16620,24 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                     checkpoint(25);
                 }
                 if (rays_drawn) { // ==== ray tracing ====
+                    if (water_waits) { // the water that nothing of the pre-pass hides (what is not in it, glass, hides none here: drawn once too often, never too seldom)
+                        vkCmdBeginQuery(cb, water_seen_pool, frame, 0);
+                        vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, water_seen_pipeline);
+                        for (const IndexRun& run : water_runs) vkCmdDrawIndexed(cb, run.count, 1, run.first, 0, 0);
+                        vkCmdEndQuery(cb, water_seen_pool, frame);
+                    }
                     vkCmdEndRendering(cb);
+                    if (water_waits) {
+                        VkConditionalRenderingBeginInfoEXT in_sight{VK_STRUCTURE_TYPE_CONDITIONAL_RENDERING_BEGIN_INFO_EXT};
+                        in_sight.buffer = water_seen_count.buffer;
+                        in_sight.offset = frame * sizeof(std::uint32_t);
+                        vkCmdCopyQueryPoolResults(cb, water_seen_pool, frame, 1, in_sight.buffer, in_sight.offset, sizeof(std::uint32_t), VK_QUERY_RESULT_WAIT_BIT);
+                        ray_barrier(cb, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_CONDITIONAL_RENDERING_BIT_EXT,
+                                    VK_ACCESS_2_CONDITIONAL_RENDERING_READ_BIT_EXT);
+                        cmd_begin_conditional(cb, &in_sight);
+                        water_pictures();
+                        cmd_end_conditional(cb);
+                    }
                     record_rays(cb, p, rays_wanted, internal, checkpoint);
                     vkCmdBeginRendering(cb, &rendering);
                     vkCmdSetViewport(cb, 0, 1, &viewport);
@@ -16590,7 +16707,24 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                     vkCmdBindVertexBuffers(cb, 0, 1, &s.vertices.buffer, &zero);
                     vkCmdBindIndexBuffer(cb, s.indices.buffer, 0, VK_INDEX_TYPE_UINT32);
                     vkCmdSetCullMode(cb, VK_CULL_MODE_NONE);
-                    for (const CullRun& run : s.scene_runs) vkCmdDrawIndexed(cb, run.count, 1, run.first, 0, 0);
+                    const auto draw_runs = [&](std::size_t from, std::size_t to) {
+                        for (; from < to; ++from) vkCmdDrawIndexed(cb, s.scene_runs[from].count, 1, s.scene_runs[from].first, 0, 0);
+                    };
+                    // ==== squeeze ==== a fir is about eight needle cards deep, and each ran the lamps and the rays' looks before the next hid it: their depth first
+                    // (map_depth.frag tests their alpha), then the front one alone, as the world's leaves (alpha_equal). After the rays, which never saw them.
+                    const std::size_t trees = &s == &static_props[0] && rays_drawn && alpha_equal && !bend_now && (perf & perf_tree_depth) ? s.tree_runs : 0;
+                    if (trees) {
+                        push_cut(true);
+                        vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, depth_prepass_pipeline);
+                        draw_runs(0, trees);
+                        bind_map_pipeline(cb, map_opaque_pipeline);
+                        vkCmdSetDepthCompareOp(cb, VK_COMPARE_OP_EQUAL);
+                        vkCmdSetDepthWriteEnable(cb, VK_FALSE);
+                        draw_runs(0, trees);
+                        push_cut(false);
+                        bind_map_pipeline(cb, map_opaque_pipeline); // (its own depth states again)
+                    }
+                    draw_runs(trees, s.scene_runs.size());
                     vkCmdBindVertexBuffers(cb, 0, 1, &map_vertices.buffer, &zero);
                     vkCmdBindIndexBuffer(cb, map_indices.buffer, 0, VK_INDEX_TYPE_UINT32);
                 }

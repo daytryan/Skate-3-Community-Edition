@@ -93,10 +93,11 @@ vec3 near_light(vec3 p, vec3 n, float pick, float carried) {
         else pick = (pick - share) / (1.0 - share);
     }
     const int first = glow_cell(p);
+    const float points = glow_points();
     for (int k = 0; first >= 0 && k < GLOW_KEPT; ++k) {
         const uint i = glow_in_cell(first, k);
         if (i == 0u) break;
-        const float w = glow_from(i - 1u, p, n);
+        const float w = glow_from(i - 1u, p, n, points);
         if (w <= 0.0) continue;
         total += w;
         const float share = w / total;
