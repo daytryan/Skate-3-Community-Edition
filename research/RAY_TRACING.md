@@ -74,6 +74,9 @@ User, 2026-12-29: "make sure the things that are designed to be emissive like th
 - **How bright a sign is**: its program (RECOVERED, baseincandescent / scrollincandescent / videoscreen / transparentincandescent_defaultPS) shows picture^2 x `m_params.y` x the exposure,
   whatever the light; `m_params.y` is 1 to 0.25 by the sign (bank word 1). Reflections show just that (`RayHit::glow`); before, all were drawn at 4 x their picture and stood white in
   the puddles (user: "a lot of the signs in reflections are always at full brightness"). The light a sign gives is that x 1.6 (`ray_glow_gain`).
+- **Neon and small signs light the wall they hang on** (driifty, 2026-12-30: "make da signs light up as well"; 4817c621). As flat boards that shone to the front alone they gave that wall under 1 % of their light.
+  Now a small one stands a little off its wall and shines half to all sides (its `facing` is 0.5 long, a big lit board's 0.95), and its light is the mean of its picture's 4 x 4 pieces squared one by one: thin
+  letters on black, squared as one mean, gave a fifth of their light. A stronger version (`SKATE3_SIGN_GLOW`, never in a commit) was tried and refused: "i like the old more".
 - HOST display choices: `ray_glow_gain`, and a fairy light's 0.02 at 1 m.
 - Not in it: props of the Object Dropper that glow, painted glow (the Glow Painter), and the arrows' tubes in reflections (they are in no acceleration structure).
 
@@ -144,7 +147,8 @@ ray tracing: god_rays.frag and lamp_rays.frag with their shadow maps, as before 
 - **The sun**: `lit_air`, steps along the view ray, more of them near (weight e^(-t / 60 m), to 200 m; the shadow map's march ended at 50 m). A ray to the sun at each, and from lit air one more
   1.2 or 3.5 m beside it: the same rule as god_rays.frag's (lit air beside shaded air counts), so open ground stays as it was. The skater, boards, other players and props count as trees do.
 - **Lamps**: `lamp_air`, the 16 lamps and cones of `fit_lamp_rays`. Each lamp's light along the view ray is added up without a ray, then rays at places picked by their share of it say how much arrives.
-- **Signs, neon and other glowing things** (section 3's lights): `glow_air`, on fog, rain and snow in the dark alone; needs Emissive Lights or Path Tracing.
+- **Signs, neon and other glowing things light no air.** They did at first, by a few rays a pixel: crawling blotches round every string of lights and a purple veil over the sky (driifty, 2026-12-30: "the fuzzing is
+  really bad"). Taken out (4bcaf180). They light walls and ground alone (section 3).
 - **Weather**: thicker air (`thickness`: the Fog row's, and the rain's and snow's own haze) takes more light. Under closed cloud there is no sun to cut (as before); a lightning flash
   sends its own shafts from the strike.
 - Test aid: `SKATE3_RAYS=<bits | 512>`: the shadow maps' shafts with the same rays, to compare.
