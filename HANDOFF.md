@@ -24,17 +24,22 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 ENTRIES, NEWEST FIRST
 RAY TRACED LIGHT SHAFTS, AND THE RAYS MADE FASTER (2026-12-30, branch `claude/rt-light-shafts-596c67`, worktree `.claude\worktrees\rt-light-shafts-596c67`,
   side session of Core: S3CE; user: "real light shafts would be cool"; "just use as many agents as u want and deep dive on it because the i want the rtx running a lot better")
-- Light shafts: with God Rays and any ray tracing on, rays find the light in the air (`ray_shafts.frag`; research/RAY_TRACING.md 8). No new row. Written, NOT BUILT, numbers in the shader not tuned.
+- Light shafts: with God Rays and any ray tracing on, rays find the light in the air (`ray_shafts.frag`; research/RAY_TRACING.md 8). No new row. Built and tried by driifty.
+- driifty's test, 2026-12-30: "the fuzzing is really bad ... insane arround the lights" = the signs' and bulbs' light in the air; taken out (4bcaf180): "its gone good shit".
+- Small signs light the wall round them (4817c621, "make da signs light up as well"). Then "the signs need more glow" (tried, never shown), then "okay stop i like the old more": the stronger glow is
+  taken back. OPEN: whether "the old" is 4817c621's signs or the dark ones before it; asked, not answered. For the dark ones: revert 4817c621's two files.
 - Speed: six reports on the rays, each checked by a second reader, then a review of the joined commit. Reports, verdicts, review and the measuring plan are in the hub's notes folder,
   `rt-deep-dive\` (VERDICTS.md, REVIEW.md, plan\README.md: every switch with its hex value). Holds the speed chat's first batch too (entry below).
 - In: half the paths by better spread numbers, settled tiles rest every other frame, weak paths end by chance; five 3 x 3 smoothing steps, no full-size smoothing pass, passes in groups; one surface
   search for 2 x 2 reflection pixels; the map's triangles and leaves in 32 bytes (not over 4 M triangles); lamps' list walked once; the map's structures built in portions and kept for a minute.
 - A switch each: `PerfBit`, now 64 bits, SKATE3_PERF_OFF / SKATE3_PERF_ON / a sweep's off= / on=. OFF by default because they change the picture: 1000000000 (wet ground by the last frame), 2000000000
   (rough reflections at a quarter).
-- Checked: every shader compiles (map.frag's variants too); the changed C++ compiled alone with the build's own flags (/W4 /WX), without a warning. NOTHING was built whole, run, timed or looked at.
+- Measured at one place (University, High, 1440p): 21.2 ms with the new ways, 36.0 without, before the last two; the table and what may cost time (40000): research/RAY_TRACING.md 9.
+- Checked: every shader and `skate3_deck_viewer` build without a warning; moving and still pictures compared at University. NOT run here: ctest, the full build, valid.json / sweep.json / looks.json, San Vanelona's timings,
+  shafts by day and in rain, snow and storm, a rendered video, the rays-off same-picture check.
 - TRAPS: old timings in the ray tracing chat's logs are from a card at under half its speed, some at 1600 x 900: no absolute figure from them. A build here has no Skate 1 / 2 shader programs unless configured with
   SKATE1_RENDER_BIG / SKATE2_RENDER_BIG (`build/job_all.sh` does): San Vanelona is then drawn another way than players see it. An old ray_*.spv in a sweep folder reads wild addresses.
-- Next: build, plan\valid.json, then sweep.json and looks.json, keep what wins, all tests, docs, pictures to driifty.
+- 2026-12-31: the ray tracing chat (`claude/ray-tracing-7eb622`, now at 4817c621 too) builds, tests and pushes this, and does the further speed work (its message: driifty told it "push what we got and look for more places to optimise"). This branch pushes and builds nothing more.
 - PUSH: driifty's OK for this branch, in its own chat, 2026-12-30: "can u make it go faster pls and then push the fix": so after the build, the measuring, the pictures and every test, merged into main, main
   alone, never forced. It takes along what waits on `claude/ray-tracing-7eb622` (the presets' second round, softer reflections, Render Video's Ray Tracing row): driifty was told.
 - Not pushed yet.
