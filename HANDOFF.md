@@ -217,11 +217,11 @@ BLOOM IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/overhaul-blo
   "also pls add a bloom effect to the graphics overhaul", then "push"). Design, the numbers and how they were found: research/OVERHAUL_BLOOM.md.
 - Game Settings > Mods > Graphics Overhaul > Bloom: Bloom (off by default) and Bloom Strength 1 to 10; the Replay Editor's Graphics tab has it too. Everything bright in the picture
   glows softly; it takes the place of the game's own small bloom while it is on. No preset holds it, turns it on or off (user, later that day: "dont make it auto on
-  btw make it like the dof"; NOT built yet: builtin_mods.cpp, mods_check.cpp). The old "Light Bloom" row (the lamps'
+  btw make it like the dof"). The old "Light Bloom" row (the lamps'
   halos) is called Light Halos now, same setting.
-- Pushed at the user's word BEFORE it was built with ray tracing's main in it and with the last strength. Built and run before that (ea9c76c1): University, DownTown, Industrial and the
+- Built and tested in its last state with everything on main (839055b0, the ray tracing chat's full build of 2026-12-31): ctest 296 of 296. Run in the game before that (ea9c76c1): University, DownTown, Industrial and the
   Skate 1 and 2 maps with Bloom on, three of them with the Vulkan validation layers and no message; `mods_builtin` and `picture_bloom` passed.
-- NOT checked yet, queued on the branch: a build of this state; its tests, `replay_studio_tests` too; that the picture with Bloom off is the same as before; the new strength in the game
+- NOT checked yet, queued on the branch (hidden runs with that build): that the picture with Bloom off is the same as before; the new strength in the game
   (tuned on saved pictures only); ray tracing with it; HDR, Classic Look, the Vulkan 1.2 mode, 4:3 and ultrawide; the cost at 2560 x 1440.
 - NOT checked and not queued: AMD and Intel cards, custom maps, Render Video, by hand.
 
