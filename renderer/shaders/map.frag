@@ -368,6 +368,7 @@ void s3_read_rays() {
         const ivec2 px = ivec2(gl_FragCoord.xy);
         const bool quarter = (s3_frame.host_rays.x & 8192u) != 0u; // (ray_mirror.frag: a rough surface's rays are every other pixel's, across and down)
         vec4 own = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(px, ivec2(0), last), 0);
+        if (quarter && own.a < 0.0 && materials[3u * material].z == 2u) own = vec4(0.0); // (the rough surface under a pane or water: only every other pixel has it, a dot pattern)
         if (own.a == 0.0 && quarter && materials[3u * material].z != 2u) { // (a rough surface's alone: glass and what is wet send a ray for every pixel)
             const vec4 beside = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(px & ~1, ivec2(0), last), 0);
             if (beside.a < 0.0) own = beside;
@@ -415,9 +416,11 @@ void s3_ray_bounce_round(float near) {
     const float reach = 0.09 * float(size.y) / max(here, 0.3);
     const bool halves = textureSize(sampler2D(host_ray_bounce, samplers[0]), 0).x != size.x; // (s3_read_ray_light)
     vec4 sum = vec4(0.0);
-    for (int k = 0; k < 13; ++k) {
+    for (int k = 0; k < 21; ++k) {
+        if (k > 12 && sum.a > 0.0) break;
         const float r = reach * sqrt(float(k) / 12.0) * 1.6, a = float(k) * 2.3999632;
-        const ivec2 at = clamp(ivec2(gl_FragCoord.xy + r * vec2(cos(a), sin(a))), ivec2(0), size - 1);
+        const vec2 off = k < 13 ? r * vec2(cos(a), sin(a)) : vec2(0.0, 3.0 * reach * float(k - 12)); // (nothing near behind a tall thing: down to the ground it stands on)
+        const ivec2 at = clamp(ivec2(gl_FragCoord.xy + off), ivec2(0), size - 1);
         if (!halves && abs(texelFetch(sampler2D(host_ray_light, samplers[0]), at, 0).w - here) > near) continue;
         const vec4 t = texelFetch(sampler2D(host_ray_bounce, samplers[0]), halves ? at / 2 : at, 0);
         sum += vec4(t.rgb, 1.0) * (!halves ? t.a : abs(t.a - here) <= near ? 1.0 : 0.0);
@@ -425,17 +428,18 @@ void s3_ray_bounce_round(float near) {
     s3_ray_bounce = sum.a > 0.0 ? vec4(sum.rgb / sum.a, 1.0) : vec4(0.0);
 }
 // How much of the open sky's light comes to a thing that is not the world's (the skater, props), 0.18..1: only a closed place darkens it (its own
-// program has the sun and its shadows). And in what colour: the more closed the place, the more that of the light there is, not the sky's (a white shirt
-// stood grey-blue in a tunnel of red lamps).
-vec3 s3_ray_share(vec3 sky) {
+// program has the sun and its shadows). tint: the colour of the light there (brightness 1), and in a how much of the sky's light takes it: as far as the
+// light found cannot be the sky's (its least channel against the sky's own colour), however bright it is. A white shirt stood grey-blue in a tunnel of red lamps.
+float s3_ray_share(vec3 sky, out vec4 tint) {
     const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
-    const float sky_light = dot(sky, luma), found = dot(s3_ray_bounce.rgb, luma);
-    if (!s3_rays || s3_ray_bounce.a <= 0.0) return vec3(1.0);
-    const float share = clamp(2.4 * found / max(sky_light, 1e-4), 0.18, 1.0);
-    if (found <= 1e-6 || sky_light <= 1e-6) return vec3(share);
-    const vec3 colour = min((s3_ray_bounce.rgb / found) / max(sky / sky_light, vec3(0.05)), vec3(6.0)); // (over the sky's own, which the caller has in it)
-    return share * mix(vec3(1.0), colour, 0.9 * (1.0 - smoothstep(0.45, 1.0, share)));
+    const float sky_light = max(dot(sky, luma), 1e-4), found = dot(s3_ray_bounce.rgb, luma);
+    tint = vec4(0.0);
+    if (!s3_rays || s3_ray_bounce.a <= 0.0) return 1.0;
+    const vec3 colour = s3_ray_bounce.rgb / max(found, 1e-7), of_sky = colour * sky_light / max(sky, vec3(1e-6));
+    tint = vec4(colour, 0.9 * (1.0 - smoothstep(0.2, 0.7, min(of_sky.r, min(of_sky.g, of_sky.b)))) * smoothstep(0.0, 0.03 * sky_light, found));
+    return clamp(2.4 * found / sky_light, 0.18, 1.0);
 }
+vec3 s3_ray_tinted(vec3 energy, vec4 tint) { return mix(energy, tint.rgb * dot(energy, vec3(0.2126, 0.7152, 0.0722)), tint.a); }
 const uint VIEW_LIT = 0u, VIEW_ALBEDO = 1u, VIEW_LIGHTMAP = 2u, VIEW_MATERIAL = 3u, VIEW_DECAL = 4u,
            VIEW_DISTANCE = 5u, // ==== baked reflections ==== the bake's own view (render/reflection_probes.hpp)
            VIEW_BLACK = 6u, VIEW_WHITE = 7u; // ==== render layers ==== one flat colour, the surface's own cut-out and alpha
@@ -3674,7 +3678,8 @@ void main() {
         matte_grip = smoothstep(0.30, 0.65, facing) * (1.0 - smoothstep(0.10, 0.25, pigment));
     }
     bool host_lamp_done = false; // the Street Lamps' light went in with the sky tint
-    vec3 ray_share = vec3(1.0); // ==== ray tracing ==== (in host_dynamic_light's units: its sky light on level ground)
+    float ray_share = 1.0; // ==== ray tracing ==== (in host_dynamic_light's units: its sky light on level ground)
+    vec4 ray_tint = vec4(0.0);
     if (s3_rays && !world_receiver && !host_emissive_material && s3_lit_view) {
 #ifdef SKATE3_NATIVE_CHARACTER
         if (!(s3_on(OFF_WEATHER) && s3_on(OFF_WEATHER_SNOW))) s3_ray_bounce_round(0.5); // (nobody is in the pre-pass while snow lies)
@@ -3684,7 +3689,7 @@ void main() {
         vec3 open = vec3(0.16), none = vec3(0.0);
         if (s3_frame.host_sky.x != 0.0 && s3_frame.host_sky.w > 0.0) open = host_sky_irradiance(vec3(0.0, 1.0, 0.0)) / s3_frame.host_sky_sh[0].w * s3_frame.host_sky_sun.w * (0.16 / (3.14159265 * 0.35));
         host_weather_overcast(none, open);
-        ray_share = s3_ray_share(open);
+        ray_share = s3_ray_share(open, ray_tint);
     }
     if (s3_on(OFF_SKY) && s3_frame.host_sky.x != 0.0 && s3_lit_view) { // HOST mod: the custom HDRI sky (render/host_sky.hpp)
         if (sky_pixel) {
@@ -3715,16 +3720,16 @@ void main() {
                 const float neutral = dot(sky_energy, vec3(0.2126, 0.7152, 0.0722));
                 // the deck takes the lamps' warm light like the rest of the skater (it was left out, so under a warm lamp the
                 // board kept only the night sky's blue)
-                colour = tone_out(host_tone_in(colour) * (mix(sky_energy, vec3(neutral), matte_grip) * ray_share + host_lamp_share));
+                colour = tone_out(host_tone_in(colour) * (s3_ray_tinted(mix(sky_energy, vec3(neutral), matte_grip), ray_tint) * ray_share + host_lamp_share));
             }
-            else colour = tone_out(host_tone_in(colour) * (t * t * (mix(1.0, 2.5, host_night()) * ray_share) + host_lamp_share));
+            else colour = tone_out(host_tone_in(colour) * (s3_ray_tinted(t * t, ray_tint) * (mix(1.0, 2.5, host_night()) * ray_share) + host_lamp_share));
             host_lamp_done = true;
         }
     }
     // Street Lamps where the sky tint above did not run (no custom sky, or Sky Lighting off), outside Dynamic Lighting
-    if ((host_lamps_lit > 0.0 || host_neon_on || host_glow_on || ray_share != vec3(1.0)) && !host_lamp_done) {
+    if ((host_lamps_lit > 0.0 || host_neon_on || host_glow_on || ray_share < 1.0 || ray_tint.a > 0.0) && !host_lamp_done) {
         if (world_receiver) colour *= sqrt(1.0 + host_lamp_share);
-        else colour = tone_out(host_tone_in(colour) * (ray_share + host_lamp_share));
+        else colour = tone_out(host_tone_in(colour) * (s3_ray_tinted(vec3(1.0), ray_tint) * ray_share + host_lamp_share));
     }
     // PROVISIONAL CE: lift the printed wood with a uniform diffuse gain.
     // Per-channel boosts through the tone curve push saturated ink towards white.

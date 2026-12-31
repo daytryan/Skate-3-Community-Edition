@@ -5880,6 +5880,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         const auto render_refused=[](const std::string& why){g_exit_problem="The video cannot be rendered.\n\n"+why;return std::invalid_argument(why);};
         if(!demo_render&&(render_size||render_fps||render_out))throw render_refused("--render, --fps and -o render a demo: they go with -demo-play FILE.s3demo");
         if(demo_render){
+            if(render::host_video_rays()<0)render::host_video_rays()=-2; // (as in the game, with a video's full rays)
             if(!render_size)render_size=render::Extent{1920,1080};
             if(!render_fps)render_fps=60;
             if(render_fps>1000)throw render_refused("-fps goes up to 1000");

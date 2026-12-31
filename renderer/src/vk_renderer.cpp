@@ -1147,7 +1147,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
     }
     static std::uint64_t perf_hex(const std::string& value) { return std::strtoull(value.c_str(), nullptr, 16); }
     // Off unless SKATE3_PERF_ON=<hex> or a try's on=<hex> asks for them: they change the picture, to be looked at first
-    static constexpr std::uint64_t perf_looks = perf_mirror_seen | perf_mirror_quarter; // (the second until it is seen without flicker on a ride)
+    static constexpr std::uint64_t perf_looks = perf_mirror_seen | perf_ray_groups; // (the second: the same picture, up to 0.7 ms a frame slower: RAY_TRACING.md 9)
     std::uint64_t perf_bits = (~perf_looks | perf_hex(perf_env("SKATE3_PERF_ON"))) & ~perf_hex(perf_env("SKATE3_PERF_OFF"));
     // ==== fast compile ==== (research/SHADER_LEAN.md 36; user 2026-12-22: "can you work on compile time please speed it up alot") that
     // day's cuts of the map shaders' compile, a bit each, all on. SKATE3_COMPILE_OFF=<hex>: these off for the run.
@@ -9643,7 +9643,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             // (one draw that takes the card two seconds is a lost device to Windows: Ultra stops at 4K, a 4K video with supersampling gets High)
             if (std::uint64_t{render_size.width} * render_size.height > 9'000'000u) ray_quality = std::min(ray_quality, 2);
             rays_wanted = wanted; // (the lamps' flag goes again where none is lit: write_shadow_uniform)
-            if (wanted & 16u) rays_wanted |= (perf & perf_mirror_share ? 1024u : 0u) | (perf & perf_mirror_wet ? 2048u : 0u) | (perf & perf_mirror_seen ? 4096u : 0u) | ((perf & perf_mirror_quarter) && ray_quality < 3 && host_video_rays().load(std::memory_order_relaxed) < 0 ? 8192u : 0u);
+            if (wanted & 16u) rays_wanted |= (perf & perf_mirror_share ? 1024u : 0u) | (perf & perf_mirror_wet ? 2048u : 0u) | (perf & perf_mirror_seen ? 4096u : 0u) | ((perf & perf_mirror_quarter) && (perf & perf_mirror_share) && ray_quality < 3 && host_video_rays().load(std::memory_order_relaxed) == -1 ? 8192u : 0u);
         } catch (const std::exception& e) { // no room on the card, or a driver that refuses: the picture goes on without them
             std::cout << "RAY_TRACING off: " << e.what() << '\n' << std::flush;
             ray_failed = true;
@@ -9947,7 +9947,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             ray_light_was = light;
             // ray_bounce.frag EVEN, REST, CHANCE, WEAK. Nothing rests while a light that was switched is still coming in, in a rendered video, or where the skater is drawn
             // and nothing says where. Ultra takes the numbers alone.
-            const bool rest = (perf & perf_ray_rest) && ray_turn - ray_light_turn > 3u * ray_history_frames && host_video_rays().load(std::memory_order_relaxed) < 0 &&
+            const bool rest = (perf & perf_ray_rest) && ray_turn - ray_light_turn > 3u * ray_history_frames && host_video_rays().load(std::memory_order_relaxed) == -1 &&
                               (p.host_skater_bounds[3] > 0.f || !p.board_stream_includes_actor);
             const std::uint32_t cuts = ray_quality > 2 ? 0u : (rest ? 2u : 0u) | (perf & perf_ray_chance ? 4u : 0u) | (perf & perf_ray_weak ? 8u : 0u);
             push.what[0] = what | (cuts | (even ? 1u : 0u)) << 16;
@@ -16266,6 +16266,14 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         struct RibbonPush { float view_projection[16]; std::uint32_t sampler_id, program, mask, pad; float tint[4]; };
         float ribbon_tint[4]{};
         if (const float* picked = neon_tint()) { ribbon_tint[0] = picked[0]; ribbon_tint[1] = picked[1]; ribbon_tint[2] = picked[2]; ribbon_tint[3] = 1.f; }
+        // HOST: a particle (dust, the cigarette's smoke) has no light of its own: under a custom sky it takes the skater's share of it (map.frag: x 2.5 at
+        // night), as display values. shortcut: the sky's light alone; add the street lamps' if smoke looks dark right under one
+        float particle_light = 1.f;
+        if (const HostLighting l = host_lighting(); l.sky && l.sky_light > 0.f)
+            if (const auto image = host_sky_image(); image && image->id == host_sky_uploaded) {
+                const float level = std::clamp(l.sky_median * l.sky_scale / 0.35f, 0.02f, 1.f), day = std::clamp((level - 0.25f) / 0.25f, 0.f, 1.f);
+                particle_light = std::sqrt(std::min(1.f, level * (2.5f - 1.5f * day * day * (3.f - 2.f * day))));
+            }
         const auto draw_ribbon_marks = [&](VkCommandBuffer c) { // the foreground ribbons' stencil 128 (8307DDB8) into the colour mark
             const VkDeviceSize origin = 0;
             vkCmdBindVertexBuffers(c, 0, 1, &ribbon_vertices[frame].buffer, &origin);
@@ -16935,6 +16943,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                         spline_sets_bound = false;
                     }
                     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, particle_pipeline);
+                    rp.tint[0] = rp.tint[1] = rp.tint[2] = particle_light;
                     vkCmdPushConstants(cb, ribbon_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof rp, &rp);
                     vkCmdDraw(cb, batch.vertex_count, 1, batch.first_vertex, 0);
                     continue;

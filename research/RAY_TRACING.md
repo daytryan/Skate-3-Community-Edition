@@ -110,7 +110,7 @@ User, 2026-12-29, in a San Vanelona tunnel at night with Path Tracing: "yo this 
 - **Bounces aim at the lights** (`near_light`): each surface a path meets picks one of the lamps and glowing things round it by its share and sends one ray there. Before, a glowing thing
   counted only when a path met it by chance, which made most of the blotches, and lamps shone through walls.
 - **Small glowing things are lamps**: under 1 m2 their light is up to 3 x what their picture shows (HOST; a screen cannot show how bright a tube is).
-- **Closed places**: the skater and props take the share of the sky's light the paths find round them (`s3_ray_share`, 0.1 .. 1); before, the skater stood pale in a black tunnel. And its colour (2026-12-31): the more closed the place, the more they take the colour of the light there instead of the sky's; a white shirt stood grey-blue in San Vanelona's tunnel of red lamps.
+- **Closed places**: the skater and props take the share of the sky's light the paths find round them (`s3_ray_share`, 0.1 .. 1); before, the skater stood pale in a black tunnel. And its colour (2026-12-31): as far as the light found cannot be the sky's (its least channel against the sky's own colour), they take that colour instead of the sky's, however bright the place is (`s3_ray_tinted`); a white shirt stood grey-blue in San Vanelona's tunnel of red lamps. A tall prop with nothing near behind it takes the light of the ground it stands on. Open: a prop gets no direct light from what glows, only the bounced (it is not in the pre-pass).
 - **Ray Quality** (row under Path Tracing, the replay's Graphics tab, `ray_quality`, Medium at the start; `ray_qualities`):
 
   | | sun / lamp rays | occlusion rays | paths x bounces | glowing things | smoothing steps |
@@ -127,7 +127,7 @@ User, 2026-12-29, in a San Vanelona tunnel at night with Path Tracing: "yo this 
 Rough surfaces (user's screenshot, 2026-12-29: the kerb and the asphalt of San Vanelona showed the cafe's awning and the street lamps as clear as glass, weather off): one exact mirror ray for
 every material with a reflection, where the game's cube maps were soft by themselves. Now only glass and wet ground get that ray. Everything else gets one of 16 directions in a cone of 0.12
 round it, a different one for each pixel of 4 x 4 (`ray_mirror.frag`; distance written negative), and `s3_read_rays` takes the mean of 4 x 4, which has all 16 in it: no noise, no history,
-the same one ray a pixel. What finds nothing shows the sky (section 10). The one width for all materials is HOST: nothing in the game says how rough one is.
+the same one ray a pixel (below Ultra, since 2026-12-31, one for 2 x 2 pixels and the mean of 8 x 8: 2000000000 in section 9). What finds nothing shows the sky (section 10). The one width for all materials is HOST: nothing in the game says how rough one is.
 
 Skate 1's and Skate 2's own shaders: every build of this branch before 2026-12-30 was configured without `SKATE1_RENDER_BIG` / `SKATE2_RENDER_BIG` (SHADER_LEAN.md 38), so San Vanelona and the
 Skate 1 maps were judged and measured with map.frag's stand-in, not as players see them. University and DownTown are not touched by it. To look at again there: the reflections' brightness (0.45),
@@ -168,7 +168,8 @@ sweep's off= / on= take the hex value); `SKATE3_PERF_OFF=BEFF87FD000` is all of 
 | Value | What |
 |---|---|
 | 1000, 8000, 20000000, 40000000, 80000000 | paths: better spread numbers and half as many; fewer where the frames before have plenty; settled 8 x 8 tiles rest every other frame; weak ones end by chance; no ray to a light too weak to matter |
-| 4000, 10000, 20000, 10000000, 40000 | smoothing: frames and first step in one go; five 3 x 3 steps; no full-size pass; one blur; passes with no wait between them |
+| 4000, 10000, 20000, 10000000 | smoothing: frames and first step in one go; five 3 x 3 steps; no full-size pass; one blur |
+| 40000 | OFF by default since 2026-12-31: passes with no wait between them. The same picture, and up to 0.7 ms a frame slower |
 | 100000, 200000 | the map's triangles and leaves in 32 bytes each, read at one place |
 | 80000, 400000 | structures kept for a minute with the rays off; decorations built for fast rays |
 | 8000000 | no light pass where the rays give neither sun, lamps nor occlusion |
@@ -176,11 +177,11 @@ sweep's off= / on= take the hex value); `SKATE3_PERF_OFF=BEFF87FD000` is all of 
 | 400000000, 800000000 | reflections: one surface search for 2 x 2 pixels; wet ground sends a ray only where it reflects |
 | 4000000000 | a second sun and lamp ray only where the 2 x 2 round the pixel did not agree on the first (`ask_again`) |
 | 8000000000 | High: one path and one glowing thing a pixel where the light has settled |
-| 2000000000 | OFF by default until a ride through San Vanelona shows no flicker at far kerbs. Rough reflections: one ray for 2 x 2 pixels, their mean over 8 x 8; a thing narrower than two pixels sends its own. Not at Ultra or in a rendered video |
+| 2000000000 | Rough reflections: one ray for 2 x 2 pixels, their mean over 8 x 8; a thing narrower than two pixels sends its own (needs 400000000). Not at Ultra or in a rendered video. On since 2026-12-31: rides at Medium show no added flicker |
 | 10000000000 | one planar picture for one waterline, with the rays off too: Industrial's sea, lifted to its waterline, was drawn twice |
 | 80000000000 | with rays: the water's planar pictures after the depth pre-pass, and none where it left no water in sight (VK_EXT_conditional_rendering; off for a whole run: not asked for) |
 | 20000000000 | with rays: the Christmas trees' depth first, then the front needle card alone |
-| 1000000000 | OFF by default, it changes the picture: wet ground by the last frame's picture |
+| 1000000000 | OFF by default, it changes the picture and saves nothing: wet ground by the last frame's picture. Two blind readers (2026-12-31) split: truer colours in it, but at a wet kerb by a lamp a sparkle, and the wall's stains over the slabs like glass |
 
 **Measured** (2026-12-30, University by the strings of lights, City Dusk, everything on, Ray Quality High, 2560 x 1440, no anti-aliasing, still camera, card at 1860 to 1980 MHz; a sweep in one run,
 medians, 4 or 5 pairs; built BEFORE the last two switches (4000000000, 8000000000), and 40000 off throughout):
@@ -192,8 +193,8 @@ medians, 4 or 5 pairs; built BEFORE the last two switches (4000000000, 800000000
 | without tiles at rest (20000000) | +2.3 +- 0.3 |
 | without ending by chance (40000000) | +1.4 +- 0.3 |
 | without the shared surface search (400000000) | +0.3 +- 0.3: next to nothing |
-| WITH passes without a wait (40000) | **+0.9 +- 0.6: it may cost time**; it is on by default, look again |
-| WITH rough reflections at a quarter (2000000000) | -0.3 +- 0.5: not worth its softer picture here |
+| WITH passes without a wait (40000) | **+0.9 +- 0.6: it may cost time** (off since 2026-12-31, below) |
+| WITH rough reflections at a quarter (2000000000) | -0.3 +- 0.5 here; more in San Vanelona, below |
 | trial of 4000000000 (`agree`) | -1.8 +- 0.3 |
 | one sun and one lamp ray everywhere | -2.1 +- 0.1 |
 | no lamp rays at all / no sun rays at all | -3.2 +- 0.03 / -1.2 +- 0.2: the most the lamps and the sun can still give |
