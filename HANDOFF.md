@@ -74,8 +74,9 @@ THE REPLAY EDITOR'S SKATER ROW: THE REPLAY'S SKATER OR YOUR OWN (2026-12-31, bra
   swaps the drawn skater in place; Quick Export, Render Video and Export to Blender follow it; the pick lasts for the game run; leaving the editor puts this
   game's skater back. A replay whose skater cannot be shown says why. Player text docs/DEMOS.md, design and numbers research/REPLAY_EDITOR.md section 7.
 - No bind correction: every skater's body is bound to the same skeleton (108 pros measured, a few fingers and toes up to 8 mm off), and faces are recorded as the Head's.
-- PUSHED TO MAIN BEFORE ANY BUILD, at the user's word, while they played: neither this nor the stretched hands fix has been compiled, tested or run. The build, all
-  tests and the hidden runs wait in the shared queue (job `replay-skater`). A playtest or release from main waits for that result.
+- Checked (839055b0; only the launcher changed on main since): the full build and ctest 296 of 296, foreign_pro_skaters among them (64 Skate 1 / 2 pros).
+- NOT checked: nobody has looked at it in the game yet. The hidden runs (both skaters at one moment, the row in both editors, five videos) wait in the shared
+  queue: job `replay-skater`, script and results in the branch's worktree under build/skater.
 
 NO MORE STUTTER WHEN ANOTHER PLAYER'S SKATER COMES IN (2026-12-30, on CE main f61944e0, from the Skate 2 Rust port's side)
 - Before: about a second after "<name> has joined pre-game lobby" the joiner's skater was put into the scene in one frame, 86 to 181 ms in a player's log,
