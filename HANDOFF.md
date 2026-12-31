@@ -22,6 +22,16 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+DROP DEMOS ON THE LAUNCHER (2026-12-31, branch `claude/launcher-drag-demos-bc5d15` on CE main 33f8ca94, side session of the CE main session;
+  user: "add drag in demos into the launcher")
+- `.s3demo` files dropped anywhere on the launcher's window are copied into the game's demos folder and picked on the Reel page (`reel.add`, `ReelPage.add`,
+  `MainWindow.dropEvent`); saved replays (`.s3replay`) too. A taken name gets a number, one that is there already (same contents, any name, PBs too) is only
+  picked, and a file that is no demo or has no end line is refused. The copy gets today's date, so it is on top here and in the game's My Replays.
+- The game needs no change: `reel_list` (replay/studio/src/reel.cpp) reads the folder each time My Replays opens, by extension and header, newest date first.
+- `demo_header`: a damaged "profile" line can no longer hang the launcher or give a raw Python message.
+- Checked: test_reel, test_mods_ui, test_custom_maps (57 pass, two of them new); pictures of the launcher from a scratch folder. The whole launcher suite is queued (the game was open).
+- NOT checked: a real drag from Explorer by hand; a dropped demo opened in the running game; the packed launcher.exe (not built). Not pushed: waits for the user's OK.
+
 NO MORE STUTTER WHEN ANOTHER PLAYER'S SKATER COMES IN (2026-12-30, on CE main f61944e0, from the Skate 2 Rust port's side)
 - Before: about a second after "<name> has joined pre-game lobby" the joiner's skater was put into the scene in one frame, 86 to 181 ms in a player's log,
   again for each item of his that came later. Now a worker makes it ready while the game goes on and the frames copy its textures; the swap costs the game
