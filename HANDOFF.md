@@ -31,6 +31,15 @@ NO CUBE MAP UNDER RAY TRACED REFLECTIONS (2026-12-31, branch `claude/rt-cube-map
 - Still a cube map, by reading the code: a shiny surface behind a pane of glass, dropped objects and characters, the sea, what is over 400 m away.
 - For `claude/rt-speed-3`: `ray_mirror.frag` writes no -1 any more and `s3_ray_mirror.a` is 0 or 1; its `lone` and `beside` lines meet these. An old `ray_mirror.spv` in a sweep shows black.
 
+SKATE 1'S LONG SLEEVES (2026-12-29, branch `claude/s1-shirt-collars-d63a3c`, a side session of "Core: S3CE"; user, with a picture: "fix these arms look ass
+  whats with the big bulge"; later a picture of Eric's shirt). research/CREATE_A_SKATER.md "Skate 1's long sleeves bulged at the forearm".
+- All 21 long-sleeve tops of Skate 1, the shop's 11 and its pros' 10, on a man and a woman: the sleeve is taken in to Skate 3's thinner forearm (`take_in_sleeves`) and bends as
+  Skate 3's long tee; on a pro's top only the sleeves change (`sleeves_as`). Every other Skate 1 top is the same to the byte. Eric's and Freeway's wide open cuffs are Skate 1's own.
+- Checked without the game: ctest `collar_fit` (three new numbers, all 21 fail with the old code), drawn in the game's own stances, skin through the cuffs, a review by a second reader (shop tops only).
+- NOT checked yet: the full build, the running game, `waist_fit`, the full test run. They wait in the shared queue for a free PC.
+- Open: the pros' tops keep a ledge round the waist on a heavy skater (it was there before). Eric's T-shirt through his shirt, and wearing it open: its own chat (`claude/eric-shirt-open-e8b406`).
+- State: committed on the branch, NOT pushed; the user said "push everything u havnt already", the hub pushes it once it has been seen in the game.
+
 DROP DEMOS ON THE LAUNCHER (2026-12-31, branch `claude/launcher-drag-demos-bc5d15` on CE main 33f8ca94, side session of the CE main session;
   user: "add drag in demos into the launcher")
 - `.s3demo` files dropped anywhere on the launcher's window are copied into the game's demos folder and picked on the Reel page (`reel.add`, `ReelPage.add`,
@@ -246,6 +255,20 @@ RAY TRACING IN THE GRAPHICS OVERHAUL (2026-12-29, on main; branch `claude/ray-tr
 - NOT checked: AMD and Intel cards, Skate 1 maps, custom maps, HDR, Party Play, videos rendered with rays, the Vulkan 1.2 mode by hand; the picture and speed with every ray off against
   the build before, side by side.
 - Next, on the branch, not built yet: the presets after a second round of judging, softer sun shadows under a closed cloudy sky, docs/MODDING.md.
+
+REPLAY EDITOR: REWINDING NO LONGER STACKS THE TRICK NAME (2026-12-24, branch `claude/cool-babbage-39c7cc` from main 4ff49a74, worktree
+  cool-babbage-39c7cc, side session; seen in Quick Export test runs as "Kickflip" three times). research/DEMO_FILES.md "The HUD a demo keeps".
+- Cause: scrubbing reset the port's trick-name state but not the trick display movie, which keeps its own list of the line's names, so
+  every scrubbed frame added the same name again. Rewinding between two trick notes also let the movie age forward (names faded early).
+- Fix: a jump or any step back restarts the movie (`TrickDisplayScreen::reset`) and feeds the sequence on screen again with its clock
+  (`demo_hud.hpp` `TrickPlayer::jump`, `apply`; main.cpp, also the TAS viewed tick). Leaving the editor resets the display too.
+- Checked: Release build of all targets; ctest 276/276 (without world_query_candidate) with new `demo_hud_tests`; hidden University runs:
+  before "Kickflip" x3, after one; play and rewind in one run within 1-2 movie frames at the same tick; a rewind frame's restart costs
+  4 ms mean, 6 ms worst (134 frames). Screenshots: build/hud-shots/ in this worktree (not tracked).
+- NOT checked: what the retail console does (the HUD row is our addition; the reference is the editor's own playback), a real pad,
+  the TAS viewed tick in game (unit test only), leaving the editor in game, Skate 1 / Skate 2 HUD styles. Fast forward still fades
+  later in ticks than playback (the movie runs on real time). Seen, not changed: the editor's "LS Hide" prompt sits on the score.
+- Put on main 33f8ca94 on 2026-12-30 (user: "push everything u havnt already"): Skate 1's movie keeps its own way to jump (7b7b6d36), the others start over.
 
 CLOTHES ARE DRAWN FROM BOTH SIDES (2026-12-29, branches `clothes-both-sides` ("it looks good merge it") and `clothes-own-inside` (the linings
   below; "Merge it"), both merged into CE main, worktree `.CLAUDE WORKSPACES\skate3-ce-clothes`, session "performance bugs"; user: "make clothing not do backface culling ples")
@@ -1144,7 +1167,7 @@ SKATE 1 SHIRTS: TORN COLLARS AND BULGES AT THE WAIST (2026-12-25, branch `claude
   the shirt bent with that; on a heavy or thin skater it swelled in ledges. (The picture's "blue": the light blue shirt's own colour in shadow.)
 - Fix: `fit_garment_collar` (layers move together from the chest up) and `tuck_neck_flap` (the neck's skin behind the cloth), Skate 2's tops too; Skate 1's are
   fitted over what is there (neck, arms, all of Skate 3's trousers) and swell and bend as Skate 3's long-sleeve tee (`CasLiveSkater::skate1_top_body`).
-- Skaters saved in Skate 1 / Skate 2 clothes are built once again ("shirts 1" in the stamp, its own number: the waists' branch raises the other).
+- Skaters saved in Skate 1 / Skate 2 clothes are built once again (the "shirts" number in the stamp, its own number: the waists' branch raises the other).
 - Checked: Release, all targets, no compiler warnings; ctest 280 / 281 on the merged code: online_places_retail
   passes without SKATE1_DATA (it fails with the Skate 1 disc set on any branch). New: collar_fit (all 20 Skate 1 tops pass, all 20 failed
   before), two checks in foreign_cosmetics. All 15 Skate 1 shirts and jackets photographed before / after, three fresh checkers on them (their
