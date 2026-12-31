@@ -110,7 +110,7 @@ User, 2026-12-29, in a San Vanelona tunnel at night with Path Tracing: "yo this 
 - **Bounces aim at the lights** (`near_light`): each surface a path meets picks one of the lamps and glowing things round it by its share and sends one ray there. Before, a glowing thing
   counted only when a path met it by chance, which made most of the blotches, and lamps shone through walls.
 - **Small glowing things are lamps**: under 1 m2 their light is up to 3 x what their picture shows (HOST; a screen cannot show how bright a tube is).
-- **Closed places**: the skater and props take the share of the sky's light the paths find round them (`s3_ray_share`, 0.1 .. 1); before, the skater stood pale in a black tunnel.
+- **Closed places**: the skater and props take the share of the sky's light the paths find round them (`s3_ray_share`, 0.1 .. 1); before, the skater stood pale in a black tunnel. And its colour (2026-12-31): the more closed the place, the more they take the colour of the light there instead of the sky's; a white shirt stood grey-blue in San Vanelona's tunnel of red lamps.
 - **Ray Quality** (row under Path Tracing, the replay's Graphics tab, `ray_quality`, Medium at the start; `ray_qualities`):
 
   | | sun / lamp rays | occlusion rays | paths x bounces | glowing things | smoothing steps |

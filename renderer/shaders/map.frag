@@ -425,10 +425,16 @@ void s3_ray_bounce_round(float near) {
     s3_ray_bounce = sum.a > 0.0 ? vec4(sum.rgb / sum.a, 1.0) : vec4(0.0);
 }
 // How much of the open sky's light comes to a thing that is not the world's (the skater, props), 0.18..1: only a closed place darkens it (its own
-// program has the sun and its shadows).
-float s3_ray_share(float sky_light) {
-    if (!s3_rays || s3_ray_bounce.a <= 0.0) return 1.0;
-    return clamp(2.4 * dot(s3_ray_bounce.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(sky_light, 1e-4), 0.18, 1.0);
+// program has the sun and its shadows). And in what colour: the more closed the place, the more that of the light there is, not the sky's (a white shirt
+// stood grey-blue in a tunnel of red lamps).
+vec3 s3_ray_share(vec3 sky) {
+    const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+    const float sky_light = dot(sky, luma), found = dot(s3_ray_bounce.rgb, luma);
+    if (!s3_rays || s3_ray_bounce.a <= 0.0) return vec3(1.0);
+    const float share = clamp(2.4 * found / max(sky_light, 1e-4), 0.18, 1.0);
+    if (found <= 1e-6 || sky_light <= 1e-6) return vec3(share);
+    const vec3 colour = min((s3_ray_bounce.rgb / found) / max(sky / sky_light, vec3(0.05)), vec3(6.0)); // (over the sky's own, which the caller has in it)
+    return share * mix(vec3(1.0), colour, 0.9 * (1.0 - smoothstep(0.45, 1.0, share)));
 }
 const uint VIEW_LIT = 0u, VIEW_ALBEDO = 1u, VIEW_LIGHTMAP = 2u, VIEW_MATERIAL = 3u, VIEW_DECAL = 4u,
            VIEW_DISTANCE = 5u, // ==== baked reflections ==== the bake's own view (render/reflection_probes.hpp)
@@ -3668,7 +3674,7 @@ void main() {
         matte_grip = smoothstep(0.30, 0.65, facing) * (1.0 - smoothstep(0.10, 0.25, pigment));
     }
     bool host_lamp_done = false; // the Street Lamps' light went in with the sky tint
-    float ray_share = 1.0; // ==== ray tracing ==== (in host_dynamic_light's units: its sky light on level ground)
+    vec3 ray_share = vec3(1.0); // ==== ray tracing ==== (in host_dynamic_light's units: its sky light on level ground)
     if (s3_rays && !world_receiver && !host_emissive_material && s3_lit_view) {
 #ifdef SKATE3_NATIVE_CHARACTER
         if (!(s3_on(OFF_WEATHER) && s3_on(OFF_WEATHER_SNOW))) s3_ray_bounce_round(0.5); // (nobody is in the pre-pass while snow lies)
@@ -3678,7 +3684,7 @@ void main() {
         vec3 open = vec3(0.16), none = vec3(0.0);
         if (s3_frame.host_sky.x != 0.0 && s3_frame.host_sky.w > 0.0) open = host_sky_irradiance(vec3(0.0, 1.0, 0.0)) / s3_frame.host_sky_sh[0].w * s3_frame.host_sky_sun.w * (0.16 / (3.14159265 * 0.35));
         host_weather_overcast(none, open);
-        ray_share = s3_ray_share(dot(open, vec3(0.2126, 0.7152, 0.0722)));
+        ray_share = s3_ray_share(open);
     }
     if (s3_on(OFF_SKY) && s3_frame.host_sky.x != 0.0 && s3_lit_view) { // HOST mod: the custom HDRI sky (render/host_sky.hpp)
         if (sky_pixel) {
@@ -3716,7 +3722,7 @@ void main() {
         }
     }
     // Street Lamps where the sky tint above did not run (no custom sky, or Sky Lighting off), outside Dynamic Lighting
-    if ((host_lamps_lit > 0.0 || host_neon_on || host_glow_on || ray_share < 1.0) && !host_lamp_done) {
+    if ((host_lamps_lit > 0.0 || host_neon_on || host_glow_on || ray_share != vec3(1.0)) && !host_lamp_done) {
         if (world_receiver) colour *= sqrt(1.0 + host_lamp_share);
         else colour = tone_out(host_tone_in(colour) * (ray_share + host_lamp_share));
     }
