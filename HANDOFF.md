@@ -44,6 +44,7 @@ RAY TRACING, THIRD ROUND OF SPEED-UPS (2026-12-31, branch `claude/ray-tracing-7e
 - On since the rides showed no added flicker (82c077c8): rough reflections by one ray for 2 x 2 pixels. Off again: the passes with no wait between them (they cost time). The wet ground by the last frame's picture stays off
   (it saves nothing, two blind readers split on its look).
 - 82c077c8 also: the skater takes the colour of a closed place's light (a red tunnel), dust and the cigarette's smoke take a custom sky's light (they stayed at full daylight at night), a video set to "as in the game" sends all its rays.
+- 82c077c8 built and tested whole (2026-12-31 20:01): ctest 298 of 298, Eric's shirt (df5a9f75) with it. Seen in San Vanelona's red tunnel at night: the shirt takes the red, the smoke by the face stays dim (at most 101 of 255, 239 before).
 - Two readers went through it before the merge; what they found is in. Reports: the hub's notes folder, `rt-deep-dive\hunt-2026-12-31`.
 - With it: Skate 1's long sleeves and the replay trick name fix (459e1d90, built and tested on 5a86d4cb: 296 of 296; their pictures are still to come). Their own entries are below.
 
