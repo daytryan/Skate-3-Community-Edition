@@ -1135,7 +1135,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
         perf_mirror_seen = 0x1000000000, // the last frame's picture where it saw what the ray found; the wet ground's march left out there (another picture: off)
         perf_ray_same = 0x4000000000, // a pixel's second sun and lamp ray only where the 2 x 2 round it did not all find the same with their first (ray_light.frag; a rendered video sends all)
         perf_ray_few = 0x8000000000, // High: one path and one glowing thing a pixel where the frames before have plenty, as Medium has it (it keeps its third bounce)
-        perf_mirror_quarter = 0x2000000000 // a rough surface sends one ray for 2 x 2 pixels (San Vanelona, where two thirds of a picture and more are rough; a rendered video at Ultra sends all)
+        perf_mirror_quarter = 0x2000000000 // a rough surface sends one ray for 2 x 2 pixels (San Vanelona, where two thirds of a picture and more are rough; Ultra and a rendered video send all)
     };
     static std::string perf_env(const char* name) {
         char* v = nullptr;
@@ -3102,7 +3102,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
                 ray_structures = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR, &ray_query, VK_TRUE};
                 v12.bufferDeviceAddress = VK_TRUE;
                 enabled.pNext = &ray_structures;
-                if (std::any_of(have.begin(), have.end(), [](const VkExtensionProperties& e) { return std::strcmp(e.extensionName, VK_EXT_CONDITIONAL_RENDERING_EXTENSION_NAME) == 0; })) {
+                if ((perf_bits & perf_water_unseen) && std::any_of(have.begin(), have.end(), [](const VkExtensionProperties& e) { return std::strcmp(e.extensionName, VK_EXT_CONDITIONAL_RENDERING_EXTENSION_NAME) == 0; })) {
                     VkPhysicalDeviceFeatures2 can{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &conditional};
                     vkGetPhysicalDeviceFeatures2(physical, &can);
                     if (conditional.conditionalRendering) {
@@ -9616,7 +9616,7 @@ struct VulkanRenderer::Impl : VulkanCompat { // ==== vulkan 1.2 ==== (its functi
             // (one draw that takes the card two seconds is a lost device to Windows: Ultra stops at 4K, a 4K video with supersampling gets High)
             if (std::uint64_t{render_size.width} * render_size.height > 9'000'000u) ray_quality = std::min(ray_quality, 2);
             rays_wanted = wanted; // (the lamps' flag goes again where none is lit: write_shadow_uniform)
-            if (wanted & 16u) rays_wanted |= (perf & perf_mirror_share ? 1024u : 0u) | (perf & perf_mirror_wet ? 2048u : 0u) | (perf & perf_mirror_seen ? 4096u : 0u) | ((perf & perf_mirror_quarter) && ray_quality < 3 ? 8192u : 0u);
+            if (wanted & 16u) rays_wanted |= (perf & perf_mirror_share ? 1024u : 0u) | (perf & perf_mirror_wet ? 2048u : 0u) | (perf & perf_mirror_seen ? 4096u : 0u) | ((perf & perf_mirror_quarter) && ray_quality < 3 && host_video_rays().load(std::memory_order_relaxed) < 0 ? 8192u : 0u);
         } catch (const std::exception& e) { // no room on the card, or a driver that refuses: the picture goes on without them
             std::cout << "RAY_TRACING off: " << e.what() << '\n' << std::flush;
             ray_failed = true;
