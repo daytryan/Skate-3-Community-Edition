@@ -18558,30 +18558,32 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
         std::optional<EditorSkaters> editor_skaters;std::filesystem::path editor_shown_skater; // the one drawn in place of this game's ("": none)
         // ==== saved replays ==== a skater's model in place of the drawn one, as the picker swaps (DebugViewer::replace_character: the scene
         // keeps its live data only with the online slots or Party Play); false when it could not
-        const auto swap_drawn_skater=[&](const std::filesystem::path& model)->bool{
+        const auto swap_drawn_skater=[&](const std::filesystem::path& model,const std::optional<std::filesystem::path>& board=std::nullopt)->bool{ // `board`: his own board's shape too
             try{const auto maps=skater_material_maps(model,shared_material_maps,shared_native_maps);
-                auto loaded=viewer.load_character_swap(model,std::nullopt,maps.first,maps.second);
+                auto loaded=viewer.load_character_swap(model,board,maps.first,maps.second);
                 if(auto& skin=loaded.character.skin;skin&&skin->joint_parents.size()==skin->joint_names.size()){
                     const auto& pres=presentation_skeleton(anim_assets);
                     skin->joint_parents=helpers::presentation_skin_parents(skin->joint_names,skin->joint_parents,pres.names,pres.parents,nullptr);}
-                if(viewer.replace_character(std::move(loaded.character),std::move(loaded.maps)))return true;
+                if(viewer.replace_character(std::move(loaded.character),std::move(loaded.maps),std::move(loaded.board)))return true;
                 std::cout<<"DEMO_EDITOR skater not swapped: "<<viewer.replace_refusal()<<'\n';
             }catch(const std::exception& e){std::cout<<"DEMO_EDITOR skater not swapped: "<<e.what()<<'\n';}
             return false;};
         if(demo_render&&!g_render_skater.empty()) // ==== replay skater ==== the demo's skater rides (his stats), the player's own is drawn
-            std::cout<<"DEMO render: the player's own skater "<<g_render_skater.string()<<(swap_drawn_skater(g_render_skater)?"":" could not be shown: the demo's")<<'\n';
+            std::cout<<"DEMO render: the player's own skater "<<g_render_skater.string()<<(swap_drawn_skater(g_render_skater,character_board(g_render_skater,stock_board_model))?"":" could not be shown: the demo's")<<'\n';
         const auto profile_beside=[](std::filesystem::path model){model.replace_extension(".profile.txt");skate3::io::ifstream in(model);std::ostringstream s;s<<in.rdbuf();return s.str();}; // the look a skater was built from (a pro: none)
         const auto editor_joints_fit=[&](const std::vector<std::string>& recorded){ // the drawn skater's own joint table, or none known
             const auto live=viewer.character_joint_names();
             return recorded.empty()||(recorded.size()<=live.size()&&std::equal(recorded.begin(),recorded.end(),live.begin()));};
         const auto editor_drawn_skater=[&]{return editor_shown_skater.empty()?character_model:editor_shown_skater;};
+        const auto editor_board=[&](const std::filesystem::path& model){ // in a re-run demo's game the board in the scene is the demo's: the player's comes with him
+            return editor_skaters->mine==character_model?std::nullopt:std::optional(character_board(model,stock_board_model));};
         const auto show_editor_skater=[&]{ // the skater the row says drawn, and the recorded joints mapped onto him
             if(!editor_skaters||!menu)return;
             auto& two=*editor_skaters;
             for(;;){
                 const auto want=g_replay_own_skater||two.theirs.empty()?two.mine:two.theirs;
                 if(want==editor_drawn_skater())break;
-                if(swap_drawn_skater(want)){editor_shown_skater=want==character_model?std::filesystem::path():want;std::cout<<"DEMO_EDITOR showing the skater "<<want.string()<<'\n';break;}
+                if(swap_drawn_skater(want,editor_board(want))){editor_shown_skater=want==character_model?std::filesystem::path():want;std::cout<<"DEMO_EDITOR showing the skater "<<want.string()<<'\n';break;}
                 if(want==two.mine){editor_messages.push_back("Your own skater could not be shown");break;}
                 two.theirs.clear();two.problem=std::string("The replay's skater cannot be shown")+(online_settings.enabled?"":" while online play is off");} // (live_actor_looks keeps what a swap needs)
             const auto& recorded=two.joints;const auto live=viewer.character_joint_names();const bool same=editor_joints_fit(recorded);
@@ -24345,7 +24347,7 @@ int run_viewer(int argc,char** argv,FreePlaySession& session,std::optional<MapTr
                 menu->replay_editor().joint_names.clear();}
             if(menu&&park_session::shown_instead&&!menu->replay_active()&&!menu->render_settings_open())dropper_live::show_demo_layer(viewer,options.map.stem().string(),nullptr); // ==== city layer ==== this map as it is
             if(menu&&editor_skaters&&!menu->replay_active()&&!menu->render_settings_open()){ // ==== replay skater ==== this game's skater again
-                if(!editor_shown_skater.empty()&&swap_drawn_skater(character_model))std::cout<<"DEMO_EDITOR this game's skater again\n";
+                if(!editor_shown_skater.empty()&&swap_drawn_skater(character_model,editor_board(character_model)))std::cout<<"DEMO_EDITOR this game's skater again\n";
                 editor_shown_skater.clear();editor_skaters.reset();}
             if(menu&&!demo_verify&&!demo_render){ // test hooks (hidden runs; once a process): SKATE3_TEST_LOAD_DEMO=N picks the Nth demo of Load Demo as soon as
                 // an editor is open; with a demo in the editor (some frames after): SKATE3_TEST_VALIDATE=1 checks it, SKATE3_TEST_DEMO_RENDER="WxH,FPS,FROM,TO"

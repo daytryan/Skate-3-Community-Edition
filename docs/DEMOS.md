@@ -155,8 +155,8 @@ Render Video has its own choice (Show, below).
 A demo or saved replay of another skater also has **Skater: Replay / Mine**: the skater it was recorded with, or your own as you
 have him on now, doing the same moves. It changes at once and the replay stays where it is. In the Advanced Editor it is at the top
 of the **Look** tab. Quick Export, Render Video and Export to Blender use the skater you picked, and the next demo you open in the
-same game starts with him too. Your own skater is back when you leave the editor, and nothing in the file changes. The board is
-yours in the editor either way; Render Video draws the board of the demo's game.
+same game starts with him too. Each skater brings the deck, trucks and wheels he has on. Your own skater is back when you leave the
+editor, and nothing in the file changes.
 - No row: the replay was recorded with the skater you have on.
 - "Mine (Replay's not available)": the replay's skater cannot be shown, so yours is. Left or right says why: the demo was recorded
   with a pro and does not say which, online play is off in your settings, or a Party Play game is running.

@@ -390,7 +390,8 @@ All HOST (the retail rules are kept where these do not reach); branch `replay-ed
     recording holds those as the Head's own matrix, so a bind correction would bend the face. Feet and hands are where they were recorded.
     ctest `foreign_pro_skaters` checks it for the Skate 1 and 2 pros.
   - A demo recorded with a Skate 1 or 2 pro has no ShoulderHlp / UpLegHlp joints: on another skater they ride on their parent.
-  - The board is this scene's own (the swap passes none), whichever skater is drawn.
+  - The board: the shape stays the scene's own, with the deck, trucks and wheels of the skater drawn (his Retail_SkateBoard / Truck / Wheel maps go
+    on it with the swap, since 2026-12-19). Where the scene is the demo's (a re-run, a render) the player's own shape comes with him.
   - Render Video, and Export to Blender with it, pass `--render-skater <model>` when Mine shows: the copy still runs the demo with its own skater
     (his stats), and only the drawn model is swapped. A Party Play demo's copy swaps in each turn's pro over it.
   - A demo that is re-run has the row as well: Mine is the skater of the game it was loaded from, or, for a file dropped on the exe, the
