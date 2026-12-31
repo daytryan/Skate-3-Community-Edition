@@ -163,7 +163,7 @@ ray tracing: god_rays.frag and lamp_rays.frag with their shadow maps, as before 
 ## 9. The rays made faster
 
 User, 2026-12-29 / 30: "i want the rtx running a lot better"; "can u make it go faster pls and then push the fix". Every way below has a switch (`PerfBit`; `SKATE3_PERF_OFF`, `SKATE3_PERF_ON` and a
-sweep's off= / on= take the hex value); `SKATE3_PERF_OFF=CFF87FD000` is all of them off.
+sweep's off= / on= take the hex value); `SKATE3_PERF_OFF=BEFF87FD000` is all of them off (before the third round, 2026-12-31: CFF87FD000).
 
 | Value | What |
 |---|---|
@@ -176,7 +176,11 @@ sweep's off= / on= take the hex value); `SKATE3_PERF_OFF=CFF87FD000` is all of t
 | 400000000, 800000000 | reflections: one surface search for 2 x 2 pixels; wet ground sends a ray only where it reflects |
 | 4000000000 | a second sun and lamp ray only where the 2 x 2 round the pixel did not agree on the first (`ask_again`) |
 | 8000000000 | High: one path and one glowing thing a pixel where the light has settled |
-| 1000000000, 2000000000 | OFF by default, they change the picture: wet ground by the last frame's picture; rough reflections at a quarter |
+| 2000000000 | rough reflections: one ray for 2 x 2 pixels, their mean over 8 x 8; a thing narrower than two pixels sends its own. Not at Ultra or in a rendered video |
+| 10000000000 | one planar picture for one waterline, with the rays off too: Industrial's sea, lifted to its waterline, was drawn twice |
+| 80000000000 | with rays: the water's planar pictures after the depth pre-pass, and none where it left no water in sight (VK_EXT_conditional_rendering; off for a whole run: not asked for) |
+| 20000000000 | with rays: the Christmas trees' depth first, then the front needle card alone |
+| 1000000000 | OFF by default, it changes the picture: wet ground by the last frame's picture |
 
 **Measured** (2026-12-30, University by the strings of lights, City Dusk, everything on, Ray Quality High, 2560 x 1440, no anti-aliasing, still camera, card at 1860 to 1980 MHz; a sweep in one run,
 medians, 4 or 5 pairs; built BEFORE the last two switches (4000000000, 8000000000), and 40000 off throughout):

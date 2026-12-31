@@ -33,17 +33,21 @@ uint glow_in_cell(int first, int k) { return (glow_cells[first + k / 2] >> (16 *
 // Light so far under the open sky's own that it cannot be seen beside it: no ray is spent on it (by day most of what the signs give; on a clear night next to nothing)
 float glow_unseen() { return 0.003 * 0.16 * (s3_frame.host_sky.x != 0.0 ? host_sky_level() : 1.0); }
 // What emitter i gives a surface at p that faces n, its colour aside
-float glow_from(uint i, vec3 p, vec3 n) {
-    const RayEmitter e = ray_emitters[i];
-    const vec3 to = e.at.xyz - p;
+// (`points`: glow_points(), once for a whole list)
+float glow_from(uint i, vec3 p, vec3 n, float points) {
+    const vec4 at = ray_emitters[i].at, facing = ray_emitters[i].facing;
+    const vec3 to = at.xyz - p;
     const float d2 = dot(to, to);
+    const float reach = 900.0 * facing.w; // (vk_renderer.cpp: as far as it gives 1 / 900)
     const vec3 l = to * inversesqrt(max(d2, 1e-6));
-    const float away = max(1.0 - length(e.facing.xyz) + dot(-l, e.facing.xyz), 0.0); // (its facing is as long as its light goes to the front: 0.95 a lit board's, 0.5 a neon's, 0 a point's)
-    const float reach = 900.0 * e.facing.w; // (vk_renderer.cpp: as far as it gives 1 / 900)
+    const float faces = (dot(n, l) + 0.15) / 1.15;
+    if (d2 >= reach || !(faces > 0.0)) return 0.0; // (neighbours agree on this: a whole group of pixels is done here)
+    const float away = max(1.0 - length(facing.xyz) + dot(-l, facing.xyz), 0.0); // (its facing is as long as its light goes to the front: 0.95 a lit board's, 0.5 a neon's, 0 a point's)
     const float edge = clamp(1.0 - (d2 * d2) / (reach * reach), 0.0, 1.0);
-    // (a point is fairy lights: by day they are next to nothing, as the location arrows are, map.frag host_neon_scale)
-    const float day = e.at.w > 0.0 ? 1.0 : mix(0.04, 1.0, s3_frame.host_sky.x != 0.0 ? 1.0 - smoothstep(0.25, 0.5, host_sky_level()) : 0.0);
-    return e.facing.w * day * away * edge * edge * max((dot(n, l) + 0.15) / 1.15, 0.0) / (d2 + 0.32 * e.at.w + 0.02);
+    return facing.w * (at.w > 0.0 ? 1.0 : points) * away * edge * edge * faces / (d2 + 0.32 * at.w + 0.02);
+}
+float glow_points() { // how much of its light a point gives now (they are fairy lights: by day next to nothing, as the location arrows, map.frag host_neon_scale)
+    return mix(0.04, 1.0, s3_frame.host_sky.x != 0.0 ? 1.0 - smoothstep(0.25, 0.5, host_sky_level()) : 0.0);
 }
 vec3 glow_colour(uint i) { // what its part of its picture looks like from afar
     const RayEmitter e = ray_emitters[i];

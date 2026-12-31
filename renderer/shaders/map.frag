@@ -368,7 +368,10 @@ void s3_read_rays() {
         const ivec2 px = ivec2(gl_FragCoord.xy);
         const bool quarter = (s3_frame.host_rays.x & 8192u) != 0u; // (ray_mirror.frag: a rough surface's rays are every other pixel's, across and down)
         vec4 own = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(px, ivec2(0), last), 0);
-        if (own.a == 0.0 && quarter) own = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(px & ~1, ivec2(0), last), 0);
+        if (own.a == 0.0 && quarter && materials[3u * material].z != 2u) { // (a rough surface's alone: glass and what is wet send a ray for every pixel)
+            const vec4 beside = texelFetch(sampler2D(host_ray_mirror, samplers[0]), clamp(px & ~1, ivec2(0), last), 0);
+            if (beside.a < 0.0) own = beside;
+        }
         const bool mine = own.a != 0.0 && abs(abs(own.a) - here) <= slack;
         // (most of a picture reflects nothing: one look, not nine. The edge of a pane, or of a rough surface with one ray in four pixels, may have no ray of its own)
         if (mine || quarter || ((s3_frame.host_rays.x & 1024u) != 0u && materials[3u * material].z == 2u)) {
@@ -386,6 +389,7 @@ void s3_read_rays() {
                 sum += vec4(mirror.rgb, 1.0) * w;
             }
             if (sum.a > 0.0) s3_ray_mirror = vec4(sum.rgb / sum.a, 1.0);
+            else if (sparse && mine) s3_ray_mirror = vec4(own.rgb, 1.0); // (a thing narrower than two pixels, which no quarter's ray fell on: ray_mirror.frag `lone`)
         }
     }
 #endif
