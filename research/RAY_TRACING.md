@@ -217,4 +217,7 @@ another place; soft surfaces took it by share. Now a ray that meets nothing show
   for they stand where the camera sees the lamps.
 - **How often** (`sky_cube_faces`): a face a frame; all six before the first use, in a captured or rendered picture, and while lightning lights the sky.
 - **Under the horizon** (past the map's edge, over the sea, which is in no ray's scene) the horizon's colour, as the sea's own shader does; the dome is dark there.
+- **No fixed cube map anywhere** (user, 2026-12-31: "auto turn off the cubemap reflections"): what no ray answers for (characters, dropped objects, a shiny surface behind glass) shows the live cube while traced
+  reflections are on, whichever source is picked (`live` where the frame's cube face is picked). The water stays the picked source's (`host_reflect.w`). Enhancements > Reflections reads Ray Traced then, grey; the
+  picked source is kept. For Live nothing changes; with Baked or Game Cube Maps the live cube's face is the price, 0.3 to 0.6 ms a frame.
 - `ray_mirror.frag` marks nothing any more: a pixel with a distance has its whole reflection. An old `ray_mirror.spv` in a sweep folder still writes -1 and shows black.
