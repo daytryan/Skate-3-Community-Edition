@@ -245,6 +245,11 @@ For a demo or saved replay:
 - **Rename...**: by the game's Rename Demo rule (no `\ / : * ? " < > |`, no CON / NUL ..., not a name another one has);
 - **Delete...**: after asking, to the Recycle Bin.
 
+**To add a demo somebody sent you** (since 2026-12-31), drag its `.s3demo` file from Explorer (or several at once) onto the launcher's window,
+whatever page is open. It is copied into the `demos` folder (your file stays where it was) and the Reel page opens with it picked, at the top of
+the list; the game lists it the next time you open My Replays. Nothing is replaced: another demo of that name gets a number, and one you have
+already is only picked. A file that is no demo, or a download cut short, is refused. Saved replays (`.s3replay`) go the same way.
+
 For a video: **Play** (or a double click) plays it right there in the launcher, with **Pause** (Space), a bar to jump along, its volume,
 **Open in Player** (your PC's own video player) and **Back** (Esc); **Export Copy...** (a copy of it anywhere), **Rename...** and **Delete...** as above.
 

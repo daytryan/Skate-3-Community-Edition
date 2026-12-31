@@ -31,6 +31,19 @@ SKATE 1'S LONG SLEEVES (2026-12-29, branch `claude/s1-shirt-collars-d63a3c`, a s
 - Open: the pros' tops keep a ledge round the waist on a heavy skater (it was there before). Eric's T-shirt through his shirt, and wearing it open: its own chat (`claude/eric-shirt-open-e8b406`).
 - State: committed on the branch, NOT pushed; the user said "push everything u havnt already", the hub pushes it once it has been seen in the game.
 
+DROP DEMOS ON THE LAUNCHER (2026-12-31, branch `claude/launcher-drag-demos-bc5d15` on CE main 33f8ca94, side session of the CE main session;
+  user: "add drag in demos into the launcher")
+- `.s3demo` files dropped anywhere on the launcher's window are copied into the game's demos folder and picked on the Reel page (`reel.add`, `ReelPage.add`,
+  `MainWindow.dropEvent`); saved replays (`.s3replay`) too. A taken name gets a number, one that is there already (same contents, any name, PBs too) is only
+  picked, and a file that is no demo or has no end line is refused. The copy gets today's date, so it is on top here and in the game's My Replays.
+- The game needs no change: `reel_list` (replay/studio/src/reel.cpp) reads the folder each time My Replays opens, by extension and header, newest date first.
+- `demo_header`: a damaged "profile" line can no longer hang the launcher or give a raw Python message.
+- Checked: test_reel, test_mods_ui, test_custom_maps (57 pass, two of them new); pictures of the launcher from a scratch folder. The whole launcher suite on the merge with
+  b903d5d8: 420 of 420, with the test app at Windows' standard 3 lines a wheel notch.
+- TRAPS: test_wheel fails on a PC whose Windows wheel setting is not 3 lines (driifty's is 10; the same on main without this change): open, the test should set
+  it itself. QT_QPA_PLATFORM=offscreen has no Windows fonts, so four window-size tests fail in it: run the suite without it.
+- NOT checked: a real drag from Explorer by hand; a dropped demo opened in the running game; the packed launcher.exe (not built). On main by the user's word ("Yes, push it").
+
 RAY TRACING, SECOND PART: FASTER, LIGHT SHAFTS, SOFTER REFLECTIONS, PRESETS (2026-12-31, branch `claude/ray-tracing-7eb622`, holds `claude/rt-light-shafts-596c67` and
   `claude/rt-speed-and-rr-732d33`; side session of Core: S3CE; user: "push what we got and look for more places to optimise while keeping it looking good and no fuzz")
 - Faster: University by the lights, High, 2560 x 1440: 36.0 ms a frame with every new way off, 21.2 with them, before the last two (about 3.4 ms more, each tried alone). A switch each (`PerfBit`,
