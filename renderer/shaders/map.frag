@@ -388,6 +388,7 @@ void s3_read_rays() {
                 if (mirror.r >= 0.0) sum += vec4(mirror.rgb, 1.0) * w;
             }
             if (sum.a > 0.0) s3_ray_mirror = vec4(sum.rgb / sum.a, sum.a / all);
+            else if (sparse && all == 0.0 && mine && own.r >= 0.0) s3_ray_mirror = vec4(own.rgb, 1.0); // (a thing narrower than two pixels, which no quarter's ray fell on: ray_mirror.frag `lone`)
         }
     }
 #endif
