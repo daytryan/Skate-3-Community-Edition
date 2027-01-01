@@ -22,6 +22,16 @@ CURRENT STATE (2026-12-16; trimmed by the CE main session, user: "clean up the c
 - Releases: v.0.3.1 = playtest 280748 (GitHub release by the user, 2026-12-15); tag V.0.3.2 on 3a60ee2d. Tag V.0.3.4 on f27379b2. Playtest 671478 (2026-12-18). `shader-rewrite` merged 2026-12-17 (entry below); no held branch.
 
 ENTRIES, NEWEST FIRST
+RAY QUALITY'S LEVELS DIFFER IN SPEED, MAPS LOAD FASTER WITH RAYS ON (2027-01-01, branch `claude/ray-tracing-7eb622`; side session of Core: S3CE; user: "do a full proformance audit of the ray
+  tracing system and make the low mid high presets make an actuall dif in prof", then "do more"). research/RAY_TRACING.md 2, 6 and 9.
+- High / Medium / Low at 2560 x 1440, everything on, dusk, still camera: University 106 / 144 / 162 fps (before 93 / 93), San Vanelona 91 / 143 / 171 (76 / 79), Industrial 117 / 174 / 193 (98 / 101).
+  Low and Medium trace at half, a third or a quarter of the size and make the picture even again; High only lost work nobody sees. Ultra and rendered videos have none of it.
+- A map's structures and the ray programs are made behind the loading screen; the first frame stands still 0.12 s at University (0.63) and 0.3 in San Vanelona (1.5), and no more 3 s after an update.
+- Checked: full build, ctest 298 of 298, four maps loaded twice, the validation layer with synchronisation (no message), 42 still pictures and 40 rides against the old Medium (no more flicker; the builds before the last loading fix, the last 18 and 12 with these shaders), settled pictures over
+  time by day, two readers through the whole change (they found a crash in the first load; mended and tested).
+- NOT checked: any card but the RTX 3070, HDR, Party Play, a rendered video, snow, play by hand. Open: one ray pass slowed down half way in two of the comparison runs, never in a plain run (RAY_TRACING.md 6).
+- Left for later: San Vanelona's list of sign lights is made anew every 4 m (2 to 3 ms of the processor); three waits for the card when another player's skater joins with rays on.
+
 THE ERIC SHIRT: NO T-SHIRT THROUGH IT, AND WORN OPEN (2026-12-29, branch `claude/eric-shirt-open-e8b406`, a side session of "Core: S3CE"; user, with two pictures: "fix this and make it
   openable pls"). research/CREATE_A_SKATER.md "The undershirt came through".
 - Skate 3's undershirt goes behind the Skate 1 / Skate 2 top worn over it (`tuck_undershirt`, `trim_undershirt`): Eric, Alex Chalmers, Fabio, Seb, Jerry Hsu and Skate 2's ten open tops. Skate 1's

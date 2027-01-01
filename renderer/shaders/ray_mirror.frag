@@ -21,11 +21,27 @@ layout(push_constant) uniform Push {
     vec4 camera;
     vec4 size;  // xy the picture in pixels, w the frame's exposure (map.frag pc.extra.y x .z)
     uvec4 what; // x map.frag's host_rays.x; how this pass works (vk_renderer.cpp perf_mirror_*): 1024 a 2 x 2 looks for its surface once, 2048 wet ground only where it
-                // reflects, 4096 the last frame's picture where it saw what the ray found, 8192 a rough surface sends one ray for 2 x 2 pixels
+                // reflects, 8192 a rough surface sends one ray for 2 x 2 pixels
+                // y 2: at half the picture's size, 4: Low's mean of those, and what is clear. z 1: rough surfaces alone, 2: glass and wet ground alone (vk_renderer.cpp RayQuality::mirror)
 } pc;
+layout(set = 2, binding = 3) uniform sampler2D source; // RAY_LAST: the quarter-size picture of the rough surfaces' rays
+// ==== a quarter ==== A rough surface's 16 directions lie in a cone of 0.12: on a screen of 1440 lines 190 pixels to each side for what is as far behind the surface as the
+// camera before it. One ray for 4 x 4 pixels, then, and the mean of 4 x 4 of those; the picture they meet is read as wide as a ray's share of the cone, so it is no rougher. They
+// are drawn into the corner of the half-size picture, a ray in every pixel of a 2 x 2 (the rest of the picture is left at once): one in four of a 2 x 2 would hold the other three
+// up. What is clear (panes, wet ground) is found at half size as before, in the last pass beside the mean (RAY_LAST), with a 2 x 2's own rays where less than OWN_UNDER
+// of the 16 are of its surface: a thing of a few pixels, which had the fewest directions, has four more.
+layout(constant_id = 2) const uint WAY = 9u; // the what.y this program is drawn with, so that it holds no other's code (9: any)
+uint way() { return WAY == 9u ? pc.what.y : WAY; }
+#define RAY_LAST (way() == 4u)
+const float OWN_UNDER = 12.0;
+bool quartered() { return pc.what.z == 0u; } // (Low: all of them in these two passes)
+ivec2 half_place(ivec2 px) { return min(2 * px + ivec2((px.x ^ px.y) & 1, px.x & 1), ivec2(pc.size.xy) - 1); } // (another corner of its 2 x 2 for each neighbour: a post one pixel wide is met on every other line)
+ivec2 quarter_place(ivec2 px) { return min(4 * px + 3, ivec2(pc.size.xy) - 1); } // (the mean of px - 2 .. px + 1 lies in the middle of px then)
 // rgb the reflection (display values, as the cubes'), a the distance of the surface that shows it, 0 none. Negative: a rough surface, whose reflection is the
-// mean of 4 x 4 pixels (8 x 8 with 8192; map.frag s3_read_rays)
+// mean of 4 x 4 pixels of this pass (8 x 8 with 8192, map.frag s3_read_rays; at half size ray_blur.frag's, what.y 4)
 layout(location = 0) out vec4 result;
+
+const float RAY_SOFT = 0.03; // how wide a rough surface's ray reads the picture it meets, a metre a metre (0.002, a pixel's: as sharp as before, each of the 16 a speck of it)
 
 vec3 tone(vec3 x) { // map.frag tone_out
     const vec3 t = clamp(1.0 - x, 0.0, 1.0);
@@ -54,22 +70,7 @@ vec3 veiled(vec3 shown, vec3 direction, float distance) {
     return mix(mix(fog, s3_frame.host_weather_fog.rgb, s3_frame.host_weather_fog.w), shown, clear);
 }
 
-// ==== weather ==== the last frame's picture and depth, kept while the ground is wet (vk_renderer.cpp record_weather_history; map.frag host_weather_ssr's)
-layout(set = 0, binding = 21) uniform texture2D host_prev_colour;
-layout(set = 0, binding = 22) uniform texture2D host_prev_depth;
 layout(set = 0, binding = 6) uniform sampler shadow_point_sampler; // map.frag's
-// What the last frame showed at p, a surface that faces n (display values), a how far to go by it: 0 where it did not see p, less at the picture's edge
-vec4 seen_before(vec3 p, vec3 n) {
-    if (s3_frame.host_weather_ground.z == 0.0 || dot(n, pc.camera.xyz - p) <= 0.0) return vec4(0.0); // (a thin wall's other side is another picture)
-    const vec4 c = s3_frame.host_prev_view_projection * vec4(p, 1.0);
-    if (c.w <= 0.1) return vec4(0.0);
-    const vec2 uv = c.xy / c.w * 0.5 + 0.5, edge = min(uv, 1.0 - uv);
-    if (min(edge.x, edge.y) <= 0.0) return vec4(0.0);
-    const ivec2 size = textureSize(sampler2D(host_prev_depth, samplers[1]), 0);
-    const float there = c.z / max(texelFetch(sampler2D(host_prev_depth, samplers[1]), ivec2(uv * vec2(size)), 0).r, 1e-7); // (clip z is the near plane: metres)
-    if (abs(there - c.w) > 0.02 * c.w + 0.05) return vec4(0.0);
-    return vec4(textureLod(sampler2D(host_prev_colour, samplers[1]), uv, 0.0).rgb, smoothstep(0.0, 0.07, min(edge.x, edge.y)));
-}
 
 float wx_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } // map.frag's three
 float wx_noise(vec2 p) {
@@ -87,7 +88,8 @@ bool reflects_wet(vec3 p, vec3 n) {
     if (n.y <= 0.7 || (wet <= 0.35 && amount <= 0.0)) return false; // (a film under 0.35 does not reflect)
     if (wet <= 0.35) { // After Rain: puddles alone, in the high places of their field (map.frag `stands`, `margin`)
         const float field = wx_fbm(p.xz * 0.16) + 0.25 * wx_noise(p.xz * 1.3);
-        if (n.y < 0.9 || field < 0.70 + 0.2 * pow(1.0 - amount, 1.5) - (0.05 + 0.05 * amount)) return false;
+        // (its margin's outer four tenths are damp and show nothing: they sent half of all these rays)
+        if (n.y < 0.9 || field < 0.75 + 0.2 * pow(1.0 - amount, 1.5) - 0.6 * (0.05 + 0.05 * amount)) return false;
     }
     const vec4 o = s3_frame.host_weather_occl; // under a roof it is dry: where nothing round p, as far as map.frag host_weather_open looks (3.25 cells), is open
     const vec2 uv = (p.xz - o.xy) * o.z;
@@ -130,79 +132,139 @@ bool looked(inout Under u, vec3 from, vec3 view, float farthest, uint mask) { //
     u.what = mask == RAY_GLASS ? 1u : materials[3u * vertices.w[v.z + 10u] + 2u].y != 0u ? 3u : 2u;
     return true;
 }
-Under under(vec3 view, float depth, float far, float slope) {
+bool wet_ground() { return s3_frame.host_weather_ground.y > 0.0 || s3_frame.host_weather_extra.w > 0.0; }
+Under under(vec3 view, float depth, float far, float slope, bool panes, bool solid) {
     Under u;
     u.what = depth > 1e-6 ? 0u : 4u, u.geometry = u.primitive = 0u, u.distance = 0.0, u.at = vec2(0.0), u.a = u.ab = u.ac = u.normal = vec3(0.0);
-    if (looked(u, pc.camera.xyz, view, far, RAY_GLASS) || depth <= 1e-6) return u;
-    // the pre-pass's own surface, by a ray that starts just before it
+    // a pane, then the pre-pass's own surface, by a ray that starts just before it. (One search in the program for both: each has its own code and registers in every pixel's.)
     const float back = 0.02 + 0.004 * far + min(slope, 0.5 * far); // (4x: the depth is the pixel's first sample's)
-    if (looked(u, pc.camera.xyz + view * (far - back), view, 2.0 * back, RAY_STILL)) u.distance += far - back;
+    const int last = depth > 1e-6 && solid ? 2 : 1;
+    for (int k = panes ? 0 : 1; k < last; ++k) {
+        const float from = k == 0 ? 0.0 : far - back;
+        if (looked(u, pc.camera.xyz + view * from, view, k == 0 ? far : 2.0 * back, k == 0 ? RAY_GLASS : RAY_STILL)) { u.distance += from; break; }
+    }
     return u;
 }
-// The normal map.frag lights wet ground by, the corners' (a curved bank's reflection breaks at every triangle by the triangle's own)
-vec3 smooth_normal(Under u) {
-    const RayGeometry g = ray_geometry[u.geometry];
-    RayWords indices = RayWords(g.indices), vertices = RayWords(g.vertices);
-    const vec3 weight = vec3(1.0 - u.at.x - u.at.y, u.at);
-    vec3 n = vec3(0.0);
-    for (uint k = 0u; k < 3u; ++k) {
-        const uint v = indices.w[3u * u.primitive + k] * 14u;
-        n += weight[k] * uintBitsToFloat(uvec3(vertices.w[v + 3u], vertices.w[v + 4u], vertices.w[v + 5u]));
+
+// What a ray finds, in the screen's own numbers
+vec3 reflected(vec3 from, vec3 mirrored, float farthest, uint mask, float spread) {
+    const RayHit there = ray_find(from, mirrored, farthest, mask, spread);
+    // (under the horizon, past the map's edge or over the sea, which no ray meets: the horizon's, as map.frag ocean_sky; the dome is dark there)
+    if (!there.found) return textureLod(ray_sky, vec3(mirrored.x, max(mirrored.y, 0.0175 * length(mirrored.xz)), mirrored.z), 0.0).rgb;
+    if (there.glow > 0.0) return veiled(tone(there.colour * there.glow * pc.size.w), mirrored, there.distance);
+    vec3 light = ray_lamp_light(there.place, there.normal);
+    const vec3 baked = s3_frame.host_light.x == 0.0 ? ray_baked(there) : vec3(-1.0);
+    if (baked.x >= 0.0) light += baked * ((ray_own_sky() ? host_sky_level() : 1.0) * mix(1.0, s3_frame.host_weather_light.z, s3_frame.host_weather.y)); // without Dynamic Lighting: the lightmap's light, the sun in it
+    else {
+        light += ray_sky_light(there.normal) * ray_baked_open(there);
+        const vec3 sun = ray_sun_direction();
+        const float facing = dot(there.normal, sun);
+        const vec3 direct = ray_sun_light() * max(facing, 0.0);
+        // (no ray for a sun under a fiftieth of the other light there: a low or a night sky's, a wall it grazes)
+        if (any(greaterThan(direct, 0.02 * light)) && !ray_blocked(there.place, sun, 0.0, 2000.0, RAY_ALL, 2.0)) light += direct;
     }
-    n = normalize(n + 1e-9);
-    const float same = dot(n, u.normal);
-    return abs(same) > 0.5 ? n * sign(same) : u.normal; // (else: no such normal there)
+    if ((there.flags & 8192u) != 0u) light /= ray_foreign_scale(there); // ==== skate 1 / skate 2 worlds ==== they are drawn at their own games' brightness
+    light *= there.piece; // ==== city layer ====
+    light *= 1.0 + 2.2 * s3_frame.host_weather.w; // ==== weather ==== the lightning's
+    // what the world's own programs make of the same light: their overlays, details and terms dim the bare picture x light, each by its own amount. HOST, measured
+    // (SKATE3_RAYS=272 beside the picture itself, University by day and by night): sunlit ground 0.35, trees 0.43, walls 0.29 .. 0.48, the median pixel 0.6.
+    const float shown = 0.45;
+    return veiled(tone(there.colour * light * (pc.size.w * shown)), mirrored, there.distance);
+}
+
+// The rough surfaces' mean round a pixel of the half-size picture: the 4 x 4 of the quarter-size one round its 2 x 2, as far as they lie on its plane. a how many of the 16 do.
+// The four pixels of the 2 x 2 share the reads; where none of the 16 is rough, one look each.
+float on_plane(float away, ivec2 at, ivec2 own, float depth, vec2 slope) { // (away: below 0, ray_mirror.frag's distance. In this projection a plane's depth is straight across the screen)
+    // (at 4x `depth` is the pixel's first sample's, 0.125 and 0.375 of a pixel from the middle that `away` is of: ground far off, seen flat, would be on no plane of its own)
+    const float off = abs(-1.0 / (away * pc.clip_to_world[2].w) - (depth + dot(slope, vec2(at - own)))) - 0.4 * (abs(slope.x) + abs(slope.y));
+    return clamp(2.0 - 100.0 * max(off, 0.0) / depth, 0.0, 1.0);
+}
+vec4 gathered(ivec2 px, ivec2 own, float depth, vec2 slope) {
+    const ivec2 start = (px >> 1) - 2, last = (ivec2(pc.size.xy) + 3) / 4 - 1;
+    const int lane = (px.x & 1) + 2 * (px.y & 1);
+    bool rough = any(lessThan(textureGather(source, vec2(start + 2 * ivec2(lane & 1, lane >> 1) + 1) / vec2(textureSize(source, 0)), 3), vec4(0.0)));
+    const bool across = subgroupQuadSwapHorizontal(rough), down = subgroupQuadSwapVertical(rough), opposite = subgroupQuadSwapDiagonal(rough);
+    vec4 sum = vec4(0.0);
+    if (!(rough || across || down || opposite)) return sum;
+    for (int y = 0; y < 4; ++y) {
+        const vec4 mine = texelFetch(source, clamp(start + ivec2(lane, y), ivec2(0), last), 0);
+        const vec4 four[4] = vec4[4](subgroupQuadBroadcast(mine, 0u), subgroupQuadBroadcast(mine, 1u), subgroupQuadBroadcast(mine, 2u), subgroupQuadBroadcast(mine, 3u));
+        for (int x = 0; x < 4; ++x)
+            if (four[x].a < 0.0) sum += vec4(four[x].rgb, 1.0) * on_plane(four[x].a, quarter_place(clamp(start + ivec2(x, y), ivec2(0), last)), own, depth, slope);
+    }
+    return sum;
 }
 
 void main() {
     result = vec4(0.0);
     const ivec2 px = ivec2(gl_FragCoord.xy);
-    const float depth = texelFetch(scene_depth, px, 0).r;
-    const vec4 h = pc.clip_to_world * vec4(gl_FragCoord.xy / pc.size.xy * 2.0 - 1.0, max(depth, 1e-6), 1.0);
+    const bool rays = !RAY_LAST && way() == 2u && quartered(); // one ray for 4 x 4 pixels, in the corner (whole 2 x 2 of it)
+    if (rays && any(greaterThanEqual(px, (ivec2(pc.size.xy) + 7) / 8 * 2))) return;
+    const uint only = rays ? 1u : pc.what.z;
+    const ivec2 at = rays ? quarter_place(px) : RAY_LAST || way() == 2u ? half_place(px) : px;
+    const float depth = texelFetch(scene_depth, at, 0).r;
+    const vec4 h = pc.clip_to_world * vec4((vec2(at) + 0.5) / pc.size.xy * 2.0 - 1.0, max(depth, 1e-6), 1.0);
     const float along = 1.0 / h.w;                // the pixel's distance along the view, as gl_FragCoord.w has it
     const float far = min(length(h.xyz) * along, 400.0);
-    const float slope = fwidth(far);
-    const vec3 view = normalize(h.xyz), right = dFdx(view), down = dFdy(view);
+    const float apart = rays ? 0.25 : RAY_LAST || way() == 2u ? 0.5 : 1.0, slope = apart * fwidth(far);
+    const vec3 view = normalize(h.xyz), right = apart * dFdx(view), down = apart * dFdy(view);
+    vec4 sum = vec4(0.0);
+    bool few = false;
+    vec2 tilt = vec2(0.0); // how much a plane's depth changes in a pixel, toward the neighbour nearer in depth (ray_smooth.frag: two looks for five depths)
+    if (RAY_LAST) {
+        const vec2 full = 1.0 / vec2(textureSize(scene_depth, 0));
+        const vec4 before = textureGather(scene_depth, vec2(at) * full), after = textureGather(scene_depth, vec2(at + 1) * full);
+        const vec2 on = mix(after.zx - before.y, vec2(1e9), equal(at + 1, ivec2(pc.size.xy))), back = mix(before.y - before.xz, vec2(1e9), equal(at, ivec2(0)));
+        tilt = mix(on, back, lessThan(abs(back), abs(on)));
+        sum = gathered(px, at, max(depth, 1e-6), tilt);
+        few = depth > 1e-6 && sum.a < OWN_UNDER;
+        const bool across = subgroupQuadSwapHorizontal(few), below = subgroupQuadSwapVertical(few), opposite = subgroupQuadSwapDiagonal(few);
+        few = few || across || below || opposite;
+    }
+    const bool panes = only != 1u, solid = (only != 2u && (!RAY_LAST || few)) || wet_ground();
     const bool itself = (pc.what.x & 256u) != 0u; // (256, SKATE3_RAYS alone: every surface as a mirror would show it, beside the real picture)
-    const bool share = (pc.what.x & 1024u) != 0u, before_too = (pc.what.x & 4096u) != 0u, quarter = (pc.what.x & 8192u) != 0u;
+    const bool share = (pc.what.x & 1024u) != 0u, quarter = (pc.what.x & 8192u) != 0u;
     // The top left pixel of a 2 x 2 looks for its surface; the others ask whether their own line of sight meets the same triangle where their own depth is, and look for
     // themselves where it does not. (The city's triangles are far larger than four pixels. A pane whose edge misses that pixel has no ray in the others: map.frag takes the ones beside them.)
     const bool corner = ((px.x | px.y) & 1) == 0;
     bool lone = false; // (8192) the top left pixel's ray is not of this surface: a thing narrower than two pixels may have none, so this pixel sends its own (map.frag s3_read_rays)
     Under u;
     u.what = u.geometry = u.primitive = 0u, u.distance = 0.0, u.at = vec2(0.0), u.a = u.ab = u.ac = u.normal = vec3(0.0);
-    if (corner || !share) u = under(view, depth, far, slope);
-    if (share) {
+    bool search = corner || !share;
+    float beside = -1.0; // (8192) how far the top left pixel's rough surface is
+    for (int turn = share ? 0 : 1; turn < 2; ++turn) {
+        if (search) u = under(view, depth, far, slope, panes, solid);
+        if (turn == 1) break;
         Under t;
         t.what = subgroupQuadBroadcast(u.what, 0u), t.geometry = subgroupQuadBroadcast(u.geometry, 0u), t.primitive = subgroupQuadBroadcast(u.primitive, 0u);
         t.a = subgroupQuadBroadcast(u.a, 0u), t.ab = subgroupQuadBroadcast(u.ab, 0u), t.ac = subgroupQuadBroadcast(u.ac, 0u), t.normal = subgroupQuadBroadcast(u.normal, 0u);
-        if (!corner) {
-            const vec3 p = cross(view, t.ac), q = cross(t.ab, t.a);
-            const float d = dot(t.ab, p);
-            t.at = vec2(-dot(t.a, p), dot(view, q)) / d;
-            t.distance = dot(t.ac, q) / d;
-            const bool meets = abs(d) > 1e-12 && t.at.x >= 0.0 && t.at.y >= 0.0 && t.at.x + t.at.y <= 1.0;
-            // (how far the triangle runs away in half a pixel, not how far the depth does: at an edge that is another thing's)
-            const float half_step = 0.5 * t.distance * (abs(dot(t.normal, right)) + abs(dot(t.normal, down))) / max(abs(dot(t.normal, view)), 1e-4);
-            bool same = t.what == 4u ? depth <= 1e-6 : t.what == 1u ? meets && t.distance > 0.0 && t.distance < far
-                                                     : t.what != 0u && meets && depth > 1e-6 && abs(t.distance - far) <= 0.01 + 0.002 * far + min(half_step, 0.25 * far);
-            if (same && (t.what & 2u) != 0u && ray_geometry[t.geometry].cuts != uvec2(0u)) same = ray_solid(t.geometry, t.primitive, t.at, 2.0); // (a leaf's holes)
-            if (same) u = t;
-            else {
-                u = under(view, depth, far, slope);
-                lone = quarter && !(t.what == 3u && abs(t.distance - u.distance) <= 0.02 * u.distance + 0.02);
-            }
-        }
+        search = false;
+        if (corner) continue;
+        const vec3 p = cross(view, t.ac), q = cross(t.ab, t.a);
+        const float d = dot(t.ab, p);
+        t.at = vec2(-dot(t.a, p), dot(view, q)) / d;
+        t.distance = dot(t.ac, q) / d;
+        const bool meets = abs(d) > 1e-12 && t.at.x >= 0.0 && t.at.y >= 0.0 && t.at.x + t.at.y <= 1.0;
+        // (how far the triangle runs away in half a pixel, not how far the depth does: at an edge that is another thing's)
+        const float half_step = 0.5 * t.distance * (abs(dot(t.normal, right)) + abs(dot(t.normal, down))) / max(abs(dot(t.normal, view)), 1e-4);
+        bool same = t.what == 4u ? depth <= 1e-6 : !solid && t.what == 0u ? depth > 1e-6 : t.what == 1u ? meets && t.distance > 0.0 && t.distance < far
+                                                 : t.what != 0u && meets && depth > 1e-6 && abs(t.distance - far) <= 0.01 + 0.002 * far + min(half_step, 0.25 * far);
+        if (same && (t.what & 2u) != 0u && ray_geometry[t.geometry].cuts != uvec2(0u)) same = ray_solid(t.geometry, t.primitive, t.at, 2.0); // (a leaf's holes)
+        beside = t.what == 3u ? t.distance : -1.0;
+        u = t; // (kept where it is the same: else the second turn's search goes over it)
+        search = !same;
     }
-    if (u.what == 0u || u.what == 4u) return;
+    if (quarter && !corner && search) lone = beside < 0.0 || abs(beside - u.distance) > 0.02 * u.distance + 0.02;
+    if (!RAY_LAST && (u.what == 0u || u.what == 4u)) return;
     const vec3 surface = pc.camera.xyz + view * u.distance;
-    const bool wet = u.what != 1u && ((pc.what.x & 2048u) != 0u ? reflects_wet(surface, u.normal)
-                                                                : u.normal.y > 0.7 && (s3_frame.host_weather_ground.y > 0.0 || s3_frame.host_weather_extra.w > 0.0));
-    if (u.what == 2u && !wet && !itself) return;
+    const bool wet = (u.what & 2u) != 0u && ((pc.what.x & 2048u) != 0u ? reflects_wet(surface, u.normal) : u.normal.y > 0.7 && wet_ground());
     const bool rough = u.what == 3u && !wet && !itself;
-    if (rough && quarter && !corner && !lone) return; // (map.frag s3_read_rays takes the mean of 4 x 4 of these)
-    vec3 mirrored = reflect(view, wet && before_too ? smooth_normal(u) : u.normal);
-    if (wet && before_too) mirrored = normalize(mirrored + u.normal * max(0.01 - dot(mirrored, u.normal), 0.0));
+    bool send = u.what == 1u || wet || rough || (itself && (u.what & 2u) != 0u);
+    if (only == (rough ? 2u : 1u)) send = false; // (the other pass's)
+    if (rough && (quarter && !corner && !lone)) send = false; // (map.frag s3_read_rays takes the mean of 4 x 4 of these)
+    if (RAY_LAST && rough && !few) send = false; // (the mean has it)
+    if (!RAY_LAST && !send) return;
+    vec3 mirrored = reflect(view, u.normal);
     if (rough && !lone) { // (a lone one's stands for itself, by the middle of the cone: it must not change from pixel to pixel)
         // Stone, asphalt, tiles are no mirrors (user, 2026-12-29: the kerb showed the cafe's awning as clear as glass): one of 16 directions in a cone of
         // 0.12 round the mirror's, another for each pixel of 4 x 4 (each 2 x 2 of 8 x 8), so their mean has no noise. What touches the surface stays clear, what is far off is soft.
@@ -212,30 +274,17 @@ void main() {
         mirrored += (side * cos(turn) + cross(side, mirrored) * sin(turn)) * wide;
         mirrored = normalize(mirrored + u.normal * max(0.01 - dot(mirrored, u.normal), 0.0)); // (never into the surface)
     }
-    const float shows = (rough ? -1.0 : 1.0) * u.distance / length(h.xyz);
-    const RayHit there = itself ? ray_find(pc.camera.xyz, view, 1.001 * u.distance + 0.01, u.what == 1u ? RAY_GLASS : RAY_STILL, 0.0005)
-                                : ray_find(surface + u.normal * (0.004 + (u.what == 1u ? 0.001 * u.distance : 0.0)), mirrored, 300.0, RAY_ALL, 0.002);
-    if (!there.found) { // (under the horizon, past the map's edge or over the sea, which no ray meets: the horizon's, as map.frag ocean_sky; the dome is dark there)
-        result = vec4(textureLod(ray_sky, vec3(mirrored.x, max(mirrored.y, 0.0175 * length(mirrored.xz)), mirrored.z), 0.0).rgb, shows);
-        return;
+    vec4 seen = vec4(0.0);
+    if (send) seen = vec4(reflected(itself ? pc.camera.xyz : surface + u.normal * (0.004 + (u.what == 1u ? 0.001 * u.distance : 0.0)), itself ? view : mirrored,
+                                    itself ? 1.001 * u.distance + 0.01 : 300.0, !itself ? RAY_ALL : u.what == 1u ? RAY_GLASS : RAY_STILL, itself ? 0.0005 : rough ? RAY_SOFT : 0.002),
+                          (rough ? -1.0 : 1.0) * u.distance / length(h.xyz));
+    result = seen;
+    if (!RAY_LAST) return;
+    if (few) { // the 2 x 2's own rays beside what there is of the 16
+        const vec4 four[4] = vec4[4](subgroupQuadBroadcast(seen, 0u), subgroupQuadBroadcast(seen, 1u), subgroupQuadBroadcast(seen, 2u), subgroupQuadBroadcast(seen, 3u));
+        for (int k = 0; k < 4; ++k)
+            if (four[k].a < 0.0) sum += vec4(four[k].rgb, 1.0) * on_plane(four[k].a, half_place((px & ~1) + ivec2(k & 1, k >> 1)), at, max(depth, 1e-6), tilt);
     }
-    const vec4 before = before_too && !itself ? seen_before(there.place, there.normal) : vec4(0.0);
-    if (before.a >= 1.0) { result = vec4(before.rgb, shows); return; } // (its light, its signs and the air before it are in the picture)
-    if (there.glow > 0.0) { result = vec4(mix(veiled(tone(there.colour * there.glow * pc.size.w), mirrored, there.distance), before.rgb, before.a), shows); return; }
-    vec3 light = ray_lamp_light(there.place, there.normal);
-    const vec3 baked = s3_frame.host_light.x == 0.0 ? ray_baked(there) : vec3(-1.0);
-    if (baked.x >= 0.0) light += baked * ((ray_own_sky() ? host_sky_level() : 1.0) * mix(1.0, s3_frame.host_weather_light.z, s3_frame.host_weather.y)); // without Dynamic Lighting: the lightmap's light, the sun in it
-    else {
-        light += ray_sky_light(there.normal) * ray_baked_open(there);
-        const vec3 sun = ray_sun_direction();
-        const float facing = dot(there.normal, sun);
-        if (facing > 0.0 && !ray_blocked(there.place, sun, 0.0, 2000.0, RAY_ALL, 2.0)) light += ray_sun_light() * facing;
-    }
-    if ((there.flags & 8192u) != 0u) light /= ray_foreign_scale(there); // ==== skate 1 / skate 2 worlds ==== they are drawn at their own games' brightness
-    light *= there.piece; // ==== city layer ====
-    light *= 1.0 + 2.2 * s3_frame.host_weather.w; // ==== weather ==== the lightning's
-    // what the world's own programs make of the same light: their overlays, details and terms dim the bare picture x light, each by its own amount. HOST, measured
-    // (SKATE3_RAYS=272 beside the picture itself, University by day and by night): sunlit ground 0.35, trees 0.43, walls 0.29 .. 0.48, the median pixel 0.6.
-    const float shown = 0.45;
-    result = vec4(mix(veiled(tone(there.colour * light * (pc.size.w * shown)), mirrored, there.distance), before.rgb, before.a), shows);
+    if (result.a > 0.0 || u.what == 1u || u.what == 4u || wet || (few && u.what != 3u) || sum.a <= 0.0) return;
+    result = vec4(sum.rgb / sum.a, -along);
 }
